@@ -15,6 +15,8 @@ function draw() {
   const all = (S.owner ? S.family : [...S.demo, ...S.mine]).slice().sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   const ys = all.map(p => +p.taken_at.slice(0, 4));
   $('#span').textContent = ys.length ? (ys[0] === ys.at(-1) ? ys[0] : `${ys[0]}–${ys.at(-1)}`) : 'Empty'; $('#many').textContent = all.length;
+  const peek = $('#peek'), three = [.08, .45, .9].map(f => all[Math.floor(f * all.length)]);      // three prints sticking out of the lid
+  peek.hidden = all.length < 3; if (!peek.hidden) fill(peek, three.map(p => h('img', { src: p.thumb, alt: '' })));
   const by = {}; for (const p of all) (by[p.decade] ??= []).push(p);
   const names = Object.keys(by).sort();
   fill($('#box'), 

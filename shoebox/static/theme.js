@@ -1,0 +1,12 @@
+// Light or dark. This runs before the page is drawn, so the wrong one never flashes. Light unless this browser chose dark.
+(() => {
+  const KEY = 'shoebox-theme', root = document.documentElement;
+  const saved = () => { try { return localStorage.getItem(KEY) === 'dark'; } catch { return false; } };
+  const show = dark => { root.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('.theme')?.setAttribute('aria-checked', dark); };
+  show(saved());
+  addEventListener('DOMContentLoaded', () => {
+    show(root.dataset.theme === 'dark');
+    document.querySelector('.theme').addEventListener('click', () => { const dark = root.dataset.theme !== 'dark'; show(dark); try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch { } });
+  });
+  addEventListener('storage', e => { if (e.key === KEY) show(saved()); });      // another tab was switched
+})();

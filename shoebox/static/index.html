@@ -5,13 +5,14 @@
 <title>Shoebox: old prints, filed under the year they were taken</title>
 <meta name="description" content="Hold an old family print up to your webcam. Shoebox straightens it, works out when it was taken, and writes that date into the file.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231f4a3d' d='M2 8h28v6H2z'/><path fill='%23c9a26f' d='M4 14h24v13H4z'/><path fill='%23fff' d='M10 17h12v6H10z'/></svg>">
-<link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/app.js"></script>
+<script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/app.js"></script>
 </head>
 <body>
 <header class="lid"><div class="wrap">
   <div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
   <div><p class="pitch" id="pitch">Old prints, filed under the year they were taken.</p>
   <p class="sub" id="sub">Scanning apps put today’s date on a 1936 photo. Shoebox works out the real one and writes it into the file, so Windows and Google Photos put it where it belongs.</p></div>
+  <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
   <div class="peek" id="peek" hidden aria-hidden="true"></div>
 </div></header>
 <main class="wrap">

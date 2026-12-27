@@ -302,3 +302,14 @@ def test_every_shape_and_tone_has_a_rough_guess():
     for tone in ("black and white", "sepia", "faded colour", "colour"):
         for shape in ("square", "standard", "wide", "tall"): assert rough_guess({"tone": tone, "shape": shape}, [])["from"] < 1980
     assert rough_guess({"tone": "faded colour", "shape": "tall"}, [])["clues"] == ["It is a tall print in faded colour"]
+
+
+def test_the_theme_is_set_before_the_page_is_drawn(kit):
+    import re
+    for page in ("index.html", "review.html"):
+        t = (config.HERE / "static" / page).read_text(encoding="utf-8")
+        assert t.index('<script src="/static/theme.js"></script>') < t.index("stylesheet") and t.count('role="switch"') == 1      # not a module, which would wait
+    assert kit.guest.get("/static/theme.js").status_code == 200
+    css = (config.HERE / "static/style.css").read_text(encoding="utf-8"); light, dark = (set(re.findall(r"(--[a-z-]+):", b)) for b in re.findall(r":root(?:\[data-theme=dark\])?\{(.*?)\}", css, re.S)[:2])
+    assert light - dark == {"--stamp", "--hand", "--body", "--label"} and not dark - light                   # every other colour has a dark one
+    assert not re.search(r"\bimg[^{}]*\{[^}]*(filter|opacity|mix-blend)", css)                             # photos are never dimmed or tinted

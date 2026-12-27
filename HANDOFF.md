@@ -24,6 +24,8 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
 - Past corrections were filed under the old descriptions. The first start after the update looks at those photos again.
 - Once Gemini has answered, "Guess without AI" goes away and can't replace the answer.
 - The caption box shows the whole caption, when saving, when editing and on Grandma's page.
+- There is a **Dark** switch at the top of every page, Grandma's included. Light is the default, and each browser remembers its own
+  choice. Photos look the same in both. Spacing, field outlines and phone buttons were tidied too.
 
 ### Still not tested for real
 
@@ -35,7 +37,7 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
 
 ### Works, and tested here
 
-178 automatic tests pass on Linux, all with stand-ins:
+179 automatic tests pass on Linux, all with stand-ins:
 
 - Finding, straightening and cleaning a print, and dragging the corners.
 - Dates and captions written with ExifTool and read back from the file.

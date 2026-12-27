@@ -55,7 +55,7 @@ function start() {
   const file = pick(f => send(f));
   put(top(S.owner ? 'Scan a print' : 'Try it with a print'),
     h('div.row', {}, h('button.main', { onclick: () => camera('Hold the print flat, fill the frame, and keep your fingers on the edges.', send) }, 'Hold it up to the camera'), h('button', { onclick: () => file.click() }, 'Choose a photo of it'), file),
-    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.slice(0, 6).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.table, alt: '', loading: 'lazy' }))))));
+    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter((_, i, a) => a.length < 7 || [0, 1, 2, 3, 4, 5].some(k => Math.round(k * (a.length - 1) / 5) === i)).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.table, alt: '', loading: 'lazy' }))))));
 }
 function pick(done) { return h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) done(f); } }); }
 

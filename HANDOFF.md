@@ -11,17 +11,21 @@ were on December 26. `scripts/smoke.sh` is there to find out whether the real th
 
 ### Works, and tested here
 
-92 automatic tests pass on Linux, all with stand-ins:
+118 automatic tests pass on Linux, all with stand-ins:
 
 - Finding, straightening and cleaning a print, and dragging the corners.
 - Dates and captions written with ExifTool and read back from the file.
 - The catalog, corrections, names, visitor limits, Box folders and the PDF album.
+- The public demo with its 12 real sample photos, with Gemini and Box both down.
 - Undo with a real program restart, and Grandma's copy as a separate program.
 - `smoke.sh` itself, against a pretend `fly`, including both fallbacks.
 
-An earlier run in a real browser also passed: scan, date, Grandma's link, fixes, Undo and a pretend camera.
+I also clicked through it in a real browser: the visitor demo at laptop and phone size, and the owner's side at laptop size
+(scan, date, Grandma's link on a phone-size page, fixes, Undo, and a pretend camera). I looked at every page of the sample album.
 
-**Not finished yet:** the 12 sample photos for the public demo. `deploy.sh` stops with a message until they are in `demo/`.
+The sample photos run from about 1897 to 1973. Wikimedia Commons marks all 12 as public domain. Each shows its credit and
+a link to where it comes from. The "MAY 1973" stamp on the Brooklyn photo is ours, to show stamp reading, and its credit
+says so. The pictures of prints lying on a table are made by `scripts/build_demo.py`.
 
 ### Still needs a real Sprite test
 

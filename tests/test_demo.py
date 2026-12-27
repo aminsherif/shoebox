@@ -8,8 +8,6 @@ from test_app import kit  # noqa: F401  (a fixture)
 
 from shoebox import config, dating, imaging, metadata
 
-if not (config.ROOT / "demo" / "photos.json").exists(): pytest.skip("the sample photos are not in demo/ yet", allow_module_level=True)
-
 ITEMS = json.loads((config.ROOT / "demo" / "photos.json").read_text(encoding="utf-8"))
 IDS = [i["id"] for i in ITEMS]
 

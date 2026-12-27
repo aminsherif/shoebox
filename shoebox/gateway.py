@@ -21,13 +21,20 @@ def request(url, body=None, headers=None, method=None, timeout=30) -> bytes:
     except (urllib.error.URLError, OSError) as e: raise ServiceError(f"no answer: {getattr(e, 'reason', e)}") from None
 
 
-def find(provider: str) -> str | None:
-    """The gateway address of a connector this Sprite may use, or None. Checked on every call, since access can change."""
+def _mine(provider: str) -> dict:
     try: got = json.loads(request(f"{GATEWAY}/list", timeout=8))
     except (ServiceError, ValueError):
         try: got = json.loads(subprocess.run(["sprite-env", "connectors", "list"], capture_output=True, text=True, timeout=10).stdout)
-        except (OSError, subprocess.SubprocessError, ValueError): return None
+        except (OSError, subprocess.SubprocessError, ValueError): return {}
     for c in got.get("connections") or []:
         url = str(c.get("gateway_base_url") or "")
-        if c.get("provider") == provider and url.startswith("http://sprite.internal/"): return url.rstrip("/")
-    return None
+        if c.get("provider") == provider and url.startswith("http://sprite.internal/"): return c
+    return {}
+
+
+def find(provider: str) -> str | None:
+    """The gateway address of a connector this Sprite may use, or None. Checked on every call, since access can change."""
+    return _mine(provider).get("gateway_base_url", "").rstrip("/") or None
+
+
+def example(provider: str) -> str: return str(_mine(provider).get("usage_snippet") or "")[:600]

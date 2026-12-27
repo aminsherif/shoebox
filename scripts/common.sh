@@ -4,8 +4,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'        # keeps Git Bash on Windows from rewriting /home/... paths
 
 BASE=shoebox-main; MAIN="${SHOEBOX_MAIN:-$BASE}"; REVIEW=grandma-review; LABEL=shoebox; APP="${SHOEBOX_APP:-/home/sprite/shoebox}"
-[ -f .deploy.env ] && . ./.deploy.env
-ORG="${SHOEBOX_ORG:-${ORG:-personal}}"
+ORG=; BUCKET=; [ -f .deploy.env ] && . ./.deploy.env
+ORG="${SHOEBOX_ORG:-${ORG:-personal}}"; BUCKET="${SHOEBOX_BUCKET:-$BUCKET}"
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ok()   { printf '  ok    %s\n' "$*"; }
@@ -19,5 +19,13 @@ $FLY sprites --help >/dev/null 2>&1 || die "This flyctl is too old for Sprites 2
 
 sp()    { $FLY sprites "$@"; }
 on()    { local s=$1; shift; sp exec -o "$ORG" -s "$s" --no-port-forward --no-stdin --timeout 10m -- "$@"; }   # run a command on a Sprite
-url()   { echo "https://http--$1--default--$ORG.sprites.app"; }
+url()   { echo "https://http--$1--default--$SITE_ORG.sprites.app"; }
+remember() { printf 'ORG=%s\nBUCKET=%s\n' "$ORG" "$BUCKET" > .deploy.env; }
+# Commands take the nickname "personal", but web addresses need the organization's real name, so ask Fly.io for it.
+real_org() {
+  SITE_ORG=$ORG; [ "$ORG" = personal ] || return 0
+  SITE_ORG=$(sp info -o "$ORG" --json "$MAIN" | field organization) || SITE_ORG=
+  [[ $SITE_ORG =~ ^[a-z0-9][a-z0-9-]*$ && $SITE_ORG != personal ]] || die "I could not find your organization's real name. It is the last part of your page's address, before .sprites.app. Run this again with SHOEBOX_ORG=that-name in front."
+  ok "your organization's real name is $SITE_ORG"
+}
 field() { sed -nE "s/.*\"$1\": ?\"?([^\",}]*)\"?.*/\1/p" | head -n1; }                                         # one plain value out of JSON

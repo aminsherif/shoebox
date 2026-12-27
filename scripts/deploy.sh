@@ -2,9 +2,10 @@
 # Put Shoebox on a Sprite, or update it. Safe to run again. Needs flyctl signed in; asks for no other key.
 #   bash scripts/deploy.sh                     your personal organization
 #   SHOEBOX_ORG=my-org bash scripts/deploy.sh  another one
+#   SHOEBOX_BUCKET=my-bucket bash scripts/deploy.sh   the private Tigris bucket to use when Box isn't connected (remembered)
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [ -f demo/photos.json ] || die "demo/photos.json is missing, so the public demo would be empty."
-printf 'ORG=%s\n' "$ORG" > .deploy.env
+[[ -z $BUCKET || $BUCKET =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || die "\"$BUCKET\" can't be a bucket name. Use 3 to 63 small letters, digits and dashes."
 
 say "1. The Sprite ($MAIN, in $ORG)"
 if sp info -o "$ORG" "$MAIN" >/dev/null 2>&1; then ok "it is already there"
@@ -12,6 +13,7 @@ else
   sp create -o "$ORG" "$MAIN" --label "$LABEL" --max-cpus 2 --max-ram-gb 2 --skip-console
   ok "made, with 2 CPUs and 2 GB so it stays cheap"
 fi
+real_org; remember
 # It sleeps after 30 seconds with nobody on the page. This stops it for the month before the free $5 runs out.
 sp spend-limit set -o "$ORG" "$MAIN" "${SHOEBOX_SPEND:-3.50}" && ok "spend limit set to \$${SHOEBOX_SPEND:-3.50}" || bad "could not set a spend limit. Set one on the Sprite's page in the dashboard before you share the link"
 
@@ -34,13 +36,14 @@ rm -rf shoebox demo; mv $APP.new/shoebox $APP.new/demo $APP.new/requirements.txt
 
 say "4. Settings"
 # The passcode is made on the Sprite, which keeps only a scrypt hash. It is printed once.
-on "$MAIN" bash -lc "cd $APP && .venv/bin/python - '$ORG' '$BASE' '$REVIEW' '${SHOEBOX_NEW_PASSCODE:-}' <<'PY'
+on "$MAIN" bash -lc "cd $APP && .venv/bin/python - '$SITE_ORG' '$BASE' '$REVIEW' '${SHOEBOX_NEW_PASSCODE:-}' '$BUCKET' <<'PY'
 import json, pathlib, secrets, sys
 from shoebox.server import hash_passcode
-org, main, review, new = sys.argv[1:5]
+org, main, review, new, bucket = sys.argv[1:6]
 f = pathlib.Path('data/config.json'); f.parent.mkdir(exist_ok=True)
 c = json.loads(f.read_text()) if f.exists() else {}
 c.update(backend='sprite', org=org, main_name=main, review_name=review)
+if bucket: c['tigris_bucket'] = bucket
 if new or not c.get('owner_hash'):
     code = '-'.join(secrets.token_hex(2) for _ in range(5)); c['owner_hash'] = hash_passcode(code)
     print('\n  YOUR PASSCODE (shown once, so save it now):  ' + code + '\n')
@@ -54,12 +57,17 @@ U=$(url "$MAIN")
 for _ in $(seq 30); do H=$(curl -s -m 10 "$U/api/health" || true); [[ $H == *'"ok"'* ]] && break; sleep 2; done
 [[ ${H:-} == *'"role":"main"'* || ${H:-} == *'"role": "main"'* ]] || die "It did not answer at $U. Look at: $FLY sprites services logs -o $ORG $MAIN http"
 ok "$U"
+
+say "6. The archive"
+if on "$MAIN" bash -lc "cd $APP && .venv/bin/python -c 'import sys; from shoebox import config, shelf; ok, said = shelf.report(config.load()); print(\"  \" + said); sys.exit(not ok)'"; then ok "ready"
+else bad "no archive is ready. Photos are safe on the Sprite and wait until one is"; fi
 echo; sp connectors list -o "$ORG" -s "$MAIN" || true
 cat <<EOF
 
-Box and Gemini, once, in the Fly.io dashboard under Connectors:
-  Box:     connect your account, then under Access Configuration set Name Prefix to exactly   $BASE
-  Gemini:  paste a free key from Google AI Studio, then set the same Name Prefix
+Connectors, once, in the Fly.io dashboard. For each one, set Name Prefix to exactly   $BASE
+  Box:     connect your account. Shoebox uses it whenever it is there
+  Tigris:  the archive when Box isn't there. HANDOFF.md, "Set up Tigris", has the steps
+  Gemini:  a free key from Google AI Studio
   Leave Sprite Labels empty and "Allow all sprites" off. Grandma's copy shares the label, but not the name.
 
 Next:  bash scripts/smoke.sh

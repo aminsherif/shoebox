@@ -9,6 +9,7 @@ const jump = () => table.scrollIntoView({ behavior: matchMedia('(prefers-reduced
 
 // ---- the box -----------------------------------------------------------------------------------------------------
 
+const shelf = () => S.archive.name || 'the archive';               // Box or Tigris, whichever is really in use
 async function load() { S = await api('/api/state'); draw(); }
 
 function draw() {
@@ -31,7 +32,7 @@ function draw() {
 
 const print = (p, i) => h('button.print', { style: `--tilt:${[-.9, .6, -.3, 1][i % 4]}deg`, onclick: () => look(p) },
   h('div.pic', {}, h('img', { src: p.thumb, alt: p.caption || 'Photo with no caption', loading: 'lazy' })), h('div.when', {}, cap(p.date)), h('div.cap', {}, p.caption || 'No caption yet'),
-  p.people.length > 0 && h('div.who', {}, p.people.join(', ')), p.scope === 'family' && !p.in_box && h('div.wait', {}, 'Waiting to go to Box'));
+  p.people.length > 0 && h('div.who', {}, p.people.join(', ')), p.scope === 'family' && !p.in_box && h('div.wait', {}, `Waiting to go to ${shelf()}`));
 const cap = t => t[0].toUpperCase() + t.slice(1);
 
 function look(p) {
@@ -141,7 +142,7 @@ function details(scan, pts) {
 
 function done(p) {
   const [y, m, d] = p.date_from.split('-'), film = p.date_to ? p.date_from.slice(0, 4) + '-' + p.date_to.slice(2, 4) : m && d ? `${y.slice(2)} ${+m} ${+d}` : y, now = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-  const where = p.scope === 'family' ? (p.in_box ? `Filed in Box under ${p.decade}. The untouched capture is there too.` : 'It’s safe here. Box didn’t answer, so I’ll file it there later.') : p.box === 'full' ? 'Yours to download. The visitors’ folder in Box is full, so it wasn’t copied there.' : p.box === 'filed' ? 'Yours to download. A copy went to the visitors’ folder in the owner’s Box.' : 'Yours to download.';
+  const where = p.scope === 'family' ? (p.in_box ? `Filed in ${p.archive} under ${p.decade}. The untouched capture is there too.` : S.archive.name ? `It’s safe here, and waiting to go to ${S.archive.name}.` : 'It’s safe here. No archive is connected yet, so it waits.') : p.box === 'full' ? 'Yours to download. The visitors’ folder in the archive is full, so it wasn’t copied there.' : p.box === 'filed' ? `Yours to download. A copy went to the visitors’ folder in the owner’s ${p.archive}${p.archive === 'Tigris' ? ' storage' : ''}.` : 'Yours to download.';
   put(top('It’s in the box'), h('div.two', {}, h('div', {}, h('div.stamped', {}, h('img', { src: p.view, alt: p.caption || 'The finished photo' }), h('span.stamp', { ariaHidden: 'true' }, film))),
     h('div.stack', {}, h('div.was', {}, h('div', {}, h('span', {}, 'A scanning app says'), h('s', {}, now)), h('div.found', {}, cap(p.date))), h('p', {}, 'That date and your caption are now inside the file, where Windows and Google Photos look for them. The stamp is only drawn on this page.'), h('p.soft', {}, where),
       h('div.row', {}, h('button.main', { onclick: start }, 'Scan another'), h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'))))); jump();
@@ -156,14 +157,24 @@ function things() {
   const grandma = h('button.main', { onclick: () => { if (!r || confirm('This ends the old link and removes that copy. Fixes you haven’t fetched will be lost. Carry on?')) busy(grandma, async () => { await api('/api/review/create', {}); await load(); }, 'Copying the computer'); } }, r ? 'Make a new link' : 'Make a link to send');
   const pull = h('button.main', { onclick: () => busy(pull, async () => { const f = await api('/api/review/pull', {}); toast(f.new ? `${f.new} new fix${f.new === 1 ? '' : 'es'}.` : 'Nothing new yet.'); await load(); }, 'Asking the copy') }, 'Fetch the fixes');
   const title = h('input', { value: 'Our family album', maxLength: 60 }), alb = h('button.main', { disabled: !S.family.length, onclick: () => busy(alb, async () => { let j = await api('/api/album', { title: title.value }); while (j.state === 'working') { await new Promise(k => setTimeout(k, 1200)); j = await api('/api/album'); } if (j.state === 'failed') throw new Error('The album didn’t work. Please try again.'); await load(); }, 'Sticking photos in') }, 'Make the album');
+  const moving = h('p.say', { hidden: true }); if (S.archive.to_copy || S.archive.check || S.archive.running) setTimeout(() => copyToBox(moving));
   const url = r && new URL(r.url, location).href;
-  fill(el, h('div.owner', {},
+  fill(el, moving, S.archive.unlisted && h('p.say.warn', { style: 'margin-bottom:20px' }, 'Tigris won’t let me list its files. If you undid a batch before connecting Box, copies from that batch may still be only in Tigris.'), h('div.owner', {},
     h('div', {}, h('h3', {}, 'This batch'), b ? h('p', {}, `${b.changes} photo${b.changes === 1 ? '' : 's'} changed since ${clock(b.started_at)}.`) : h('p', {}, 'The computer saves itself before your first scan, so you can take the whole batch back.'), b && !b.possible && h('p.soft', {}, 'Shoebox was updated after this batch, so it can’t be undone.'), b && h('div.row', {}, undo, b.open && h('button', { onclick: async () => { await api('/api/session/end', {}); load(); } }, 'Finish it')),
-      S.waiting > 0 && h('p.say.warn', {}, `${S.waiting} waiting to go to Box. `, h('button.quiet', { onclick: async e => busy(e.target, async () => { const w = (await api('/api/box/retry', {})).waiting; toast(w ? 'Box still isn’t answering.' : 'All filed.'); load(); }) }, 'Try now'))),
-    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, r ? (r.mode === 'fork' ? 'She has her own copy of this computer, without your Box. Nothing changes here until you say so.' : r.why) : 'Send her a link to her own copy of this computer. She can fix names and dates without touching yours.'), r && h('a.link', { href: url, target: '_blank', rel: 'noopener' }, url),
+      S.waiting > 0 && h('p.say.warn', {}, `${S.waiting} waiting to go to ${shelf()}. ${{ space: 'The free space in Tigris is nearly used up. ', requests: 'This month’s free Tigris requests are nearly used up. ' }[S.archive.name === 'Tigris' && S.archive.full] || ''}`, h('button.quiet', { onclick: async e => busy(e.target, async () => { const w = (await api('/api/archive/retry', {})).waiting; toast(!w ? 'All filed.' : S.archive.name ? `${S.archive.name} didn’t take them all. They are still safe here.` : 'No archive is connected yet. They are still safe here.'); load(); }) }, 'Try now'))),
+    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, r ? (r.mode === 'fork' ? 'She has her own copy of this computer, with no way into your archive. Nothing changes here until you say so.' : r.why) : 'Send her a link to her own copy of this computer. She can fix names and dates without touching yours.'), r && h('a.link', { href: url, target: '_blank', rel: 'noopener' }, url),
       h('div.row', {}, r && h('button', { onclick: () => navigator.clipboard.writeText(url).then(() => toast('Link copied.')) }, 'Copy link'), r?.mode === 'fork' && pull, r ? h('button.quiet', { onclick: e => { if (confirm('End the link and remove the copy? Fixes you haven’t fetched will be lost.')) busy(e.target, async () => { await api('/api/review/close', {}); await load(); }); } }, 'End the link') : grandma)),
-    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.in_box ? 'Saved to Box too.' : 'Box didn’t answer, so it’s only here.'}`))),
+    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.archive ? `Saved to ${a.archive} too.` : 'The archive didn’t take it, so it’s only here.'}`))),
     S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
+}
+let copied = false;
+async function copyToBox(p) {                               // Box was connected after Tigris was used: bring everything over, once per visit
+  const again = h('button.quiet', { onclick: () => { copied = false; copyToBox(p); } }, 'Try again'); p.style.marginBottom = '20px';
+  try {
+    let a = S.archive; if (!copied && !a.running) { copied = true; a = await api('/api/archive/copy', {}); }
+    while (a.running) { p.hidden = false; p.textContent = `Copying your files from Tigris to Box. ${a.to_copy} to go. Nothing is removed from Tigris.`; await new Promise(r => setTimeout(r, 2000)); if (!p.isConnected) return; a = await api('/api/archive'); }
+    p.hidden = false; fill(p, a.to_copy ? `${a.to_copy} file${a.to_copy === 1 ? ' is' : 's are'} still only in Tigris. ` : 'Everything in Tigris is now in Box too.', a.to_copy > 0 && again); S.archive = a;
+  } catch (e) { p.hidden = false; fill(p, e.message, ' ', again); }
 }
 const clock = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const decide = (b, ids, accept) => busy(b, async () => { await api('/api/review/decide', { ids, accept }); toast(accept ? 'Done. The files have the new dates.' : 'Left as it was.'); await load(); });
@@ -174,7 +185,7 @@ function fixRow(f) {
 }
 function foot() {
   const code = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Passcode', ariaLabel: 'Owner passcode', style: 'width:220px' });
-  fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is a practice run on one computer. Box, Gemini and the Sprites are stand-ins.'),
+  fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is a practice run on one computer. The archive, Gemini and the Sprites are stand-ins.'),
     S.owner ? h('div.row', {}, h('span', {}, `${S.corrections} correction${S.corrections === 1 ? '' : 's'} and ${S.names.length} name${S.names.length === 1 ? '' : 's'} remembered.`), h('button.quiet', { onclick: async () => { await api('/api/logout', {}); await load(); start(); } }, 'Sign out')) :
       h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
 }
@@ -199,13 +210,13 @@ async function watch(k) {
     if (!s) { if (!quiet) { quiet = true; title.textContent = 'It has gone quiet'; say.textContent = 'That is the rewind. It will be back in a moment.'; } }
     else if (s.undo?.state === 'moved') { stop(); localStorage.removeItem(KEEP); location.href = s.undo.url + '/#undo=' + encodeURIComponent(k.ticket); return; }
     else if (s.undo?.state === 'failed') { stop(); localStorage.removeItem(KEEP); title.textContent = 'It didn’t rewind'; say.textContent = 'Nothing was lost, and your photos are as they were. You can correct them one by one, or try again.'; more.append(h('button', { onclick: () => location.reload() }, 'Go back to the box')); return; }
-    else if (s.boot !== k.boot && !s.undo) { stop(); title.textContent = 'It’s back'; say.textContent = 'Putting the Box copies from that batch aside.'; try { await load(); await comeBack(); } catch (e) { toast(e.message); } el.remove(); start(); scrollTo(0, 0); return; }
+    else if (s.boot !== k.boot && !s.undo) { stop(); title.textContent = 'It’s back'; say.textContent = 'Sorting out the archive copies from that batch.'; try { await load(); await comeBack(); } catch (e) { toast(e.message); } el.remove(); start(); scrollTo(0, 0); return; }
     if (Date.now() - begun > 180000 && !more.childNodes.length) { say.textContent = 'This is taking longer than it should. You can keep waiting, or reload the page.'; more.append(h('button', { onclick: () => location.reload() }, 'Reload')); }
   }
 }
-async function comeBack() {                                 // hand the ticket back, so Box matches the rewound catalog
+async function comeBack() {                                 // hand the ticket back, so the archive matches the rewound catalog
   const here = location.hash.match(/^#undo=(.+)$/), ticket = here ? decodeURIComponent(here[1]) : kept()?.ticket; if (!ticket || !S.owner) return;
-  try { const r = await api('/api/undo/finish', { ticket }); localStorage.removeItem(KEEP); if (here) history.replaceState(null, '', '/'); await load(); if (!r.again) toast(r.files && r.set_aside < r.files ? 'That batch is undone. Box wouldn’t move some of its copies, so they are still in the decade folders.' : 'That batch is undone.'); }
+  try { const r = await api('/api/undo/finish', { ticket }); localStorage.removeItem(KEEP); if (here) history.replaceState(null, '', '/'); await load(); if (!r.again) toast(r.in_tigris ? 'That batch is undone. Its copies stay in Tigris, with a list of them under Undo history.' : r.files && r.set_aside < r.files ? 'That batch is undone. Box wouldn’t move some of its copies, so they are still in the decade folders.' : 'That batch is undone.'); }
   catch (e) { if (e.status === 400) localStorage.removeItem(KEEP); throw e; }
 }
 

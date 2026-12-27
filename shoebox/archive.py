@@ -1,4 +1,4 @@
-"""Scanning, dating, saving and correcting photos, and filing them in Box."""
+"""Scanning, dating, saving and correcting photos, and filing them in the archive (see shelf.py)."""
 import datetime
 import hashlib
 import json
@@ -12,6 +12,7 @@ from . import dating, imaging, metadata
 from .db import now
 from .gateway import ServiceError
 from .imaging import BadImage
+from .shelf import NAMES, split
 
 EXT = {b"\xff\xd8": "jpg", b"\x89P": "png", b"RI": "webp"}
 VIEW = 1600
@@ -182,10 +183,10 @@ class Archive:
         self.db.insert("corrections", photo_id=p["id"], at=now(), look=f"{look['tone']}, {look['shape']}", clue="; ".join(g.get("clues", [])[:2])[:200] if g.get("how") != "rough" else "",
                        guess_from=g["from"], guess_to=g["to"], real_from=lo, real_to=hi, caption_before=g.get("caption"), caption_after=caption)
 
-    # ---- Box ------------------------------------------------------------------------------------------------------
+    # ---- filing ----------------------------------------------------------------------------------------------------
 
     def file(self, id):
-        """Put this photo's files in Box if they aren't there. A failure is kept and tried again later, and never loses the photo."""
+        """Put this photo's files in the archive if they aren't there. A failure is kept and tried again later, and never loses the photo."""
         p = self.photo(id)
         if p["status"] != "saved": return
         d = self.folder(id); family = p["scope"] == "family"
@@ -193,19 +194,19 @@ class Archive:
             if family and not p["box_raw"]:
                 n = f"{p['created_at'][:10]}_raw_{id}"
                 b = self.box.upload([bx.RAW], f"{n}.{p['raw_file'].split('.')[-1]}", (d / p["raw_file"]).read_bytes())
-                self.db.update("photos", id, box_raw=b)
                 for f in d.glob("back.*"): self.box.upload([bx.RAW], f"{n}_back{f.suffix}", f.read_bytes())
+                self.db.update("photos", id, box_raw=b)
             if not p["box_finished"]:
                 if family: where = [bx.FINISHED, p["decade"]]
                 else:
                     where = [bx.GUESTS]
-                    if self.box.count(where) >= self.cfg.guest_box_files: self.db.update("photos", id, box_error="full"); return
+                    if self.box.guests() >= self.cfg.guest_box_files: self.db.update("photos", id, box_error="full"); return
                 b = self.box.upload(where, p["finished_name"], (d / p["finished_file"]).read_bytes())
                 with self.db.tx():
                     self.db.update("photos", id, box_finished=b, box_error=None)
                     self.db.run("update history set box_finished=? where photo_id=? and finished_name=?", b, id, p["finished_name"])
         except (ServiceError, KeyError, ValueError, IndexError) as e:
-            print("box:", e, flush=True); self.db.update("photos", id, box_error="waiting")
+            print("filing:", e, flush=True); self.db.update("photos", id, box_error="waiting")
 
     def waiting(self): return [r["id"] for r in self.db.all("select id from photos where scope='family' and status='saved' and box_finished is null")]
 
@@ -220,7 +221,7 @@ class Archive:
     def card(self, p):
         return {"id": p["id"], "date_from": p["date_from"], "date_to": p["date_to"], "date": metadata.in_words(p["date_from"], p["date_to"]), "taken_at": p["taken_at"], "decade": p["decade"],
                 "caption": p["caption"], "people": json.loads(p["people"]), "thumb": f"/photo/{p['id']}/thumb.jpg?v={p['finished_name'][-10:-4]}", "view": f"/photo/{p['id']}/view.jpg?v={p['finished_name'][-10:-4]}",
-                "in_box": bool(p["box_finished"]), "box": p["box_error"] or ("filed" if p["box_finished"] else "waiting"), "box_link": self.box.link(p["box_finished"]) if p["scope"] == "family" and p["box_finished"] else None, "scope": p["scope"]}
+                "in_box": bool(p["box_finished"]), "archive": NAMES[split(p["box_finished"])[0]] if p["box_finished"] else None, "box": p["box_error"] or ("filed" if p["box_finished"] else "waiting"), "box_link": self.box.link(p["box_finished"]) if p["scope"] == "family" and p["box_finished"] else None, "scope": p["scope"]}
 
     def cards(self, scope, visitor=None):
         q = "select * from photos where scope=? and status='saved'" + (" and visitor=?" if visitor else "") + " order by taken_at, created_at"

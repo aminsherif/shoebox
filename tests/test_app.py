@@ -90,7 +90,7 @@ def test_guests_never_send_or_see_family_details(kit):
     st = kit.guest.get("/api/state"); assert b"Secret Name" not in st.data and "family" not in st.json
     other = kit.app.test_client(); other.get("/api/state")
     assert other.get(f"/photo/{s['id']}/table.jpg").status_code == 404
-    for u in ("/api/undo", "/api/review/create", "/api/review/pull", "/api/album", "/api/session/start", "/api/box/retry", "/api/undo/finish"): assert kit.post(kit.guest, u).status_code == 403
+    for u in ("/api/undo", "/api/review/create", "/api/review/pull", "/api/album", "/api/session/start", "/api/archive/retry", "/api/undo/finish"): assert kit.post(kit.guest, u).status_code == 403
     assert kit.guest.post("/api/login", json={"passcode": "shoebox"}).status_code == 403      # no page header, so another site can't post
     assert kit.post(kit.guest, "/api/login", passcode="wrong").status_code == 403
 
@@ -121,7 +121,7 @@ def test_box_down_never_loses_a_photo(kit):
     kit.box.broken = True
     p = kit.add(kit.owner); assert p["box"] == "waiting" and kit.owner.get("/api/state").json["waiting"] == 1
     kit.box.broken = False
-    assert kit.post(kit.owner, "/api/box/retry").json["waiting"] == 0 and len(kit.files()) == 2
+    assert kit.post(kit.owner, "/api/archive/retry").json["waiting"] == 0 and len(kit.files()) == 2
 
 
 @pytest.mark.parametrize("b", [dict(date_from="84"), dict(date_from="1984", date_to="1980"), dict(date_from="1984", people="x"), dict()])
@@ -263,7 +263,7 @@ def test_album(kit):
     for _ in range(100):
         time.sleep(.1); s = kit.owner.get("/api/album").json
         if s["state"] != "working": break
-    assert s == {"state": "ready", "in_box": True, "photos": 3}
+    assert s == {"state": "ready", "archive": "Box", "photos": 3}
     assert kit.owner.get("/album.pdf").data.startswith(b"%PDF") and any(f.startswith("Albums/family-album_") for f in kit.files())
     assert kit.guest.get("/album.pdf").status_code == 403
 

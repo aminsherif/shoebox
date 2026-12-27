@@ -1,6 +1,6 @@
 """Ask Grandma: a public copy of this computer where a relative can fix names and dates.
 
-The copy is a fork. Its name does not start with the main name, so the Box and Gemini connectors refuse it. It answers
+The copy is a fork. Its name does not start with the main name, so the Box, Tigris and Gemini connectors refuse it. It answers
 only the review pages, only to someone holding the private link, and it has no way to write to the main archive.
 """
 import hashlib

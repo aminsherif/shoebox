@@ -1,9 +1,10 @@
-"""The family archive in Box.
+"""Box, the first choice for the family archive. shelf.py decides when it is used.
 
 Shoebox only ever adds files. Deleting and version history can both fail on a free Box account, so nothing here depends
 on them: every upload has a new timestamped name, and the history is in SQLite. `tidy` moves an old copy out of the
 decade folders when Box allows it, and it is fine if Box doesn't.
 """
+import hashlib
 import json
 import re
 import secrets
@@ -35,7 +36,9 @@ class LocalBox:
 
     def upload(self, folders, name, data: bytes, kind="image/jpeg") -> str:
         p = self._dir(folders) / safe_name(name)
-        if p.exists(): raise ServiceError("name in use", 409)
+        if p.exists():
+            if p.read_bytes() == data: return p.name
+            raise ServiceError("name in use", 409)
         p.write_bytes(data)
         return p.name                                          # names are never reused, so a name still finds a file that was moved
 
@@ -76,6 +79,15 @@ class GatewayBox:
             return (c[0] if isinstance(c, list) else c)["id"]
         except (ValueError, KeyError, IndexError, TypeError): raise e from None
 
+    @staticmethod
+    def _same(e: ServiceError, data):
+        """The name is taken. That is fine if Box already has this very file, which happens when an answer got lost."""
+        try:
+            c = json.loads(e.body)["context_info"]["conflicts"]; c = c[0] if isinstance(c, list) else c
+            if c["sha1"] == hashlib.sha1(data).hexdigest(): return c["id"]
+        except (ValueError, KeyError, IndexError, TypeError): pass
+        raise e
+
     def _folder(self, folders):
         parent, path = "0", ()
         for name in (TOP, *folders):
@@ -97,6 +109,7 @@ class GatewayBox:
                     f"Content-Type: {kind}\r\n\r\n").encode() + data + f"\r\n--{edge}--\r\n".encode()
             try: return self._call("/upload/files/content", body, f"multipart/form-data; boundary={edge}", timeout=120)["entries"][0]["id"]
             except ServiceError as e:
+                if e.status == 409: return self._same(e, data)
                 if e.status != 404 or not again: raise
                 self.ids.clear()                                # someone moved or deleted the folder, so make it again
 
@@ -107,5 +120,3 @@ class GatewayBox:
         try: self._call(f"/2.0/files/{id}", {"parent": {"id": self._folder(folders)}}, method="PUT"); return True
         except (ServiceError, KeyError): return False
 
-
-def make(cfg): return GatewayBox() if cfg.backend == "sprite" else LocalBox(cfg.data.parent / (cfg.data.name + "-box"))

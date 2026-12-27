@@ -11,7 +11,8 @@ Hold a print up to a webcam, or upload a phone photo of it. Then Shoebox:
 2. **Dates it.** If you agree, Gemini reads the date stamp or the writing on the back. If there is none, it gives a range
    of years and says what it saw. You confirm or correct it.
 3. **Writes it down.** ExifTool puts the date, caption and names into the photo file itself.
-4. **Files it.** The untouched capture and the finished copy go to the family's Box, in a folder for each decade.
+4. **Files it.** The untouched capture and the finished copy go to the family's archive, in a folder for each decade. That
+   is Box, or a private Tigris bucket when Box isn't connected. The page says which one it is using.
 5. **Remembers.** Names and corrections are kept in SQLite and help with the next guess. Names are typed. There is no
    face recognition, and the clean-up only changes colour and contrast, so no face is ever redrawn.
 
@@ -19,17 +20,17 @@ Hold a print up to a webcam, or upload a phone photo of it. Then Shoebox:
 
 - **Undo is a time machine.** Shoebox saves a checkpoint of its own computer before each batch. Undo rewinds the whole
   computer, and the page waits and reconnects by itself.
-- **Ask Grandma is a second computer.** Shoebox forks itself into a review copy with its own public link. Box is granted
-  by Sprite name, so the copy can't open the family's Box even though it is an exact copy. She fixes dates and names there,
+- **Ask Grandma is a second computer.** Shoebox forks itself into a review copy with its own public link. The
+  archive is granted by Sprite name, so the copy can't open it even though it is an exact copy. She fixes dates and names there,
   and the owner chooses which fixes to bring home.
-- **No keys on the machine.** Box and Gemini go through the Sprites connector gateway.
+- **No keys on the machine.** Box, Tigris and Gemini go through the Sprites connector gateway.
 - **It sleeps** when nobody is on the page.
 
 [HANDOFF.md](HANDOFF.md) says what has been tested, and what has not been tested on Fly.io yet.
 
 ## Run it on your own computer
 
-You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Gemini and Sprites are replaced by stand-ins.
+You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris, Gemini and Sprites are replaced by stand-ins.
 
     python -m venv .venv
     .venv/bin/pip install -r requirements-dev.txt        # Windows: .venv\Scripts\pip
@@ -39,7 +40,7 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Gemini 
 ## Put it on a Sprite
 
     bash scripts/deploy.sh      # makes the Sprite, copies the code, prints your passcode once
-    bash scripts/smoke.sh       # proves checkpoint, public copy, Box refusal and rewind on the real thing
+    bash scripts/smoke.sh       # proves checkpoint, public copy, archive refusal and rewind on the real thing
 
 ## Where things are
 
@@ -48,7 +49,8 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Gemini 
 | `shoebox/imaging.py` | finding, straightening and gently cleaning a print |
 | `shoebox/dating.py` | the Gemini prompt, its stand-in, and the guess without AI |
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |
-| `shoebox/archive.py`, `box.py` | the catalog and the Box folders |
+| `shoebox/archive.py` | the catalog of photos |
+| `shoebox/shelf.py`, `box.py` | choosing Box or Tigris, remembering which one has each file, and copying from Tigris to Box |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |
 | `shoebox/static/` | the pages, in plain HTML and JavaScript |
 | `demo/` | the public domain sample photos, with credits in `photos.json` |

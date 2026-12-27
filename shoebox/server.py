@@ -13,7 +13,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import album, config
 from . import box as bx
-from . import dating, sprite
+from . import dating, shelf, sprite
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
@@ -37,19 +37,19 @@ def check_passcode(code: str, kept: str) -> bool:
     return hmac.compare_digest(hashlib.scrypt(code.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex(), want)
 
 
-def create(cfg=None, box=None, ai=None, machine=None) -> Flask:
+def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     cfg = cfg or config.load()
     cfg.photos.mkdir(parents=True, exist_ok=True)
     key = cfg.data / "secret"
     if not key.exists(): key.write_text(secrets.token_hex(32)); key.chmod(0o600)
     secret = key.read_text()
     signer = lambda what: URLSafeTimedSerializer(secret, salt=what)
-    db = Db(cfg.db); box = box or bx.make(cfg); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
+    db = Db(cfg.db); box = shelf.Shelf(cfg, db, box, tigris) if box or tigris else shelf.make(cfg, db); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
     archive = Archive(cfg, db, box, ai, demo)
     undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
     if not review.mark(): undo.boot()
     owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
-    jobs = {"album": {"state": "none"}}
+    jobs = {"album": (db.get("album") if (cfg.data / "album.pdf").exists() else None) or {"state": "none"}}      # the last album is still there after a restart
 
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 2 * cfg.max_upload + 200_000
@@ -178,13 +178,14 @@ def create(cfg=None, box=None, ai=None, machine=None) -> Flask:
     @app.get("/api/state")
     def state():
         if time.time() - db.get("swept", 0) > 3600: archive.sweep()
-        out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local",
+        out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()},
                "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", "")))}}
         if g.owner:
             cfg.load_platform()
             r = db.get("review")
             out.update(family=archive.cards("family"), names=archive.names(), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
                        review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode())
+            out["archive"] = box.status()
             out["ai"]["left"] = cfg.owner_ai_per_day - db.used("ai-owner", "")
         return jsonify(out)
 
@@ -247,9 +248,25 @@ def create(cfg=None, box=None, ai=None, machine=None) -> Flask:
     @app.get("/api/photo/<id>/history")
     def history(id): mine(id); return jsonify(archive.history(id))
 
-    @app.post("/api/box/retry")
+    @app.post("/api/archive/retry")
     @owner_only
     def retry(): return jsonify(waiting=archive.file_waiting())
+
+    @app.get("/api/archive")
+    @owner_only
+    def archive_state(): return jsonify(box.status())
+
+    def copy_job():
+        machine.awake(10)
+        try: box.copy_to_box(stop=lambda: undo.busy)
+        except Exception as e: print("copy to box:", repr(e), flush=True)
+
+    @app.post("/api/archive/copy")
+    @owner_only
+    def archive_copy():
+        """Box was connected after Tigris was used. The page asks for this by itself when it sees files left to copy."""
+        if not box.copying["running"]: box.copying = {"running": True, "failed": 0}; threading.Thread(target=copy_job, daemon=True).start()
+        return jsonify(box.status()), 202
 
     # ---- sessions and Undo ----------------------------------------------------------------------------------------
 
@@ -317,9 +334,10 @@ def create(cfg=None, box=None, ai=None, machine=None) -> Flask:
             machine.awake(10)
             items = [{**c, "path": archive.folder(c["id"]) / "view.jpg"} for c in archive.cards("family")]
             pdf = album.make(items, title); f = cfg.data / "album.pdf"; f.write_bytes(pdf)
-            try: box.upload([bx.ALBUMS], f"family-album_{stamp()}.pdf", pdf, "application/pdf"); saved = True
-            except (ServiceError, KeyError, ValueError) as e: print("box, album:", e, flush=True); saved = False
-            jobs["album"] = {"state": "ready", "in_box": saved, "photos": len(items)}
+            ref = None
+            try: ref = box.upload([bx.ALBUMS], f"family-album_{stamp()}.pdf", pdf, "application/pdf")
+            except (ServiceError, KeyError, ValueError) as e: print("archive, album:", e, flush=True)
+            jobs["album"] = {"state": "ready", "archive": shelf.NAMES[shelf.split(ref)[0]] if ref else None, "photos": len(items)}; db.set("album", jobs["album"])
         except Exception as e: print("album:", repr(e), flush=True); jobs["album"] = {"state": "failed"}
 
     @app.post("/api/album")

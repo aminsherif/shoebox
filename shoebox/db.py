@@ -26,6 +26,9 @@ create table if not exists ai_cache(key text primary key, answer text not null, 
 create table if not exists fixes(
   id integer primary key, photo_id text not null, who text, date_from text, date_to text, caption text, people text, note text, at text not null,
   review_id text, status text not null default 'new', unique(photo_id, review_id));
+create table if not exists stored(
+  archive text not null, ref text primary key, folders text not null, name text not null, bytes integer not null, sha text, at text not null);
+create index if not exists stored_name on stored(name);
 create table if not exists kv(key text primary key, value text);
 """
 

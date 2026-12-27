@@ -1,6 +1,6 @@
 """Settings. Everything that lives on disk is under one data folder, so a checkpoint captures all of it.
 
-No key for Fly.io, Box or Gemini is ever read here: on a Sprite the connector gateway adds them outside the machine.
+No key for Fly.io, Box, Tigris or Gemini is ever read here: on a Sprite the connector gateway adds them outside the machine.
 """
 import hashlib
 import json
@@ -25,9 +25,9 @@ def code_version() -> str:
 class Config:
     data: Path = ROOT / "data"
     demo: Path = ROOT / "demo"
-    backend: str = "local"                    # "local" uses stand-ins for Box, Gemini and Sprites. "sprite" is the real thing
+    backend: str = "local"                    # "local" uses stand-ins for Box, Tigris, Gemini and Sprites. "sprite" is the real thing
     org: str = ""
-    main_name: str = "shoebox-main"           # Box and Gemini are granted to names that start with this
+    main_name: str = "shoebox-main"           # Box, Tigris and Gemini are granted to names that start with this
     review_name: str = "grandma-review"       # so this name must not
     local_name: str = ""                      # stand-in for the name in the web address, local runs only
     base_url: str = ""
@@ -42,7 +42,11 @@ class Config:
     owner_ai_per_day: int = 200
     guest_scans_per_visitor: int = 12
     guest_scans_per_day: int = 150
-    guest_box_files: int = 60                 # the guest folder in Box stops growing here
+    guest_box_files: int = 60                 # the guest folder in the archive stops growing here
+    tigris_bucket: str = ""                   # the private bucket used when Box isn't connected. deploy.sh sets it
+    tigris_max_bytes: int = 4_000_000_000     # the free tier is 5 GB
+    tigris_max_calls: int = 8000              # writes and lists a month. The free tier is 10,000
+    local_archive: str = "box"                # local runs only: "box", "tigris" or "none"
     guest_hours: int = 24                     # guest scans are cleared off the Sprite after this
     platform: dict = field(default_factory=dict)
 
@@ -75,15 +79,15 @@ def load() -> Config:
     f = c.data / "config.json"
     if f.exists():
         for k, v in json.loads(f.read_text()).items():
-            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url") or k.startswith(("guest_", "owner_ai")):
+            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket") or k.startswith(("guest_", "owner_ai")):
                 setattr(c, k, v)
-    for k in ("backend", "local_name", "base_url", "host"):
+    for k in ("backend", "local_name", "local_archive", "base_url", "host"):
         if os.environ.get("SHOEBOX_" + k.upper()): setattr(c, k, os.environ["SHOEBOX_" + k.upper()])
     c.port = int(os.environ.get("SHOEBOX_PORT", c.port))
     if c.backend == "local":
         c.local_name = c.local_name or c.main_name
         c.base_url = c.base_url or f"http://127.0.0.1:{c.port}"
     if c.review_name.startswith(c.main_name):
-        raise SystemExit("The review copy's name must not start with the main name, or Box would let it in.")
+        raise SystemExit("The review copy's name must not start with the main name, or Box and Tigris would let it in.")
     c.load_platform()
     return c

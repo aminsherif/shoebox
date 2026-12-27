@@ -18,33 +18,35 @@ import os, subprocess, sys
 a = sys.argv[1:]
 if a[:2] == ["sprites", "exec"]:
     who = a[a.index("-s") + 1]; r = subprocess.run(a[a.index("--") + 1:], env={{**os.environ, "SPRITE": who}}, stdin=subprocess.DEVNULL); sys.exit(r.returncode)
+if a[:2] == ["sprites", "info"] and "--json" in a: import json; print(json.dumps({{"name": "shoebox-main", "organization": "ada-lovelace", "url": "https://x"}}, indent=2)); sys.exit()
 print("pretend fly:", *a)
 '''
 ENV = '''#!{py}
 import json, os, sys
 if sys.argv[1:3] == ["connectors", "find"]:
-    main = os.environ.get("SPRITE") == "shoebox-main" or {leaky}
+    main = sys.argv[3] in ("{archive}", "gemini") and (os.environ.get("SPRITE") == "shoebox-main" or {leaky})
     print(json.dumps({{"match": "connected", "connector": {{"gateway_base_url": "http://sprite.internal/v1/gateway/" + sys.argv[3] + "/c1"}}}} if main else {{"match": "restricted"}}))
 '''
 CURL = '''#!{py}
 import json, os, pathlib, sys
 a = sys.argv[1:]; data = pathlib.Path("{data}")
 if any("sprite.internal" in x for x in a): print("200" if os.environ.get("SPRITE") == "shoebox-main" or {leaky} else "403", end=""); sys.exit()
+if any("t3." in x for x in a): print("200" if {public} else "403", end=""); sys.exit()
 try: urls = json.loads((data / "platform.json").read_text()).get("local_urls", {{}})
 except Exception: urls = {{}}
 urls["shoebox-main"] = "{base}"
 for i, x in enumerate(a):
-    for n, u in urls.items(): x = x.replace("https://http--" + n + "--default--personal.sprites.app", u)
+    for n, u in urls.items(): x = x.replace("https://http--" + n + "--default--ada-lovelace.sprites.app", u)
     a[i] = x
 os.execv("{curl}", ["curl", *a])
 '''
 
 
-def smoke(live, leaky=False):
+def smoke(live, leaky=False, archive="box", public=False):
     b, tmp = live; bin = tmp / "bin"; bin.mkdir()
     app = tmp / "app"; app.mkdir(); (app / "data").symlink_to(tmp / "data")
     for n, t in (("fly", FLY), ("sprite-env", ENV), ("curl", CURL)):
-        (bin / n).write_text(t.format(py=sys.executable, data=tmp / "data", base=b.base, curl=shutil.which("curl"), leaky=leaky)); (bin / n).chmod(0o755)
+        (bin / n).write_text(t.format(py=sys.executable, data=tmp / "data", base=b.base, curl=shutil.which("curl"), leaky=leaky, archive=archive, public=public)); (bin / n).chmod(0o755)
     work = tmp / "repo"; work.mkdir(); shutil.copytree(ROOT / "scripts", work / "scripts"); (work / "demo/table").mkdir(parents=True)
     from conftest import fake_print, on_table
     from shoebox.imaging import to_jpeg
@@ -60,9 +62,28 @@ def test_smoke_passes(live):
     assert modes == {"undo": "restore", "review": "fork"} and "main gets 200, the copy gets 403" in r.stdout
 
 
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "tigris"}], indirect=True)
+def test_smoke_with_tigris(live):
+    r, modes = smoke(live, archive="tigris")
+    assert r.returncode == 0 and "FAIL" not in r.stdout and modes == {"undo": "restore", "review": "fork"}, r.stdout + r.stderr
+    assert "Tigris took the raw capture" in r.stdout and "same tigris address: main gets 200, the copy gets 403" in r.stdout and r.stdout.count("a stranger gets 403") == 3
+
+
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "tigris"}], indirect=True)
+def test_smoke_notices_a_public_bucket_and_a_leaky_copy(live):
+    r, modes = smoke(live, archive="tigris", leaky=True, public=True)
+    assert r.returncode == 1 and "ANYONE CAN READ THE BUCKET" in r.stdout and "the copy may be able to use tigris" in r.stdout and modes["review"] == "readonly"
+
+
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "none"}], indirect=True)
+def test_smoke_with_no_archive(live):
+    r, _ = smoke(live, archive="neither")
+    assert r.returncode == 1 and "neither Box nor Tigris is connected" in r.stdout and "Files go to no archive yet" in r.stdout
+
+
 def test_smoke_notices_a_copy_that_can_reach_box(live):
     r, modes = smoke(live, leaky=True)
-    assert r.returncode == 1 and "the copy may be able to use Box" in r.stdout and modes["review"] == "readonly"
+    assert r.returncode == 1 and "the copy may be able to use box" in r.stdout and modes["review"] == "readonly"
 
 
 @pytest.mark.parametrize("live", [{"SHOEBOX_TEST_FAIL": "fork"}], indirect=True)
@@ -80,3 +101,38 @@ def test_smoke_falls_back_when_restoring_fails(live):
 def test_nothing_secret_is_tracked():
     names = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
     assert not [n for n in names if n.startswith("data") or n.endswith((".env", ".key", "secret"))]
+
+
+DEPLOY_FLY = '''#!{py}
+import subprocess, sys
+a = sys.argv[1:]; open("{log}", "a").write(" ".join(a) + "\\n")
+if a[:2] == ["sprites", "info"] and "--json" in a: print('{{"name":"shoebox-main","organization":"ada-lovelace","url":"https://x"}}')
+if a[:2] == ["sprites", "exec"]:
+    c = a[a.index("--") + 1:]
+    if "--stdin" in a: sys.stdin.buffer.read()
+    if "config.json" in c[-1]: sys.exit(subprocess.run(c, stdin=subprocess.DEVNULL).returncode)
+    if "shelf.report" in c[-1]: print("  Tigris is connected"); sys.exit(0)
+'''
+
+
+@pytest.fixture
+def deploy(tmp_path):
+    bin = tmp_path / "bin"; bin.mkdir(); app = tmp_path / "app"; (app / ".venv/bin").mkdir(parents=True); (app / "shoebox").symlink_to(ROOT / "shoebox")
+    log = tmp_path / "log"; work = tmp_path / "repo"; work.mkdir(); shutil.copytree(ROOT / "scripts", work / "scripts"); (work / "demo").mkdir(); (work / "shoebox").mkdir(); (work / "requirements.txt").touch(); (work / "demo/photos.json").write_text("[]")
+    for f, t in ((bin / "fly", DEPLOY_FLY.format(py=sys.executable, log=log)), (bin / "curl", f'#!/bin/sh\necho "$@" >> {log}\necho \'{{"ok":true,"role":"main"}}\'\n'), (app / ".venv/bin/python", f'#!/bin/sh\nexec {sys.executable} "$@"\n')): f.write_text(t); f.chmod(0o755)
+    def run(**env):
+        r = subprocess.run(["bash", "scripts/deploy.sh"], cwd=work, capture_output=True, text=True, timeout=60, env={**os.environ, "PATH": f"{bin}:{os.environ['PATH']}", "SHOEBOX_APP": str(app), **env})
+        f = app / "data/config.json"; return r, json.loads(f.read_text()) if f.exists() else None, log.read_text() if log.exists() else ""
+    return run
+
+
+def test_deploy_uses_the_real_address_and_remembers_the_bucket(deploy):
+    r, c, log = deploy(SHOEBOX_BUCKET="ada-shoebox-1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert c["org"] == "ada-lovelace" and c["tigris_bucket"] == "ada-shoebox-1" and c["owner_hash"]
+    assert "https://http--shoebox-main--default--ada-lovelace.sprites.app/api/health" in log and "--default--personal" not in log and "create -o ada" not in log
+    r, again, _ = deploy(); assert r.returncode == 0 and again == c                                    # nothing to type the second time
+
+
+def test_deploy_refuses_a_bad_bucket_name(deploy):
+    r, c, _ = deploy(SHOEBOX_BUCKET="My Bucket'"); assert r.returncode == 1 and "can't be a bucket name" in r.stderr and c is None

@@ -17,7 +17,7 @@ class Fake:
         class S(BaseHTTPRequestHandler):
             def do(self):
                 b = self.rfile.read(int(self.headers.get("Content-Length") or 0)); me.seen.append((self.command, self.path, dict(self.headers), b))
-                code, out = me.reply(self.command, self.path, b); out = json.dumps(out).encode()
+                code, out = me.reply(self.command, self.path, b); out = out if isinstance(out, bytes) else out.encode() if isinstance(out, str) else json.dumps(out).encode()
                 self.send_response(code); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
             do_GET = do_POST = do_PUT = do_DELETE = do
             def log_message(self, *a): pass

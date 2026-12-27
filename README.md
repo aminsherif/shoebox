@@ -1,33 +1,54 @@
 # Shoebox
 
-**Old prints, filed under the year they were taken.** Amin Sherif's entry for [Fly.io Hack-mas](https://fly.io/hackmas).
+**When was this photo taken?** Hold an old family print up to your webcam and Shoebox works it out, shows you what gave it away,
+and writes the date into the photo file.
 
-Scan a 1936 family photo and every app files it under today. Shoebox works out the real date and writes it inside the
-file, so Windows and Google Photos put it where it belongs.
+**[Try it live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app)**: no sign-in, and there are sample prints
+if you have none nearby.
 
-Hold a print up to a webcam, or upload a phone photo of it. Then Shoebox:
+<!-- DEMO VIDEO: when it is ready, replace the next line with:  **[Watch the demo](PASTE-THE-LINK-HERE)** -->
+**Demo video:** coming soon
 
-1. **Cuts it out.** OpenCV finds the edges and straightens the print. If it isn't sure, you drag four corners.
-2. **Dates it.** If you agree, a small Gemini agent takes over. It decides for itself whether to look closer at a corner, check
-   what the family has already dated, ask to see the back, or leave a question for Grandma. The page shows each step as it
-   happens. It gives a date or a range of years and says what it saw. You confirm or correct it.
-3. **Writes it down.** ExifTool puts the date, caption and names into the photo file itself.
-4. **Files it.** The untouched capture and the finished copy go to the family's archive, in a folder for each decade. That
-   is Box, or a private Tigris bucket when Box isn't connected. The page says which one it is using.
-5. **Remembers.** Names and corrections are kept in SQLite and help with the next guess. Names are typed. There is no
-   face recognition, and the clean-up only changes colour and contrast, so no face is ever redrawn.
+![Shoebox dating an old family photo. It says "Somewhere from 1895 to 1905", and lists the clues it saw: large gigot sleeves, high-collared blouses, and waistcoats with neckties.](docs/shoebox.jpg)
 
-## What the Sprite does
+<sub>The photo is a public domain sample, taken about 1897. The answer is a real one from Gemini, saved earlier.</sub>
 
-- **Undo is a time machine.** Shoebox saves a checkpoint of its own computer before each batch. Undo rewinds the whole
-  computer, and the page waits and reconnects by itself.
-- **Ask Grandma is a second computer.** Shoebox forks itself into a review copy with its own public link. The
-  archive is granted by Sprite name, so the copy can't open it even though it is an exact copy. She fixes dates and names there,
-  and the owner chooses which fixes to bring home.
-- **No keys on the machine.** Box, Tigris and Gemini go through the Sprites connector gateway.
-- **It sleeps** when nobody is on the page.
+## Why this needs Sprites
 
-[HANDOFF.md](HANDOFF.md) says what has been tested, and what has not been tested on Fly.io yet.
+Shoebox lives on a [Fly.io Sprite](https://sprites.dev), a small computer that can save itself, rewind and be copied. Two parts
+of it would be hard to build anywhere else:
+
+- **Grandma gets her own copy of the computer.** Shoebox copies its whole Sprite and gives the copy a private link. She fixes
+  dates and names there on her phone. The copy can't open the family archive, and nothing changes at home until the owner
+  accepts her fixes.
+- **Undo rewinds the computer.** Shoebox saves a checkpoint of its own Sprite before each batch of photos. Press Undo and the
+  whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
+
+Both are for the owner, so you won't see those buttons on the live site without the passcode.
+
+## How it works
+
+1. **Finds the print.** It cuts the print out of the picture and straightens it. If it isn't sure, you drag four corners.
+2. **Works out when.** If you agree, a small Gemini agent looks at the photo. It decides for itself whether to look closer at a
+   corner, check what the family has already dated, ask to see the back, or leave a question for Grandma. It gives a date or a
+   range of years and says what it saw. You confirm or correct it.
+3. **Writes it down.** The date, caption and names go into the photo file itself, so Windows and Google Photos put it under the
+   right year, not under today.
+4. **Remembers.** Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
+   clean-up only changes colour and contrast, so no face is ever redrawn.
+5. **Keeps it safe.** The untouched capture and the finished copy go to a private archive, in a folder for each decade.
+
+The Sprite sleeps when nobody is on the page. Gemini and the archive are reached through Sprites connectors, so their keys are
+never on the machine.
+
+## What has really been tested
+
+- **On Fly.io:** scanning, dating with Gemini, filing in Tigris, Grandma's copy, and Undo.
+- **Archive:** the live site uses a private **Tigris** bucket. **Box** support is written and tested against a stand-in, but it has
+  not been tried on a real Box account yet.
+- **Gemini's steps:** choosing its own steps is new. It has only been tested against a stand-in so far, not with the real Gemini.
+
+[HANDOFF.md](HANDOFF.md) has the details.
 
 ## Run it on your own computer
 
@@ -35,7 +56,7 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 
     python -m venv .venv
     .venv/bin/pip install -r requirements-dev.txt        # Windows: .venv\Scripts\pip
-    .venv/bin/python -m shoebox                          # http://127.0.0.1:8080, passcode "shoebox"
+    .venv/bin/python -m shoebox                          # http://127.0.0.1:8080, passcode "shoebox" (local runs only)
     .venv/bin/python -m pytest -n 4
 
 ## Put it on a Sprite
@@ -51,9 +72,11 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 | `shoebox/dating.py` | the Gemini agent and its tools, its stand-in, and the guess without AI |
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |
 | `shoebox/archive.py` | the catalog of photos |
-| `shoebox/shelf.py`, `box.py` | choosing Box or Tigris, remembering which one has each file, and copying from Tigris to Box |
+| `shoebox/shelf.py`, `box.py` | choosing Tigris or Box, remembering which one has each file, and copying from Tigris to Box |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |
 | `shoebox/static/` | the pages, in plain HTML and JavaScript |
 | `demo/` | the public domain sample photos, with credits in `photos.json` |
 
 The fonts in `shoebox/static/fonts` and `shoebox/fonts` are under the SIL Open Font License, included beside them.
+
+Made by Amin Sherif for [Fly.io Hack-mas](https://fly.io/hackmas).

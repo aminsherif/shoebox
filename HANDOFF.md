@@ -145,6 +145,10 @@ and accept it. Scan another and press Undo.
 
 ## Submitting
 
+The README has a marked spot for the demo video link near the top. Once Gemini's steps have worked for real, change the last line of
+"What has really been tested" too. Judges see the `main` branch first, and it still holds only a two-line README, so bring this
+branch into `main` before you share the code.
+
 From the [official page](https://fly.io/hackmas), read December 27:
 
 1. Post about it on X, Bluesky, LinkedIn or Reddit with a short demo, and tag **@flydotio**. A video earns bonus points, they

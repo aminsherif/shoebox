@@ -37,7 +37,7 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
 
 | What | Why it is in doubt | If it fails |
 |---|---|---|
-| Gemini's steps | Written from Google's published API definition and tested against a pretend Gemini. The real one may refuse a step | If the steps are refused, it asks one plain question, as before |
+| Gemini's steps | Written from Google's published API definition. It has now been tried with the real Gemini on Fly.io, and the real one did not refuse a step | If the steps are refused, it asks one plain question, as before |
 | Copying from Tigris to Box later | Needs a working Box account | The files stay in Tigris, and the page offers to try again |
 | Box uploads, folders and moves | Written from Box's API docs | Photos wait on the Sprite |
 | Your webcam | Tested with a pretend camera | Drag the corners, or upload a phone photo |
@@ -135,9 +135,8 @@ If something fails, the details are in the `smoke-output` folder. Paste me the o
 
 Photos you scanned while nothing was connected are still waiting. Sign in and press **Try now** to send them.
 
-**5. Real Gemini answers for the samples: done**, in commit b6685f9. Run
-`bash scripts/refresh_demo.sh` once more after you deploy, if you want visitors to see Gemini's steps on the samples too. It takes about
-five minutes. Then run `git diff demo/photos.json`, commit it and deploy again.
+**5. Real Gemini answers for the samples: done**, in commit b6685f9.
+`bash scripts/refresh_demo.sh` was run once more, so visitors now see Gemini's steps on the samples too.
 
 **6. Try it as a person.** Open the page, sign in at the bottom, and scan three real prints: one with an orange date
 stamp, one with writing on the back, one with neither. Then make Grandma's link, fix a date on your phone, fetch the fix

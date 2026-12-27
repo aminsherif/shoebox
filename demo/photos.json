@@ -36,18 +36,21 @@
   "credit": "Photo by Vansickel, about 1900. State Archives of Florida. Public domain, from Wikimedia Commons.",
   "source": "https://commons.wikimedia.org/wiki/File:Portrait_of_an_African_American_family-_Gainesville,_Florida_(6909517529).jpg",
   "guess": {
-   "from": 1905,
-   "to": 1915,
+   "from": 1902,
+   "to": 1912,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A family portrait of a seated man, standing woman, and two young children.",
+   "caption": "A formal studio portrait of a family of four.",
    "clues": [
-    "woman's Gibson Girl pompadour hairstyle",
-    "high-collared lace bodice",
-    "children's white dresses"
-   ]
+    "Pompadour hairstyle of the woman",
+    "Edwardian high-collar lace blouse",
+    "Man's necktie and suit"
+   ],
+   "question": "",
+   "need_back": false,
+   "steps": []
   },
   "guess_by": "Gemini, saved earlier"
  },
@@ -83,16 +86,24 @@
   "source": "https://commons.wikimedia.org/wiki/File:Long_Beach_(picnicers)_LOC_23120954006.jpg",
   "guess": {
    "from": 1920,
-   "to": 1930,
+   "to": 1929,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "People in period swimwear relax and play in the surf at a crowded beach.",
+   "caption": "A crowded beach with people in 1920s swimwear enjoying the water and sand.",
    "clues": [
-    "vintage one-piece wool swimsuits",
-    "period hats and beach attire",
-    "monochrome photographic print style"
+    "women's sleeveless knee-length one-piece swimsuits",
+    "men's tank-style wool swim shirts",
+    "straw boater hats and cloche hats"
+   ],
+   "question": "Do you know which beach or year this family outing took place?",
+   "need_back": true,
+   "steps": [
+    {
+     "did": "Looked closer at the bottom left",
+     "why": "Check for any writing or stamps at the bottom"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier",
@@ -112,16 +123,24 @@
   "source": "https://commons.wikimedia.org/wiki/File:Farmer_listening_to_crystal_radio.jpg",
   "guess": {
    "from": 1920,
-   "to": 1930,
+   "to": 1925,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "An elderly bearded man wearing headphones tunes an early radio receiver at a table.",
+   "caption": "An elderly bearded man listens to an early crystal radio set with headphones.",
    "clues": [
-    "Early crystal radio set",
-    "Headphones with hard leather headband",
-    "Bearded man with collarless striped shirt"
+    "Early crystal radio set in wooden box",
+    "Headphones with headband",
+    "Hanging kerosene lantern and interior style"
+   ],
+   "question": "",
+   "need_back": false,
+   "steps": [
+    {
+     "did": "Looked closer at the top right",
+     "why": "Check the wall calendar or details"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier",
@@ -141,16 +160,24 @@
   "source": "https://commons.wikimedia.org/wiki/File:Family_group_at_Clemons_Logging_Company_camp_no_5,_1926_(KINSEY_102).jpg",
   "guess": {
    "from": 1920,
-   "to": 1935,
+   "to": 1939,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A family of three sits atop a massive fallen log in a dense forest.",
+   "caption": "A man, a young boy, and a woman sitting on a massive fallen log.",
    "clues": [
-    "clothing styles from the 1920s",
-    "boy's denim overalls",
-    "large timber harvesting operations"
+    "Clothing and hairstyle of the 1920s or 1930s",
+    "Clemens Logging Co. Camp 3 operation",
+    "Large old-growth timber logging operations"
+   ],
+   "question": "",
+   "need_back": false,
+   "steps": [
+    {
+     "did": "Looked closer at the bottom left",
+     "why": "Read the handwritten caption on the lower left"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier"
@@ -163,17 +190,25 @@
   "credit": "Photo by Arthur Rothstein, August 1935. Library of Congress. Public domain, from Wikimedia Commons.",
   "source": "https://commons.wikimedia.org/wiki/File:Family_in_a_wagon,_Lee_County,_Mississippi,_1935.jpg",
   "guess": {
-   "from": 1935,
-   "to": 1945,
+   "from": 1930,
+   "to": 1940,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A family poses together on a wooden farm wagon outdoors.",
+   "caption": "A family posing on a wooden farm wagon under a tree.",
    "clues": [
-    "Overalls and work shirts",
-    "Wooden spoke farm wagon",
-    "Vintage caps and hats"
+    "wooden farm wagon",
+    "overalls and work clothes",
+    "classic 1930s rural photography style"
+   ],
+   "question": "",
+   "need_back": false,
+   "steps": [
+    {
+     "did": "Looked closer at the top left",
+     "why": "Check for stamps or border markings"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier"
@@ -192,11 +227,19 @@
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A family posing outdoors near a tree with a horse and two boys in overalls.",
+   "caption": "A rural family poses with a horse and two young boys in overalls.",
    "clues": [
-    "clothing styles from the 1930s",
-    "overalls worn by the boys",
-    "vintage photographic print style"
+    "Clothing style from the 1930s or 1940s",
+    "Farm family with horse and children in overalls",
+    "Archival negative number in corner"
+   ],
+   "question": "Who were these family members and where was this farm located?",
+   "need_back": false,
+   "steps": [
+    {
+     "did": "Looked closer at the bottom right",
+     "why": "Check number inscription"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier",
@@ -216,16 +259,24 @@
   "source": "https://commons.wikimedia.org/wiki/File:Jack_Whinery,_homesteader,_with_his_wife_and_the_youngest_of_his_five_children_1a34170v.jpg",
   "guess": {
    "from": 1940,
-   "to": 1945,
-   "exact": null,
-   "how": "look",
-   "stamp_text": "",
+   "to": 1940,
+   "exact": "1940",
+   "how": "stamp",
+   "stamp_text": "GREETINGS.. 1940",
    "back_text": "",
-   "caption": "A family of three sitting indoors with a Coca Cola poster on the wall.",
+   "caption": "A young family poses together inside a modest wooden cabin.",
    "clues": [
-    "Coca Cola poster on the wall",
-    "woman's hairstyle",
-    "man's plaid shirt"
+    "1940 Coca-Cola calendar poster on wall",
+    "Mid-century plaid shirt and hairstyle",
+    "Pencil-checked paper wall covering"
+   ],
+   "question": "",
+   "need_back": false,
+   "steps": [
+    {
+     "did": "Looked closer at the top left",
+     "why": "Check Coca-Cola calendar year text"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier",
@@ -279,11 +330,19 @@
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A family camping near the water with a pop-up tent trailer and bicycles.",
+   "caption": "A family camping by the water with a pop-up tent trailer and bicycles.",
    "clues": [
-    "pop-up camper trailer design",
-    "clothing styles from the late 1960s",
-    "bicycles with high-rise handlebars"
+    "Pop-up tent trailer design",
+    "Clothing and hairstyles",
+    "Bicycles and lawn chairs"
+   ],
+   "question": "Do you remember what year you took this camping trip with the pop-up trailer?",
+   "need_back": true,
+   "steps": [
+    {
+     "did": "Looked closer at the middle",
+     "why": "examine popup camper model and style"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier"
@@ -302,12 +361,15 @@
    "how": "stamp",
    "stamp_text": "MAY 1973",
    "back_text": "",
-   "caption": "Several children and a dog stand outside near a brick wall with graffiti.",
+   "caption": "Four children and a dog stand outside near graffiti and a brick wall.",
    "clues": [
-    "Lab stamp reading MAY 1973",
-    "1970s children's clothing styles",
-    "Graffiti style"
-   ]
+    "MAY 1973 lab date stamp",
+    "Children's 1970s clothing and hairstyles",
+    "Graffiti on wooden panel"
+   ],
+   "question": "",
+   "need_back": false,
+   "steps": []
   },
   "guess_by": "Gemini, saved earlier",
   "crop": [

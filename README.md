@@ -46,7 +46,7 @@ never on the machine.
 - **On Fly.io:** scanning, dating with Gemini, filing in Tigris, Grandma's copy, and Undo.
 - **Archive:** the live site uses a private **Tigris** bucket. **Box** support is written and tested against a stand-in, but it has
   not been tried on a real Box account yet.
-- **Gemini's steps:** choosing its own steps is new. It has only been tested against a stand-in so far, not with the real Gemini.
+- **Gemini's steps:** choosing its own steps has now been tried with the real Gemini on Fly.io.
 
 [HANDOFF.md](HANDOFF.md) has the details.
 

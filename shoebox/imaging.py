@@ -158,17 +158,39 @@ def gentle_clean(img: np.ndarray, strength=.55) -> np.ndarray:
     return out
 
 
+def _colour(img: np.ndarray) -> dict:
+    """How much real colour the print has, apart from any even cast.
+
+    Toning, yellowing and a camera's cast follow the brightness, or drift slowly across the print. That part is fitted and
+    taken away. What is left is colour that belongs to things in the picture, and even a very faded colour print has some.
+    """
+    small = cv2.GaussianBlur(fit(img, 200), (0, 0), 1.5)                    # smooths away camera noise
+    lab = cv2.cvtColor(small.astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
+    h, w = lab.shape[:2]; m = round(min(h, w) * .05); lab = lab[m:h - m, m:w - m]; h, w = lab.shape[:2]      # without the rim, where the table may show
+    y, x = (v.ravel() for v in np.meshgrid(np.linspace(-1, 1, h), np.linspace(-1, 1, w), indexing="ij")); light = lab[..., 0].ravel() / 50 - 1
+    fitted = np.stack([np.ones_like(x), light, light ** 2, light ** 3, x, y, x * x, y * y, x * y], 1); ab = lab[..., 1:].reshape(-1, 2).astype(np.float64)
+    left = ab - fitted @ np.linalg.lstsq(fitted, ab, rcond=None)[0]
+    far = np.linalg.norm(left, axis=1); left = left[far <= np.percentile(far, 98)]                          # a spot of ink or a small stain is not a colour print
+    least, most = np.sqrt(np.clip(np.linalg.eigvalsh(np.cov(left.T)), 0, None))
+    return {"spread": float(np.hypot(least, most)), "hues": float(least), "red": float(ab[:, 0].mean()), "yellow": float(ab[:, 1].mean())}
+
+
+def _mono(c) -> bool:
+    # Stains vary along one line, from grey to brown. Real colours go more than one way, which "hues" measures.
+    # Black and white paper doesn't turn blue, cyan or magenta with age, but colour dyes do, so with such a cast less is enough.
+    dyes = c["yellow"] < -3 or c["red"] > 8
+    return not (c["hues"] > .55 or dyes and c["spread"] > .75)
+
+
 def is_mono(img: np.ndarray) -> bool:
-    """True for black and white or evenly toned (sepia) prints."""
-    lab = cv2.cvtColor(fit(img, 400), cv2.COLOR_BGR2LAB).astype(np.float32)
-    return bool(lab[..., 1].std() < 3.2 and lab[..., 2].std() < 5)
+    """True for black and white or evenly toned (sepia) prints, whatever cast the camera gave them."""
+    return _mono(_colour(img))
 
 
 def look_of(img: np.ndarray) -> dict:
     """Plain facts about the print, used for the rough guess when AI is off and to match past corrections."""
-    lab = cv2.cvtColor(fit(img, 400), cv2.COLOR_BGR2LAB).astype(np.float32)
-    h, w = img.shape[:2]
-    mono = is_mono(img); warm = float(lab[..., 2].mean() - 128)
-    tone = ("sepia" if warm > 7 else "black and white") if mono else ("faded colour" if warm > 10 or lab[..., 1].mean() - 128 > 7 else "colour")
-    ratio = max(h, w) / min(h, w)
-    return {"tone": tone, "shape": "square" if ratio < 1.08 else "wide" if ratio > 1.42 else "standard"}
+    c = _colour(img); h, w = img.shape[:2]
+    if _mono(c): tone = "sepia" if c["yellow"] > 7 else "black and white"
+    else: tone = "faded colour" if c["yellow"] > 10 or c["red"] > 7 or c["spread"] < 3 or c["yellow"] < -5 and c["spread"] < 5 else "colour"
+    ratio = max(h, w) / min(h, w)                                           # 4 by 6 is 1.5, and a 3 by 5 is 1.67
+    return {"tone": tone, "shape": "square" if ratio < 1.08 else "standard" if ratio < 1.72 else "wide" if w > h else "tall"}

@@ -1,4 +1,4 @@
-import { $, h, fill, api, toast, busy, dateFields, nameFields } from './common.js';
+import { $, h, fill, api, toast, busy, captionField, dateFields, nameFields } from './common.js';
 
 let S = null, stream = null;
 const table = $('#scan'), MB = 1048576;
@@ -40,7 +40,7 @@ function look(p) {
   const inside = h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, cap(p.date)), h('button', { onclick: x }, 'Close')), h('img.big', { src: p.view, alt: p.caption || '' }));
   if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself')));
   else {
-    const when = dateFields(p), who = nameFields(p.people, S.names || []), words = h('input', { value: p.caption, maxLength: 500 }), past = h('div');
+    const when = dateFields(p), who = nameFields(p.people, S.names || []), words = captionField({ value: p.caption }).el, past = h('div');
     const save = h('button.main', { onclick: () => busy(save, async () => { await api(`/api/photo/${p.id}/edit`, { ...when.get(), caption: words.value, people: who.get() }); x(); toast('Saved as a new copy. The old one is kept.'); await load(); }, 'Writing the file') }, 'Save the correction');
     inside.append(when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save, h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'), p.box_link && h('a.btn', { href: p.box_link, target: '_blank', rel: 'noopener' }, 'Open in Box'),
       h('button.quiet', { onclick: async () => { const l = await api(`/api/photo/${p.id}/history`); fill(past, h('ul', {}, l.map(v => h('li', {}, `${v.why} on ${new Date(v.at).toLocaleString()}: ${v.date}. ${v.caption}`)))); } }, 'Show its history')), past);
@@ -119,14 +119,15 @@ function details(scan, pts) {
   const recrop = () => api(`/api/scan/${scan.id}/crop`, { corners: pts, turn, clean }).then(show);
   const rot = h('button', { onclick: () => busy(rot, () => { turn = (turn + 90) % 360; return recrop(); }) }, 'Turn it'), fade = h('input', { type: 'checkbox', checked: true, onchange: () => { clean = fade.checked; recrop().catch(e => toast(e.message)); } });
   const backNote = h('span.soft'), sendBack = async b => { try { const f = new FormData(); f.append('back', await shrink(b), 'back.jpg'); await api(`/api/scan/${scan.id}/back`, f); scan.has_back = true; backNote.textContent = 'I have the back.'; } catch (e) { toast(e.message); } }, bf = pick(sendBack);
-  const when = dateFields(), who = nameFields([], S.names || []), words = h('input', { maxLength: 500, placeholder: 'What is happening here?' }), answer = h('div.stack'), rest = h('div.stack', { hidden: true });
+  const when = dateFields(), who = nameFields([], S.names || []), { el: words, set: setWords } = captionField({ placeholder: 'What is happening here?' }), answer = h('div.stack'), rest = h('div.stack', { hidden: true });
   const band = h('div.band'), LO = 1840, HI = new Date().getFullYear(), at = y => (Math.min(HI, Math.max(LO, y)) - LO) / (HI - LO) * 100;
   const years = h('div.years', { ariaHidden: 'true' }, h('div.rule'), [1840, 1880, 1920, 1960, 2000].map(y => h('div.tick', { style: `left:${at(y)}%` }, h('b', { style: y === 1840 ? 'left:0;transform:none' : '' }, y))), band);
   when.el.addEventListener('change', () => { const d = when.get(), a = parseInt(d.date_from), b = parseInt(d.date_to || d.date_from); if (a > 1800 && b >= a) { band.style.left = at(a) + '%'; band.style.width = at(b) - at(a) + '%'; } });
   const ask = async ai => {
     guess = await api(`/api/scan/${scan.id}/date`, { ai });
     if (guess.exact) when.set(guess.exact); else when.set(String(guess.from), String(guess.to));
-    if (guess.caption && !words.value) words.value = guess.caption;
+    if (guess.caption && !words.value) setWords(guess.caption);
+    if (guess.how !== 'rough') rough.hidden = true;                                  // a rough guess has nothing to add to a real answer
     const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
     fill(answer, [guess.note && h('p.say.warn', {}, guess.note), h('div', {}, h('div.found', {}, line), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c)))]);
     rest.hidden = false; save.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

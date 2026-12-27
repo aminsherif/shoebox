@@ -89,7 +89,7 @@ ROUGH = {("black and white", "square"): (1925, 1965), ("black and white", "stand
 
 def rough_guess(look: dict, corrections: list) -> dict:
     """No AI: a wide range from the kind of print, moved by what the family said about similar prints before."""
-    lo, hi = ROUGH[look["tone"], look["shape"]]
+    lo, hi = ROUGH[look["tone"], "wide" if look["shape"] == "tall" else look["shape"]]      # a long print either way up
     clues = [f"It is a {look['shape'] if look['shape'] != 'standard' else 'standard shape'} print in {look['tone']}"]
     same = [c for c in corrections if c["look"] == f"{look['tone']}, {look['shape']}"]
     if same:

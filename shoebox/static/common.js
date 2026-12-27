@@ -38,6 +38,12 @@ export function dateFields(v = {}) {                      // years, and a month 
   return { el, get() { const a = from.value.trim(), b = to.value.trim(); if (b && b !== a) return { date_from: a, date_to: b }; return { date_from: a + (month.value ? '-' + month.value + (day.value.trim() ? '-' + day.value.trim().padStart(2, '0') : '') : ''), date_to: null }; },
     set(a, b) { const [y, m, d] = a.split('-'); from.value = y; to.value = b && b.slice(0, 4) !== y ? b.slice(0, 4) : ''; month.value = m || ''; day.value = d ? +d : ''; sync(); } };
 }
+export function captionField(props = {}) {                 // grows with its text, so the whole caption always shows
+  const e = h('textarea.grow', { rows: 1, maxLength: 500, ...props }), fit = () => { e.style.height = 'auto'; e.style.height = e.scrollHeight + e.offsetHeight - e.clientHeight + 'px'; };
+  e.addEventListener('input', fit); let w = 0; new ResizeObserver(() => { if (e.offsetWidth !== w) { w = e.offsetWidth; fit(); } }).observe(e);      // also when it first appears, or the phone is turned
+  e.addEventListener('keydown', k => { if (k.key === 'Enter' && !k.isComposing) k.preventDefault(); });                // a caption is one paragraph
+  return { el: e, set(v) { e.value = v; fit(); } };
+}
 export function nameFields(chosen = [], known = []) {
   let names = [...chosen]; const chips = h('div.chips'), box = h('input', { placeholder: 'Type a name and press Enter', autocomplete: 'off', maxLength: 80 });
   const add = n => { n = n.trim(); if (n && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); draw(); };

@@ -16,6 +16,7 @@ from .shelf import NAMES, split
 
 EXT = {b"\xff\xd8": "jpg", b"\x89P": "png", b"RI": "webp"}
 VIEW = 1600
+LOOKS = 2             # goes up when imaging.look_of starts to use other names
 
 
 class Refused(Exception):
@@ -29,6 +30,17 @@ def stamp(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%
 class Archive:
     def __init__(self, cfg, db, box, ai, demo):
         self.cfg, self.db, self.box, self.ai, self.demo = cfg, db, box, ai, demo
+        if db.get("looks") != LOOKS: self._look_again()
+
+    def _look_again(self):
+        """The names for tones and shapes changed. Look at the saved photos again, so that past corrections still match new prints."""
+        for p in self.db.all("select id, look from photos where look is not null"):
+            try: look = imaging.look_of(imaging.open_image((self.folder(p["id"]) / "plain.jpg").read_bytes(), 1 << 30, 1 << 30))
+            except (OSError, BadImage): continue
+            self.db.update("photos", p["id"], look=json.dumps(look)); self.db.run("update corrections set look=? where photo_id=?", f"{look['tone']}, {look['shape']}", p["id"])
+        # Where there is no picture to look at: most prints that used to be called wide were ordinary 4 by 6 ones.
+        self.db.run("update corrections set look=replace(look, ', wide', ', standard') where photo_id not in (select id from photos)")
+        self.db.set("looks", LOOKS)
 
     # ---- the scan -------------------------------------------------------------------------------------------------
 
@@ -91,6 +103,8 @@ class Archive:
         look = json.loads(p["look"]); kind = f"{look['tone']}, {look['shape']}"
         past = self.corrections(kind) if family else []
         g, note = None, None
+        had = json.loads(p["guess"]) if p["guess"] else None
+        if had and had["how"] == "rough": had = None               # a real answer is never replaced by a rough guess
         if use_ai and p["raw_name"].startswith("demo:"):
             item = self.demo.get(p["raw_name"][5:]); g = {**item["guess"], "by": item["guess_by"]}
         elif use_ai:
@@ -109,6 +123,7 @@ class Archive:
                         g = {**self.ai.ask(front, back, {"names": self.names(30), "corrections": past} if family else {}), "by": self.ai.label}
                         if not family: self.db.run("insert or replace into ai_cache values(?,?,?)", key, json.dumps(g), now())
                     except ServiceError as e: note = f"{e}. Here is a rough guess instead."
+        if g is None and had: g = had; note = note and note.replace("Here is a rough guess instead.", "The earlier answer is still here.")
         if g is None: g = {**dating.rough_guess(look, past), "by": "a rough guess, without AI"}
         self.db.update("photos", id, guess=json.dumps(g))
         return {**g, "note": note, "learned": len([c for c in past if c["look"] == kind])}

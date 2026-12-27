@@ -7,29 +7,35 @@ California). Aim to submit on Friday.
 
 Shoebox is live at https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app
 
-### Passed on Fly.io, by your own run of smoke.sh
+### Passed on Fly.io, by your own runs
 
-- Shoebox saves a checkpoint of itself, makes the public Grandma copy, and restores itself.
-- Gemini is connected for `shoebox-main` only, and a live `gemini-3.5-flash-lite` call through the gateway worked.
+- **Everything in `smoke.sh`, with Tigris as the archive.** Shoebox saves a checkpoint of itself, files photos in the private
+  Tigris bucket, makes the public Grandma copy, and restores itself. Strangers and Grandma's copy can't open the bucket.
+- Gemini works through the gateway, for `shoebox-main` only. The 12 sample photos now show **real Gemini answers**.
+- You scanned a real family photo on your phone, and Gemini dated it right.
 
-That was the version **before** Tigris was added. Run `deploy.sh` and `smoke.sh` again for this one.
+### New since then, and not on Fly.io yet
 
-### New, and not tested on Fly.io yet
+Run `bash scripts/deploy.sh` once more to put these live. Batches from before that deploy can no longer be undone.
 
-**Tigris as the archive when Box isn't connected.** No real file has gone to Tigris so far, and Box has never been
-connected. Everything about both is tested here with stand-ins only.
+- A faded colour print is no longer taken for black and white, and an ordinary 4 by 6 print is no longer called wide. This
+  changes "Guess without AI", and "Lift faded colours" can now take a colour cast out of such prints. I tested it on faded
+  versions of the samples, not on your own photo. A colour print with nearly all its colour gone can still be mistaken.
+- Past corrections were filed under the old descriptions. The first start after the update looks at those photos again.
+- Once Gemini has answered, "Guess without AI" goes away and can't replace the answer.
+- The caption box shows the whole caption, when saving, when editing and on Grandma's page.
+
+### Still not tested for real
 
 | What | Why it is in doubt | If it fails |
 |---|---|---|
-| Saving to Tigris through the gateway | Fly.io's page says the connector exists and signs requests itself, but publishes no example of the address. I use the usual S3 one: gateway address, then bucket, then file | deploy.sh says so and prints the connector's own example. Send me that. Photos stay safe on the Sprite and wait |
-| **Tigris refuses Grandma's copy** | Same rule as Gemini's: access by name prefix. You set it by hand | smoke.sh says FAIL, and Ask Grandma becomes a page for looking only |
 | Copying from Tigris to Box later | Needs a working Box account | The files stay in Tigris, and the page offers to try again |
 | Box uploads, folders and moves | Written from Box's API docs | Photos wait on the Sprite |
-| Your own webcam and prints | Tested with a pretend camera and drawn prints | Drag the corners, or upload a phone photo |
+| Your webcam | Tested with a pretend camera | Drag the corners, or upload a phone photo |
 
 ### Works, and tested here
 
-140 automatic tests pass on Linux, all with stand-ins:
+178 automatic tests pass on Linux, all with stand-ins:
 
 - Finding, straightening and cleaning a print, and dragging the corners.
 - Dates and captions written with ExifTool and read back from the file.
@@ -120,24 +126,12 @@ If something fails, the details are in the `smoke-output` folder. Paste me the o
 
 Photos you scanned while nothing was connected are still waiting. Sign in and press **Try now** to send them.
 
-**5. Get real Gemini answers for the samples** (optional, but better for the demo). The saved answers in the repo were
-written by hand, not by Gemini, and the page says only "an answer saved earlier".
-
-```bash
-bash scripts/refresh_demo.sh
-git diff demo/photos.json     # read them before you keep them
-bash scripts/deploy.sh
-```
+**5. Real Gemini answers for the samples: done**, in commit b6685f9. You only need `bash scripts/refresh_demo.sh` again if
+the sample photos change.
 
 **6. Try it as a person.** Open the page, sign in at the bottom, and scan three real prints: one with an orange date
 stamp, one with writing on the back, one with neither. Then make Grandma's link, fix a date on your phone, fetch the fix
 and accept it. Scan another and press Undo.
-
-**7. Save the work**
-
-```bash
-git add demo/photos.json && git commit -m "Real Gemini answers for the samples" && git push
-```
 
 ## Submitting
 

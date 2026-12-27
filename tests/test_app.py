@@ -78,7 +78,7 @@ def test_a_correction_keeps_every_version_and_teaches(kit):
     s = kit.scan(kit.owner, 2).json; g = kit.post(kit.owner, f"/api/scan/{s['id']}/date", ai=True).json
     said = kit.ai.calls[-1]["prompt"]
     assert "Abebe" in said and "Sara" in said and "really 1962 to 1964" in said and g["learned"] == 1
-    g = kit.post(kit.owner, f"/api/scan/{s['id']}/date", ai=False).json
+    s = kit.scan(kit.owner, 2).json; g = kit.post(kit.owner, f"/api/scan/{s['id']}/date", ai=False).json
     assert (g["from"], g["to"]) == (1959, 1967) and "similar print" in g["clues"][1]
 
 
@@ -271,3 +271,34 @@ def test_album(kit):
 def test_old_guest_scans_are_cleared(kit):
     s = kit.add(kit.guest); kit.add(kit.owner, 2); kit.db.run("update photos set created_at='2020-01-01T00:00:00+00:00'"); kit.k["archive"].sweep()
     assert not (kit.cfg.photos / s["id"]).exists() and len(kit.db.all("select * from photos")) == 1
+
+
+def test_a_rough_guess_never_replaces_a_real_answer(kit):
+    kit.ai.answer = {"year_from": 1980, "year_to": 1995, "caption": "A man holds a child", "clues": ["colour print"]}
+    ask = lambda c, id, ai: kit.post(c, f"/api/scan/{id}/date", ai=ai).json
+    for c in (kit.owner, kit.guest):
+        id = kit.scan(c, 3).json["id"]; assert ask(c, id, False)["how"] == "rough"                      # rough first, then the real one
+        real = ask(c, id, True); assert (real["from"], real["to"], real["how"]) == (1980, 1995, "look")
+        again = ask(c, id, False); assert again == real
+        assert json.loads(kit.db.one("select guess from photos where id=?", id)["guess"])["caption"] == "A man holds a child"
+    id = kit.scan(kit.owner, 4).json["id"]; ask(kit.owner, id, True); kit.ai.fail = "Gemini did not answer"
+    g = ask(kit.owner, id, True); assert g["from"] == 1980 and "The earlier answer is still here" in g["note"] and "rough" not in g["note"]
+
+
+def test_past_corrections_follow_the_new_names(kit):
+    p = kit.add(kit.owner, 1, date="1984"); assert kit.db.one("select look from corrections")["look"].endswith(", standard")
+    right = kit.db.one("select look from corrections")["look"]
+    kit.db.run("update corrections set look='black and white, wide'"); kit.db.update("photos", p["id"], look='{"tone":"black and white","shape":"wide"}')
+    kit.db.insert("corrections", photo_id="long-gone", at="2026", look="sepia, wide", clue="", guess_from=1900, guess_to=1910, real_from=1920, real_to=1920)
+    kit.db.run("delete from kv where key='looks'"); kit.db.close(); kit.boot()
+    assert [c["look"] for c in kit.db.all("select look from corrections order by id")] == [right, "sepia, standard"]
+    assert ", ".join(json.loads(kit.db.one("select look from photos where id=?", p["id"])["look"]).values()) == right
+    id = kit.scan(kit.owner, 2).json["id"]; g = kit.post(kit.owner, f"/api/scan/{id}/date", ai=False).json
+    assert g["learned"] == 1 and (g["from"], g["to"]) == (1981, 1987)
+
+
+def test_every_shape_and_tone_has_a_rough_guess():
+    from shoebox.dating import rough_guess
+    for tone in ("black and white", "sepia", "faded colour", "colour"):
+        for shape in ("square", "standard", "wide", "tall"): assert rough_guess({"tone": tone, "shape": shape}, [])["from"] < 1980
+    assert rough_guess({"tone": "faded colour", "shape": "tall"}, [])["clues"] == ["It is a tall print in faded colour"]

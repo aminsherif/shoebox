@@ -23,6 +23,7 @@ button.quiet{border-color:transparent;background:none;text-decoration:underline;
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid var(--stamp);outline-offset:3px}
 input,select,textarea{font:400 1.0625rem/1.4 var(--body);color:var(--ink);background:#fff;border:2px solid #a99f9f;border-radius:6px;padding:9px 11px;min-height:46px;width:100%}
+textarea.grow{display:block;resize:none;overflow:hidden}
 input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--pine);flex:none;margin:2px 0 0}
 label{font-weight:600;display:block}label span.hint{font-weight:400;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.stack{display:grid;gap:16px;align-content:start}

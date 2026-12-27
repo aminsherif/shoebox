@@ -27,17 +27,24 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
 - There is a **Dark** switch at the top of every page, Grandma's included. Light is the default, and each browser remembers its own
   choice. Photos look the same in both. Spacing, field outlines and phone buttons were tidied too.
 
+- **Gemini now works in steps.** It chooses whether to look closer at a corner, check the photos your family has already dated, ask
+  for the back, or suggest a question for Grandma. The page shows each step as it happens. It takes at most three looks, then
+  must answer. Shoebox runs every step, and Gemini can't save, change or file anything.
+- The family check sends dates, captions and kinds of print, never other pictures, and only when you are signed in. The tick box
+  says so.
+
 ### Still not tested for real
 
 | What | Why it is in doubt | If it fails |
 |---|---|---|
+| Gemini's steps | Written from Google's published API definition and tested against a pretend Gemini. The real one may refuse a step | If the steps are refused, it asks one plain question, as before |
 | Copying from Tigris to Box later | Needs a working Box account | The files stay in Tigris, and the page offers to try again |
 | Box uploads, folders and moves | Written from Box's API docs | Photos wait on the Sprite |
 | Your webcam | Tested with a pretend camera | Drag the corners, or upload a phone photo |
 
 ### Works, and tested here
 
-179 automatic tests pass on Linux, all with stand-ins:
+185 automatic tests pass on Linux, all with stand-ins:
 
 - Finding, straightening and cleaning a print, and dragging the corners.
 - Dates and captions written with ExifTool and read back from the file.
@@ -128,8 +135,9 @@ If something fails, the details are in the `smoke-output` folder. Paste me the o
 
 Photos you scanned while nothing was connected are still waiting. Sign in and press **Try now** to send them.
 
-**5. Real Gemini answers for the samples: done**, in commit b6685f9. You only need `bash scripts/refresh_demo.sh` again if
-the sample photos change.
+**5. Real Gemini answers for the samples: done**, in commit b6685f9. Run
+`bash scripts/refresh_demo.sh` once more after you deploy, if you want visitors to see Gemini's steps on the samples too. It takes about
+five minutes. Then run `git diff demo/photos.json`, commit it and deploy again.
 
 **6. Try it as a person.** Open the page, sign in at the bottom, and scan three real prints: one with an orange date
 stamp, one with writing on the back, one with neither. Then make Grandma's link, fix a date on your phone, fetch the fix
@@ -209,4 +217,6 @@ people to the new one. The names swap between `shoebox-main` and `shoebox-main-b
 - **Visitor limits:** 3 live Gemini calls and 12 scans each a day, 40 calls and 150 scans for everyone, and 60 files in the
   visitors' archive folder. The limit for each visitor uses a cookie and address, so a stubborn person can get around it. The
   daily totals are the real limits.
+- **One guess can now be up to four Gemini requests**, or five if the steps fail, so the free quota runs out sooner. The limits above count
+  guesses, not requests. If Gemini says the quota is used up, the page gives the rough guess.
 - **Gemini is only used when someone ticks the box**, which says that Google may use what is sent.

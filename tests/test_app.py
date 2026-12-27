@@ -297,6 +297,31 @@ def test_past_corrections_follow_the_new_names(kit):
     assert g["learned"] == 1 and (g["from"], g["to"]) == (1981, 1987)
 
 
+def test_the_agent_works_on_the_real_capture_and_keeps_family_things_at_home(kit):
+    kit.add(kit.owner, 1, "1984", caption="Hawassa"); kit.add(kit.owner, 2, "1950", caption="Too old"); got = {}
+    class Agent(PretendGemini):
+        def ask(self, front, back, context, closer=None, box=None, step=None):
+            from shoebox.imaging import open_image
+            got["size"] = max(open_image(closer("front", "bottom right"), 1 << 30, 1 << 30).shape); got["box"] = box and box(1980, 1990); step({"did": "Looked", "why": "to see"})
+            got["live"] = kit.app.test_client().get(f"/api/scan/{got['id']}/steps").status_code, (c.get(f"/api/scan/{got['id']}/steps").json["steps"])
+            return super().ask(front, back, context)
+    kit.k["archive"].ai = Agent()
+    for c in (kit.owner, kit.guest):
+        got["id"] = kit.scan(c, 3).json["id"]; kit.post(c, f"/api/scan/{got['id']}/crop", corners=json.loads(kit.db.one("select corners from photos where id=?", got["id"])["corners"]))
+        g = kit.post(c, f"/api/scan/{got['id']}/date", ai=True).json; assert g["steps"] == [{"did": "Looked", "why": "to see"}] and g["need_back"]
+        assert got["live"] == (404, g["steps"]) and c.get(f"/api/scan/{got['id']}/steps").json["steps"] == [] and got["size"] > 300
+        if c is kit.owner: assert [x["caption"] for x in got["box"]] == ["Hawassa"] and set(got["box"][0]) == {"date", "caption", "print"}
+        else: assert got["box"] is None
+
+
+def test_grandma_sees_the_question_while_the_year_is_open(kit):
+    id = kit.scan(kit.owner, 3).json["id"]; kit.post(kit.owner, f"/api/scan/{id}/date", ai=True)
+    kit.post(kit.owner, f"/api/scan/{id}/save", date_from="1976", date_to="1984", caption="", people=[])
+    show = lambda: {p["id"]: p["question"] for p in kit.k["review"].show()}
+    assert show() == {id: "Whose house is this?"}
+    kit.post(kit.owner, f"/api/photo/{id}/edit", date_from="1980", caption="", people=[]); assert show() == {id: ""}
+
+
 def test_every_shape_and_tone_has_a_rough_guess():
     from shoebox.dating import rough_guess
     for tone in ("black and white", "sepia", "faded colour", "colour"):

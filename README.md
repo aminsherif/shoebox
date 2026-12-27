@@ -8,8 +8,9 @@ file, so Windows and Google Photos put it where it belongs.
 Hold a print up to a webcam, or upload a phone photo of it. Then Shoebox:
 
 1. **Cuts it out.** OpenCV finds the edges and straightens the print. If it isn't sure, you drag four corners.
-2. **Dates it.** If you agree, Gemini reads the date stamp or the writing on the back. If there is none, it gives a range
-   of years and says what it saw. You confirm or correct it.
+2. **Dates it.** If you agree, a small Gemini agent takes over. It decides for itself whether to look closer at a corner, check
+   what the family has already dated, ask to see the back, or leave a question for Grandma. The page shows each step as it
+   happens. It gives a date or a range of years and says what it saw. You confirm or correct it.
 3. **Writes it down.** ExifTool puts the date, caption and names into the photo file itself.
 4. **Files it.** The untouched capture and the finished copy go to the family's archive, in a folder for each decade. That
    is Box, or a private Tigris bucket when Box isn't connected. The page says which one it is using.
@@ -47,7 +48,7 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 | | |
 |---|---|
 | `shoebox/imaging.py` | finding, straightening and gently cleaning a print |
-| `shoebox/dating.py` | the Gemini prompt, its stand-in, and the guess without AI |
+| `shoebox/dating.py` | the Gemini agent and its tools, its stand-in, and the guess without AI |
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |
 | `shoebox/archive.py` | the catalog of photos |
 | `shoebox/shelf.py`, `box.py` | choosing Box or Tigris, remembering which one has each file, and copying from Tigris to Box |

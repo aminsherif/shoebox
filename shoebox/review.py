@@ -131,7 +131,8 @@ class Review:
 
     def show(self):
         fixes = {f["photo_id"]: {**f, "people": json.loads(f["people"])} for f in self.db.all("select * from fixes where review_id='copy'")}
-        return [{**{k: c[k] for k in ("id", "date_from", "date_to", "date", "decade", "caption", "people", "thumb", "view")}, "fix": fixes.get(c["id"])} for c in self.archive.cards("family")]
+        asked = {p["id"]: json.loads(p["guess"]).get("question", "") for p in self.db.all("select id, guess from photos where scope='family' and guess is not null and date_to is not null")}      # only while the year is still open
+        return [{**{k: c[k] for k in ("id", "date_from", "date_to", "date", "decade", "caption", "people", "thumb", "view")}, "fix": fixes.get(c["id"]), "question": asked.get(c["id"], "")} for c in self.archive.cards("family")]
 
     def fix(self, f):
         v = self._fix(f)

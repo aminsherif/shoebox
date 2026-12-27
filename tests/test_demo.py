@@ -20,7 +20,7 @@ def test_about_twelve_across_the_years():
 @pytest.mark.parametrize("i", ITEMS, ids=IDS)
 def test_each_sample_is_whole(i):
     assert i["credit"] and i["source"].startswith("https://") and i["guess_by"]
-    g = i["guess"]; assert 1826 <= g["from"] <= g["to"] and set(g) == set(dating.rough_guess({"tone": "sepia", "shape": "wide"}, []))
+    g = i["guess"]; assert 1826 <= g["from"] <= g["to"] and set(g) >= set(dating.rough_guess({"tone": "sepia", "shape": "wide"}, []))
     for d in ("photo", "thumb", "table"): Image.open(config.ROOT / "demo" / d / f"{i['id']}.jpg").verify()
 
 

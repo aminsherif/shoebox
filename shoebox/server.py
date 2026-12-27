@@ -233,6 +233,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def date(id):
         mine(id); return jsonify(archive.date(id, body().get("ai") is True, None if g.owner else (g.visitor, address())))
 
+    @app.get("/api/scan/<id>/steps")
+    def steps(id): mine(id); return jsonify(steps=list(archive.steps.get(id, [])))
+
     @app.post("/api/scan/<id>/save")
     def save(id):
         p = mine(id); b = body()

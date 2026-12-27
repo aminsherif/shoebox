@@ -83,7 +83,8 @@ main>section{padding:36px 0 6px}
 .fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .two .fields,.ask .fields{grid-template-columns:1fr 1fr}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:40px;padding:6px 12px;border-width:1px;font-weight:400}.chips .on,.chips .on:hover{background:var(--fill);border-color:var(--fill);color:#fff}
-ul.clues{margin:0;padding-left:1.1em}ul.clues li+li{margin-top:2px}.found{font:700 1.9rem/1.1 var(--label)}
+ul.clues{margin:0;padding-left:1.1em}ul.clues li+li{margin-top:2px}
+.steps{margin:0;padding-left:1.3em}.steps:empty{display:none}.steps li::marker{font:700 1em var(--label)}.steps li+li{margin-top:2px}.found{font:700 1.9rem/1.1 var(--label)}
 
 /* prints and dividers */
 .divider{position:relative;margin-top:30px;border-top:5px solid var(--kraft)}

@@ -30,6 +30,7 @@ def stamp(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%
 class Archive:
     def __init__(self, cfg, db, box, ai, demo):
         self.cfg, self.db, self.box, self.ai, self.demo = cfg, db, box, ai, demo
+        self.steps = {}                                            # what the agent has done so far, while the page waits
         if db.get("looks") != LOOKS: self._look_again()
 
     def _look_again(self):
@@ -97,6 +98,23 @@ class Archive:
 
     def names(self, limit=60): return [r["name"] for r in self.db.all("select name from people order by uses desc, last_used desc limit ?", limit)]
 
+    def _closer(self, p):
+        """Enlarges a part of the print for the agent, from the full capture rather than the small copy it was sent."""
+        got = {}
+        def look(side, place):
+            if side not in got:
+                if side == "front": got[side] = self.render(p, json.loads(p["corners"]), p["turn"], False)
+                else: got[side] = imaging.open_image(next(self.folder(p["id"]).glob("back.*")).read_bytes(), self.cfg.max_upload, self.cfg.max_pixels)
+            return dating.enlarge(got[side], place)
+        return look
+
+    def _dated(self, id):
+        """Lets the agent see what the family has already dated. Words only, never pictures."""
+        def find(lo, hi):
+            rows = self.db.all("select date_from, date_to, caption, look from photos where scope='family' and status='saved' and id<>? and substr(taken_at,1,4) between ? and ? order by taken_at limit 8", id, f"{lo:04d}", f"{hi:04d}")
+            return [{"date": metadata.in_words(r["date_from"], r["date_to"]), "caption": r["caption"], "print": ", ".join(json.loads(r["look"]).values()) if r["look"] else ""} for r in rows]
+        return find
+
     def date(self, id, use_ai, who):
         """A guess to show the person. `who` is (visitor, address) for guests and None for the owner."""
         p = self.photo(id); d = self.folder(id); family = p["scope"] == "family"
@@ -118,11 +136,14 @@ class Archive:
                 else: full = self.db.take([("ai-day", "", self.cfg.guest_ai_per_day)] + [("ai-visitor", w, self.cfg.guest_ai_per_visitor) for w in who if w])
                 if full: note = {"ai-visitor": "You have used today's live AI guesses. The sample photos still work.", "ai-day": "Today's live AI guesses are used up. The sample photos still work."}.get(full, "Today's AI limit is reached.") + " Here is a rough guess instead."
                 else:
+                    steps = self.steps[id] = []
                     try:
                         # A guest's photo is sent alone. Family names and corrections only go along with the owner's own photos.
-                        g = {**self.ai.ask(front, back, {"names": self.names(30), "corrections": past} if family else {}), "by": self.ai.label}
+                        g = {**self.ai.ask(front, back, {"names": self.names(30), "corrections": past} if family else {},
+                                         closer=self._closer(p), box=self._dated(id) if family else None, step=steps.append), "by": self.ai.label, "steps": steps}
                         if not family: self.db.run("insert or replace into ai_cache values(?,?,?)", key, json.dumps(g), now())
                     except ServiceError as e: note = f"{e}. Here is a rough guess instead."
+                    finally: self.steps.pop(id, None)
         if g is None and had: g = had; note = note and note.replace("Here is a rough guess instead.", "The earlier answer is still here.")
         if g is None: g = {**dating.rough_guess(look, past), "by": "a rough guess, without AI"}
         self.db.update("photos", id, guess=json.dumps(g))

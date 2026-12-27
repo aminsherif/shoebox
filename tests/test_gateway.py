@@ -88,6 +88,48 @@ def test_gemini(gemini):
     with pytest.raises(gateway.ServiceError, match="couldn't read"): g.ask(b"x", None, {})
 
 
+def calls(*c, sig=None): return 200, {"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": n, "args": a, "id": f"c{i}"}, **({"thoughtSignature": sig} if sig else {})} for i, (n, a) in enumerate(c)]}}]}
+END = ("give_answer", {"year_from": 1984, "year_to": 1984, "caption": "A picnic", "clues": ["date stamp"], "stamp_date": "1984-08", "why": "done"})
+
+
+def test_the_agent_chooses_its_steps(gemini):
+    f, g = gemini; steps, looks = [], []
+    f.queue = [calls(("look_closer", {"side": "front", "place": "bottom right", "why": "Orange digits."}), sig="S1"), calls(("check_family_box", {"year_from": 1990, "year_to": 1980, "why": "same picnic"})), calls(END)]
+    a = g.ask(b"front", None, {}, closer=lambda *w: looks.append(w) or b"BIG", box=lambda lo, hi: [{"date": f"{lo}", "caption": "Picnic", "print": "colour"}], step=steps.append)
+    assert a["exact"] == "1984-08" and looks == [("front", "bottom right")] and not a["question"] and not a["need_back"]
+    assert steps == [{"did": "Looked closer at the bottom right", "why": "Orange digits"}, {"did": "Checked the family box from 1980 to 1990: 1 photo", "why": "same picnic"}]
+    one, two, three = (json.loads(b) for *_, b in f.seen)
+    assert [t["name"] for t in one["tools"][0]["functionDeclarations"]] == ["look_closer", "check_family_box", "give_answer"] and one["toolConfig"]["functionCallingConfig"] == {"mode": "ANY"}
+    assert two["contents"][1]["parts"][0]["thoughtSignature"] == "S1"                                       # sent back exactly as it came
+    r = two["contents"][2]["parts"][0]["functionResponse"]; assert r["id"] == "c0" and base64.b64decode(r["parts"][0]["inlineData"]["data"]) == b"BIG"
+    assert three["contents"][4]["parts"][0]["functionResponse"]["response"]["photos"][0]["caption"] == "Picnic"
+
+
+def test_the_agent_has_to_stop(gemini):
+    f, g = gemini; steps = []; look = lambda p: calls(("look_closer", {"side": "back", "place": p, "why": "x" * 500}))
+    f.queue = [look("top left"), look("top left"), calls(("check_family_box", {"year_from": 1, "year_to": 2}), ("rm", {})), calls(END)]
+    g.ask(b"front", None, {}, closer=lambda *w: b"", step=steps.append)                                       # no family box was offered, and no back
+    assert len(f.seen) == dating.LOOKS + 1 and len(steps) == 1 and steps[0]["did"] == "Looked closer at the top left" and len(steps[0]["why"]) <= 90
+    assert json.loads(f.seen[-1][3])["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"] == ["give_answer"]
+    said = json.loads(f.seen[-1][3])["contents"]; assert "already" in said[4]["parts"][0]["functionResponse"]["response"]["error"] and len(said[6]["parts"]) == 2
+    f.seen.clear(); f.queue = [look(p) for p in ("top left", "top right", "middle", "bottom left")] + [answer()]
+    assert g.ask(b"front", None, {}, closer=lambda *w: b"")["from"] == 1970 and len(f.seen) == 5             # it never answered, so one plain question
+
+
+def test_when_the_tools_fail(gemini):
+    f, g = gemini; f.queue = [(400, {"error": "no tools"}), answer()]
+    assert g.ask(b"front", None, {}, closer=lambda *w: b"")["from"] == 1970 and "tools" not in json.loads(f.seen[-1][3])
+    f.seen.clear(); f.queue = [(429, {})]
+    with pytest.raises(gateway.ServiceError, match="used up"): g.ask(b"front", None, {}, closer=lambda *w: b"")
+    assert len(f.seen) == 1                                                                                   # no second try on an empty quota
+
+
+def test_it_only_asks_for_help_when_unsure():
+    t = lambda back=False, **a: dating.tidy_answer({"year_from": 1970, "year_to": 1980, "need_back": True, "question": "Whose car\nis this?", **a}, back)
+    assert t()["need_back"] and t()["question"] == "Whose car is this?" and not t(back=True)["need_back"]
+    assert not t(year_to=1970)["need_back"] and not t(stamp_date="1975")["question"]
+
+
 def test_strange_answers_are_made_safe():
     t = dating.tidy_answer
     a = t({"year_from": 2300, "year_to": 1700, "caption": "x" * 900 + "\n", "clues": ["a"] * 9 + [None], "stamp_date": "someday"})

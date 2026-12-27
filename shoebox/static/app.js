@@ -1,0 +1,217 @@
+import { $, h, fill, api, toast, busy, dateFields, nameFields } from './common.js';
+
+let S = null, stream = null;
+const table = $('#scan'), MB = 1048576;
+const put = (...kids) => { table.replaceChildren(h('div.table', {}, ...kids)); };
+const top = (title, ...right) => h('div.top', {}, h('h2', {}, title), h('div.row', {}, ...right));
+const over = () => h('button.quiet', { onclick: start }, 'Start over');
+const jump = () => table.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+
+// ---- the box -----------------------------------------------------------------------------------------------------
+
+async function load() { S = await api('/api/state'); draw(); }
+
+function draw() {
+  const all = (S.owner ? S.family : [...S.demo, ...S.mine]).slice().sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  const ys = all.map(p => +p.taken_at.slice(0, 4));
+  $('#span').textContent = ys.length ? (ys[0] === ys.at(-1) ? ys[0] : `${ys[0]}–${ys.at(-1)}`) : 'Empty'; $('#many').textContent = all.length;
+  const by = {}; for (const p of all) (by[p.decade] ??= []).push(p);
+  const names = Object.keys(by).sort();
+  fill($('#box'), 
+    h('h2', {}, S.owner ? 'In the box' : 'The sample box'),
+    !S.owner && h('p.soft', { style: 'margin-top:6px' }, 'Public domain photos to look through and try. Anything you scan joins them on this device only, and leaves Shoebox after a day.', ' ', h('a', { href: '/demo/album.pdf' }, 'See them as a printed album (PDF)'), '.'),
+    !all.length && h('div.empty', { style: 'margin-top:20px' }, 'Nothing here yet. Scan your first print above, and its decade will appear here.'),
+    ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
+  );
+  if (all.length) $('#box').querySelectorAll('.divider').forEach((e, i) => e.style.marginTop = i ? '62px' : '70px');
+  things(); foot();
+}
+
+const print = (p, i) => h('button.print', { style: `--tilt:${[-.9, .6, -.3, 1][i % 4]}deg`, onclick: () => look(p) },
+  h('div.pic', {}, h('img', { src: p.thumb, alt: p.caption || 'Photo with no caption', loading: 'lazy' })), h('div.when', {}, cap(p.date)), h('div.cap', {}, p.caption || 'No caption yet'),
+  p.people.length > 0 && h('div.who', {}, p.people.join(', ')), p.scope === 'family' && !p.in_box && h('div.wait', {}, 'Waiting to go to Box'));
+const cap = t => t[0].toUpperCase() + t.slice(1);
+
+function look(p) {
+  const d = $('#look'), x = () => d.close();
+  const inside = h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, cap(p.date)), h('button', { onclick: x }, 'Close')), h('img.big', { src: p.view, alt: p.caption || '' }));
+  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself')));
+  else {
+    const when = dateFields(p), who = nameFields(p.people, S.names || []), words = h('input', { value: p.caption, maxLength: 500 }), past = h('div');
+    const save = h('button.main', { onclick: () => busy(save, async () => { await api(`/api/photo/${p.id}/edit`, { ...when.get(), caption: words.value, people: who.get() }); x(); toast('Saved as a new copy. The old one is kept.'); await load(); }, 'Writing the file') }, 'Save the correction');
+    inside.append(when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save, h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'), p.box_link && h('a.btn', { href: p.box_link, target: '_blank', rel: 'noopener' }, 'Open in Box'),
+      h('button.quiet', { onclick: async () => { const l = await api(`/api/photo/${p.id}/history`); fill(past, h('ul', {}, l.map(v => h('li', {}, `${v.why} on ${new Date(v.at).toLocaleString()}: ${v.date}. ${v.caption}`)))); } }, 'Show its history')), past);
+  }
+  d.replaceChildren(inside); d.showModal();
+}
+
+// ---- scanning ----------------------------------------------------------------------------------------------------
+
+function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
+function start() {
+  stopCamera();
+  const file = pick(f => send(f));
+  put(top(S.owner ? 'Scan a print' : 'Try it with a print'),
+    h('div.row', {}, h('button.main', { onclick: () => camera('Hold the print flat, fill the frame, and keep your fingers on the edges.', send) }, 'Hold it up to the camera'), h('button', { onclick: () => file.click() }, 'Choose a photo of it'), file),
+    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.slice(0, 6).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.table, alt: '', loading: 'lazy' }))))));
+}
+function pick(done) { return h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) done(f); } }); }
+
+async function shrink(file) {                              // only when a photo is over the 8 MB limit
+  if (file.size <= 8 * MB) return file;
+  const im = await createImageBitmap(file).catch(() => { throw new Error('That file is bigger than 8 MB and I can’t open it here to shrink it.'); });
+  const s = Math.min(1, 4000 / Math.max(im.width, im.height)), c = h('canvas', { width: im.width * s, height: im.height * s }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  toast('That photo was over 8 MB, so I made it a little smaller first.'); return new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+}
+
+async function camera(advice, done) {
+  stopCamera();
+  if (!navigator.mediaDevices?.getUserMedia) return toast('This browser won’t give me the camera. Choose a photo instead.');
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, facingMode: { ideal: 'environment' } } }); }
+  catch (e) { return toast(e.name === 'NotAllowedError' ? 'The camera is blocked for this page. Allow it in your browser, or choose a photo instead.' : 'I couldn’t find a camera. Choose a photo instead.'); }
+  const v = h('video', { autoplay: true, muted: true, playsInline: true, srcObject: stream }), n = h('div.count.stamp', { hidden: true }), note = h('p.soft');
+  v.onloadedmetadata = () => { if (Math.max(v.videoWidth, v.videoHeight) < 1600) note.textContent = `This camera sees ${v.videoWidth} × ${v.videoHeight}. That is fine for dating and sharing. A phone photo of the print will be sharper for printing.`; };
+  const go = async wait => { shoot.disabled = later.disabled = true; for (let i = wait; i; i--) { n.hidden = false; n.textContent = i; await new Promise(r => setTimeout(r, 1000)); } n.hidden = true; const b = await sharpest(v); stopCamera(); done(b); };
+  const shoot = h('button.main', { onclick: () => go(0) }, 'Take it'), later = h('button', { onclick: () => go(3) }, 'Take it in 3 seconds');
+  put(top('Show me the print', over()), h('div.stack', {}, h('div.view', {}, v, n), h('p', {}, advice), h('div.row', {}, shoot, later), note)); jump();
+}
+async function sharpest(v) {                                // a few frames, and the one with the least shake wins
+  let best, most = -1; const c = h('canvas', { width: v.videoWidth, height: v.videoHeight }), s = h('canvas', { width: 320, height: Math.round(320 * v.videoHeight / v.videoWidth) }), g = s.getContext('2d', { willReadFrequently: true });
+  for (let k = 0; k < 6; k++) {
+    g.drawImage(v, 0, 0, s.width, s.height); const d = g.getImageData(0, 0, s.width, s.height).data; let e = 0;
+    for (let i = 8; i < d.length - 4 * s.width; i += 4) e += (d[i] - d[i - 4]) ** 2 + (d[i] - d[i + 4 * s.width]) ** 2;
+    if (e > most) { most = e; c.getContext('2d').drawImage(v, 0, 0); best = await new Promise(r => c.toBlob(r, 'image/jpeg', .95)); }
+    await new Promise(r => setTimeout(r, 90));
+  }
+  return best;
+}
+
+const wait = words => { put(h('div.row', {}, h('span.busy', { style: 'display:inline-flex' }), h('h3', {}, words))); jump(); };
+async function send(file) {
+  wait(S.owner && !S.batch?.open ? 'Saving a checkpoint first, then finding the edges' : 'Finding the edges');
+  try { const f = new FormData(); f.append('front', await shrink(file), 'front.jpg'); corners(await api('/api/scan', f)); } catch (e) { toast(e.message); start(); }
+}
+async function sample(id) { wait('Finding the edges'); try { corners(await api(`/api/scan/sample/${id}`, {})); } catch (e) { toast(e.message); start(); } }
+
+function corners(scan) {
+  let pts = scan.corners.map(p => [...p]), turn = 0;
+  const img = h('img', { src: `/photo/${scan.id}/table.jpg`, alt: 'Your picture, with the edges of the print marked', draggable: false });
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 1 1'); svg.setAttribute('preserveAspectRatio', 'none'); svg.append(poly);
+  const names = ['Top left', 'Top right', 'Bottom right', 'Bottom left'];
+  const hs = pts.map((_, i) => h('button.handle', { ariaLabel: `${names[i]} corner. Drag it, or use the arrow keys.`,
+    onpointerdown: e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); },
+    onpointermove: e => { if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const r = img.getBoundingClientRect(); move(i, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); },
+    onkeydown: e => { const s = e.shiftKey ? .02 : .003, d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (d) { e.preventDefault(); move(i, pts[i][0] + d[0], pts[i][1] + d[1]); } } }));
+  const move = (i, x, y) => { pts[i] = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]; show(); };
+  const show = () => { poly.setAttribute('points', pts.map(p => p.join()).join(' ')); hs.forEach((e, i) => { e.style.left = pts[i][0] * 100 + '%'; e.style.top = pts[i][1] * 100 + '%'; }); };
+  show();
+  const next = h('button.main', { onclick: () => busy(next, async () => { await api(`/api/scan/${scan.id}/crop`, { corners: pts, turn: 0, clean: true }); details(scan, pts); }, 'Straightening') }, 'Cut it out');
+  put(top(scan.sure ? 'I found the print' : 'Where are the edges?', over()), h('div.two', {}, h('div.view', {}, h('div.fit', {}, img, svg, hs)),
+    h('div.stack', {}, scan.sure ? h('p', {}, 'If a corner is off, drag it to the corner of the print.') : h('p.say.warn', {}, 'I’m not sure where this print ends. Please drag the four dots to its corners.'), h('div.row', {}, next)))); jump();
+}
+
+function details(scan, pts) {
+  let turn = 0, clean = true, v = 0, guess = null;
+  const pic = h('img', { alt: 'The straightened print' }), show = () => pic.src = `/photo/${scan.id}/${clean ? 'clean' : 'plain'}.jpg?v=${++v}`; show();
+  const recrop = () => api(`/api/scan/${scan.id}/crop`, { corners: pts, turn, clean }).then(show);
+  const rot = h('button', { onclick: () => busy(rot, () => { turn = (turn + 90) % 360; return recrop(); }) }, 'Turn it'), fade = h('input', { type: 'checkbox', checked: true, onchange: () => { clean = fade.checked; recrop().catch(e => toast(e.message)); } });
+  const backNote = h('span.soft'), sendBack = async b => { try { const f = new FormData(); f.append('back', await shrink(b), 'back.jpg'); await api(`/api/scan/${scan.id}/back`, f); scan.has_back = true; backNote.textContent = 'I have the back.'; } catch (e) { toast(e.message); } }, bf = pick(sendBack);
+  const when = dateFields(), who = nameFields([], S.names || []), words = h('input', { maxLength: 500, placeholder: 'What is happening here?' }), answer = h('div.stack'), rest = h('div.stack', { hidden: true });
+  const band = h('div.band'), LO = 1840, HI = new Date().getFullYear(), at = y => (Math.min(HI, Math.max(LO, y)) - LO) / (HI - LO) * 100;
+  const years = h('div.years', { ariaHidden: 'true' }, h('div.rule'), [1840, 1880, 1920, 1960, 2000].map(y => h('div.tick', { style: `left:${at(y)}%` }, h('b', { style: y === 1840 ? 'left:0;transform:none' : '' }, y))), band);
+  when.el.addEventListener('change', () => { const d = when.get(), a = parseInt(d.date_from), b = parseInt(d.date_to || d.date_from); if (a > 1800 && b >= a) { band.style.left = at(a) + '%'; band.style.width = at(b) - at(a) + '%'; } });
+  const ask = async ai => {
+    guess = await api(`/api/scan/${scan.id}/date`, { ai });
+    if (guess.exact) when.set(guess.exact); else when.set(String(guess.from), String(guess.to));
+    if (guess.caption && !words.value) words.value = guess.caption;
+    const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
+    fill(answer, [guess.note && h('p.say.warn', {}, guess.note), h('div', {}, h('div.found', {}, line), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c)))]);
+    rest.hidden = false; save.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const ok = h('input', { type: 'checkbox', onchange: () => gem.disabled = !ok.checked });
+  const gem = h('button.main', { disabled: !scan.sample, onclick: () => busy(gem, () => ask(true), 'Looking') }, scan.sample ? 'When was it taken?' : 'Ask Gemini'), rough = h('button', { onclick: () => busy(rough, () => ask(false)) }, 'Guess without AI'), known = h('button.quiet', { onclick: () => { rest.hidden = false; when.el.querySelector('input').focus(); } }, 'I know the date');
+  const consent = scan.sample ? h('p.soft', {}, 'This sample’s answer was saved earlier, so nothing is sent anywhere.') : h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send this photo to Google’s Gemini to date it${S.owner ? ', with the family names and corrections saved here' : ''}. It uses the free tier, and Google may use what is sent to improve its products.`));
+  const save = h('button.main', { onclick: () => busy(save, async () => { const p = await api(`/api/scan/${scan.id}/save`, { ...when.get(), caption: words.value, people: who.get() }); done(p); load().catch(() => { }); }, 'Writing the date into the file') }, 'Put it in the box');
+  rest.append(years, when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save));
+  put(top('When was this?', over()), h('div.two', {}, h('div.stack', {}, h('div.view', {}, pic), h('div.row', {}, rot, h('label.row', { style: 'font-weight:400' }, fade, 'Lift faded colours')), h('p.soft', {}, 'This changes colour and contrast only. It never redraws a face.')),
+    h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, rough, known), answer, rest))); jump();
+}
+
+function done(p) {
+  const [y, m, d] = p.date_from.split('-'), film = p.date_to ? p.date_from.slice(0, 4) + '-' + p.date_to.slice(2, 4) : m && d ? `${y.slice(2)} ${+m} ${+d}` : y, now = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const where = p.scope === 'family' ? (p.in_box ? `Filed in Box under ${p.decade}. The untouched capture is there too.` : 'It’s safe here. Box didn’t answer, so I’ll file it there later.') : p.box === 'full' ? 'Yours to download. The visitors’ folder in Box is full, so it wasn’t copied there.' : p.box === 'filed' ? 'Yours to download. A copy went to the visitors’ folder in the owner’s Box.' : 'Yours to download.';
+  put(top('It’s in the box'), h('div.two', {}, h('div', {}, h('div.stamped', {}, h('img', { src: p.view, alt: p.caption || 'The finished photo' }), h('span.stamp', { ariaHidden: 'true' }, film))),
+    h('div.stack', {}, h('div.was', {}, h('div', {}, h('span', {}, 'A scanning app says'), h('s', {}, now)), h('div.found', {}, cap(p.date))), h('p', {}, 'That date and your caption are now inside the file, where Windows and Google Photos look for them. The stamp is only drawn on this page.'), h('p.soft', {}, where),
+      h('div.row', {}, h('button.main', { onclick: start }, 'Scan another'), h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'))))); jump();
+}
+
+// ---- the owner's things ------------------------------------------------------------------------------------------
+
+function things() {
+  const el = $('#things'); el.hidden = !S.owner; if (!S.owner) return;
+  const b = S.batch, r = S.review, a = S.album;
+  const undo = h('button.danger', { disabled: !b?.changes || !b.possible, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');
+  const grandma = h('button.main', { onclick: () => { if (!r || confirm('This ends the old link and removes that copy. Fixes you haven’t fetched will be lost. Carry on?')) busy(grandma, async () => { await api('/api/review/create', {}); await load(); }, 'Copying the computer'); } }, r ? 'Make a new link' : 'Make a link to send');
+  const pull = h('button.main', { onclick: () => busy(pull, async () => { const f = await api('/api/review/pull', {}); toast(f.new ? `${f.new} new fix${f.new === 1 ? '' : 'es'}.` : 'Nothing new yet.'); await load(); }, 'Asking the copy') }, 'Fetch the fixes');
+  const title = h('input', { value: 'Our family album', maxLength: 60 }), alb = h('button.main', { disabled: !S.family.length, onclick: () => busy(alb, async () => { let j = await api('/api/album', { title: title.value }); while (j.state === 'working') { await new Promise(k => setTimeout(k, 1200)); j = await api('/api/album'); } if (j.state === 'failed') throw new Error('The album didn’t work. Please try again.'); await load(); }, 'Sticking photos in') }, 'Make the album');
+  const url = r && new URL(r.url, location).href;
+  fill(el, h('div.owner', {},
+    h('div', {}, h('h3', {}, 'This batch'), b ? h('p', {}, `${b.changes} photo${b.changes === 1 ? '' : 's'} changed since ${clock(b.started_at)}.`) : h('p', {}, 'The computer saves itself before your first scan, so you can take the whole batch back.'), b && !b.possible && h('p.soft', {}, 'Shoebox was updated after this batch, so it can’t be undone.'), b && h('div.row', {}, undo, b.open && h('button', { onclick: async () => { await api('/api/session/end', {}); load(); } }, 'Finish it')),
+      S.waiting > 0 && h('p.say.warn', {}, `${S.waiting} waiting to go to Box. `, h('button.quiet', { onclick: async e => busy(e.target, async () => { const w = (await api('/api/box/retry', {})).waiting; toast(w ? 'Box still isn’t answering.' : 'All filed.'); load(); }) }, 'Try now'))),
+    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, r ? (r.mode === 'fork' ? 'She has her own copy of this computer, without your Box. Nothing changes here until you say so.' : r.why) : 'Send her a link to her own copy of this computer. She can fix names and dates without touching yours.'), r && h('a.link', { href: url, target: '_blank', rel: 'noopener' }, url),
+      h('div.row', {}, r && h('button', { onclick: () => navigator.clipboard.writeText(url).then(() => toast('Link copied.')) }, 'Copy link'), r?.mode === 'fork' && pull, r ? h('button.quiet', { onclick: e => { if (confirm('End the link and remove the copy? Fixes you haven’t fetched will be lost.')) busy(e.target, async () => { await api('/api/review/close', {}); await load(); }); } }, 'End the link') : grandma)),
+    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.in_box ? 'Saved to Box too.' : 'Box didn’t answer, so it’s only here.'}`))),
+    S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
+}
+const clock = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const decide = (b, ids, accept) => busy(b, async () => { await api('/api/review/decide', { ids, accept }); toast(accept ? 'Done. The files have the new dates.' : 'Left as it was.'); await load(); });
+function fixRow(f) {
+  const span = x => x.date_to ? `${x.date_from} to ${x.date_to}` : x.date_from, line = (a, b) => a === b ? null : h('div', {}, h('del', {}, a || 'nothing'), ' ', h('ins', {}, b || 'nothing'));
+  return h('div.fix', {}, h('img', { src: f.photo.thumb, alt: f.photo.caption }), h('div', {}, h('b', {}, f.who || 'A relative'), line(span(f.photo), span(f)), line(f.photo.caption, f.caption), line(f.photo.people.join(', '), f.people.join(', ')), f.note && h('p', { style: 'font-family:var(--hand)' }, '“' + f.note + '”')),
+    h('div.row', {}, h('button.main', { onclick: e => decide(e.target, [f.id], true) }, 'Accept'), h('button', { onclick: e => decide(e.target, [f.id], false) }, 'Dismiss')));
+}
+function foot() {
+  const code = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Passcode', ariaLabel: 'Owner passcode', style: 'width:220px' });
+  fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is a practice run on one computer. Box, Gemini and the Sprites are stand-ins.'),
+    S.owner ? h('div.row', {}, h('span', {}, `${S.corrections} correction${S.corrections === 1 ? '' : 's'} and ${S.names.length} name${S.names.length === 1 ? '' : 's'} remembered.`), h('button.quiet', { onclick: async () => { await api('/api/logout', {}); await load(); start(); } }, 'Sign out')) :
+      h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
+}
+
+// ---- Undo: the computer goes away and comes back -----------------------------------------------------------------
+
+const KEEP = 'shoebox-undo', kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)); } catch { return null; } };
+async function rewind() {
+  const since = S.batch.started_at, before = (await api('/api/health')).boot, r = await api('/api/undo', {});
+  localStorage.setItem(KEEP, JSON.stringify({ ticket: r.ticket, boot: before, since, at: Date.now() })); await watch(kept());
+}
+async function watch(k) {
+  const t = h('div.clock.stamp', { ariaHidden: 'true' }), title = h('h2', {}, 'The computer is rewinding'), say = h('p', {}, 'It is going back to just before this batch. This page will reconnect by itself.'), more = h('div.row'), el = h('div', { id: 'rewind', role: 'alertdialog', ariaLabel: 'The computer is rewinding' }, h('div.stack', {}, t, title, say, more));
+  document.body.append(el); $('#toast')?.remove();
+  const from = k.at, to = Date.parse(k.since), begun = Date.now(), two = n => String(n).padStart(2, '0'); let quiet = false;
+  const tick = () => { const f = 1 - Math.exp(-(Date.now() - begun) / 7000), d = new Date(from + (to - from) * f); t.textContent = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
+  tick(); const spin = setInterval(tick, 70), stop = () => clearInterval(spin);
+  for (; ;) {
+    await new Promise(r => setTimeout(r, 900));
+    const c = new AbortController(), kill = setTimeout(() => c.abort(), 5000); let s = null;
+    try { const r = await fetch('/api/health', { signal: c.signal, cache: 'no-store' }); if (r.ok) s = await r.json(); } catch { } clearTimeout(kill);
+    if (!s) { if (!quiet) { quiet = true; title.textContent = 'It has gone quiet'; say.textContent = 'That is the rewind. It will be back in a moment.'; } }
+    else if (s.undo?.state === 'moved') { stop(); localStorage.removeItem(KEEP); location.href = s.undo.url + '/#undo=' + encodeURIComponent(k.ticket); return; }
+    else if (s.undo?.state === 'failed') { stop(); localStorage.removeItem(KEEP); title.textContent = 'It didn’t rewind'; say.textContent = 'Nothing was lost, and your photos are as they were. You can correct them one by one, or try again.'; more.append(h('button', { onclick: () => location.reload() }, 'Go back to the box')); return; }
+    else if (s.boot !== k.boot && !s.undo) { stop(); title.textContent = 'It’s back'; say.textContent = 'Putting the Box copies from that batch aside.'; try { await load(); await comeBack(); } catch (e) { toast(e.message); } el.remove(); start(); scrollTo(0, 0); return; }
+    if (Date.now() - begun > 180000 && !more.childNodes.length) { say.textContent = 'This is taking longer than it should. You can keep waiting, or reload the page.'; more.append(h('button', { onclick: () => location.reload() }, 'Reload')); }
+  }
+}
+async function comeBack() {                                 // hand the ticket back, so Box matches the rewound catalog
+  const here = location.hash.match(/^#undo=(.+)$/), ticket = here ? decodeURIComponent(here[1]) : kept()?.ticket; if (!ticket || !S.owner) return;
+  try { const r = await api('/api/undo/finish', { ticket }); localStorage.removeItem(KEEP); if (here) history.replaceState(null, '', '/'); await load(); if (!r.again) toast(r.files && r.set_aside < r.files ? 'That batch is undone. Box wouldn’t move some of its copies, so they are still in the decade folders.' : 'That batch is undone.'); }
+  catch (e) { if (e.status === 400) localStorage.removeItem(KEEP); throw e; }
+}
+
+(async () => {
+  try {
+    await load(); start(); const k = kept();
+    if (k && S.owner && S.boot === k.boot) await watch(k); else await comeBack();
+    if (location.hash.startsWith('#undo=') && !S.owner) toast('Sign in at the bottom of the page to finish the Undo.');
+  } catch (e) { put(h('p', {}, e.message), h('button', { onclick: () => location.reload() }, 'Try again')); }
+})();
+addEventListener('pagehide', stopCamera);

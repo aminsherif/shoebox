@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Put Shoebox on a Sprite, or update it. Safe to run again. Needs flyctl signed in; asks for no other key.
+#   bash scripts/deploy.sh                     your personal organization
+#   SHOEBOX_ORG=my-org bash scripts/deploy.sh  another one
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+[ -f demo/photos.json ] || die "demo/photos.json is missing, so the public demo would be empty."
+printf 'ORG=%s\n' "$ORG" > .deploy.env
+
+say "1. The Sprite ($MAIN, in $ORG)"
+if sp info -o "$ORG" "$MAIN" >/dev/null 2>&1; then ok "it is already there"
+else
+  sp create -o "$ORG" "$MAIN" --label "$LABEL" --max-cpus 2 --max-ram-gb 2 --skip-console
+  ok "made, with 2 CPUs and 2 GB so it stays cheap"
+fi
+# It sleeps after 30 seconds with nobody on the page. This stops it for the month before the free $5 runs out.
+sp spend-limit set -o "$ORG" "$MAIN" "${SHOEBOX_SPEND:-3.50}" && ok "spend limit set to \$${SHOEBOX_SPEND:-3.50}" || bad "could not set a spend limit. Set one on the Sprite's page in the dashboard before you share the link"
+
+say "2. What it may do to itself and its copies"
+grant() { # name, service, then the source label
+  if sp grants get -o "$ORG" "$1" --service "$2" >/dev/null 2>&1; then ok "$2 (already granted)"
+  elif sp grants create -o "$ORG" "$1" --service "$2" --source-label "$3" --target-label "$LABEL" --description "Shoebox: $2"; then ok "$2"
+  else bad "$2 was not granted. smoke.sh will show whether Shoebox can do without it"; fi
+}
+for a in checkpoint restore fork destroy; do grant "shoebox-$a" "sprite.$a" "$LABEL"; done
+grant shoebox-public http sprite_public_internet      # opens the web page of the main Sprite, and of a fork as soon as it exists
+
+say "3. Tools and code"
+on "$MAIN" bash -lc 'command -v exiftool >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq libimage-exiftool-perl python3-venv >/dev/null; }; exiftool -ver'
+# Copied beside the running version, then swapped in.
+tar -cf - --exclude=__pycache__ shoebox demo requirements.txt | sp exec -o "$ORG" -s "$MAIN" --no-port-forward --stdin -- bash -c "rm -rf $APP.new && mkdir -p $APP.new $APP && tar -xf - -C $APP.new"
+on "$MAIN" bash -lc "set -e; cd $APP; [ -x .venv/bin/python ] || python3 -m venv .venv; .venv/bin/pip install -q --disable-pip-version-check -r $APP.new/requirements.txt
+rm -rf shoebox demo; mv $APP.new/shoebox $APP.new/demo $APP.new/requirements.txt .; rm -rf $APP.new
+.venv/bin/python -c 'import cv2, flask, PIL, shoebox.server; print(\"code is in place\")'"
+
+say "4. Settings"
+# The passcode is made on the Sprite, which keeps only a scrypt hash. It is printed once.
+on "$MAIN" bash -lc "cd $APP && .venv/bin/python - '$ORG' '$BASE' '$REVIEW' '${SHOEBOX_NEW_PASSCODE:-}' <<'PY'
+import json, pathlib, secrets, sys
+from shoebox.server import hash_passcode
+org, main, review, new = sys.argv[1:5]
+f = pathlib.Path('data/config.json'); f.parent.mkdir(exist_ok=True)
+c = json.loads(f.read_text()) if f.exists() else {}
+c.update(backend='sprite', org=org, main_name=main, review_name=review)
+if new or not c.get('owner_hash'):
+    code = '-'.join(secrets.token_hex(2) for _ in range(5)); c['owner_hash'] = hash_passcode(code)
+    print('\n  YOUR PASSCODE (shown once, so save it now):  ' + code + '\n')
+f.write_text(json.dumps(c)); f.chmod(0o600)
+PY"
+
+say "5. Start it"
+sp services register -o "$ORG" "$MAIN" http --port 8080 --restart always --cwd "$APP" --env PYTHONUNBUFFERED=1 -- "$APP/.venv/bin/python" -m shoebox
+sp services restart -o "$ORG" "$MAIN" http
+U=$(url "$MAIN")
+for _ in $(seq 30); do H=$(curl -s -m 10 "$U/api/health" || true); [[ $H == *'"ok"'* ]] && break; sleep 2; done
+[[ ${H:-} == *'"role":"main"'* || ${H:-} == *'"role": "main"'* ]] || die "It did not answer at $U. Look at: $FLY sprites services logs -o $ORG $MAIN http"
+ok "$U"
+echo; sp connectors list -o "$ORG" -s "$MAIN" || true
+cat <<EOF
+
+Box and Gemini, once, in the Fly.io dashboard under Connectors:
+  Box:     connect your account, then under Access Configuration set Name Prefix to exactly   $BASE
+  Gemini:  paste a free key from Google AI Studio, then set the same Name Prefix
+  Leave Sprite Labels empty and "Allow all sprites" off. Grandma's copy shares the label, but not the name.
+
+Next:  bash scripts/smoke.sh
+EOF

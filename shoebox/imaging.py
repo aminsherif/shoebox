@@ -133,7 +133,8 @@ def straighten(img: np.ndarray, corners, turn=0, longest=3000) -> np.ndarray:
     n = np.linalg.norm(np.roll(p, -1, 0) - p, axis=1)
     W, H = max(n[0], n[2]), max(n[1], n[3]); s = min(1, longest / max(W, H))
     W, H = max(16, round(float(W * s))), max(16, round(float(H * s)))
-    M = cv2.getPerspectiveTransform(p, np.float32([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]]))
+    p = p + (p.mean(0) - p) * min(.006, 5 / max(n))                     # a hair inside the edge, so no sliver of table shows
+    M = cv2.getPerspectiveTransform(p.astype(np.float32), np.float32([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]]))
     out = cv2.warpPerspective(img, M, (W, H), flags=cv2.INTER_AREA if s < .6 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     return np.ascontiguousarray(np.rot90(out, -(int(turn) // 90) % 4))
 

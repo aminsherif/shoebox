@@ -35,18 +35,23 @@ class Archive:
 
     def scan(self, data: bytes, scope, visitor=None, session=None, back: bytes | None = None, demo_id=None):
         img = imaging.open_image(data, self.cfg.max_upload, self.cfg.max_pixels)
-        back_img = imaging.open_image(back, self.cfg.max_upload, self.cfg.max_pixels) if back else None
         found = imaging.find_print(img)
         id = secrets.token_hex(8); d = self.folder(id); d.mkdir(parents=True)
         raw = "raw." + EXT[data[:2]]
         (d / raw).write_bytes(data)                                # the capture, byte for byte
         (d / "table.jpg").write_bytes(imaging.to_jpeg(imaging.fit(img, VIEW), 85))
-        if back: (d / ("back." + EXT[back[:2]])).write_bytes(back); (d / "back-view.jpg").write_bytes(imaging.to_jpeg(imaging.fit(back_img, VIEW), 85))
         self.db.insert("photos", id=id, scope=scope, visitor=visitor, session_id=session, created_at=now(), raw_file=raw, raw_name=("demo:" + demo_id) if demo_id else raw,
                        corners=json.dumps(found.corners), confidence=found.confidence)
         h, w = img.shape[:2]
         self.crop(id, found.corners)
+        if back: self.add_back(id, back)
         return {"id": id, "corners": found.corners, "confidence": found.confidence, "sure": found.sure, "width": w, "height": h, "has_back": bool(back)}
+
+    def add_back(self, id, data: bytes):
+        if self.photo(id)["status"] != "draft": raise Refused("This photo is already in the box.")
+        img = imaging.open_image(data, self.cfg.max_upload, self.cfg.max_pixels); d = self.folder(id)
+        for f in d.glob("back.*"): f.unlink()
+        (d / ("back." + EXT[data[:2]])).write_bytes(data); (d / "back-view.jpg").write_bytes(imaging.to_jpeg(imaging.fit(img, VIEW), 85))
 
     def _raw(self, p): return imaging.open_image((self.folder(p["id"]) / p["raw_file"]).read_bytes(), self.cfg.max_upload, self.cfg.max_pixels)
 

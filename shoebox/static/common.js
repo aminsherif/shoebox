@@ -1,0 +1,48 @@
+// Small helpers. Text always goes in as text, never as HTML.
+export const $ = s => document.querySelector(s);
+export function h(tag, props = {}, ...kids) {
+  const [name, ...cls] = tag.split('.'), e = document.createElement(name || 'div');
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'style') e.style.cssText = v;
+    else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat(9).filter(k => k != null && k !== false)); return e;
+}
+export const fill = (e, ...kids) => { e.replaceChildren(...kids.flat(9).filter(k => k != null && k !== false)); return e; };
+export async function api(url, body, opt = {}) {
+  const o = { headers: { 'X-Shoebox': '1', ...opt.headers }, credentials: 'same-origin' };
+  if (body !== undefined) { o.method = 'POST'; if (body instanceof FormData) o.body = body; else { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; } }
+  let r; try { r = await fetch(url, o); } catch { throw new Error('I can’t reach Shoebox. Check your connection and try again.'); }
+  let j = null; try { j = await r.json(); } catch { }
+  if (!r.ok) throw Object.assign(new Error(j?.error || 'Something went wrong. Please try again.'), { status: r.status });
+  return j;
+}
+let timer;
+export function toast(text) { let t = $('#toast'); if (!t) { t = h('div', { id: 'toast', role: 'status' }); document.body.append(t); } t.textContent = text; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => t.hidden = true, 6000); }
+export async function busy(btn, work, words) {
+  const old = [...btn.childNodes]; btn.disabled = true; btn.classList.add('busy'); if (words) btn.textContent = words;
+  try { return await work(); } catch (e) { toast(e.message); } finally { btn.disabled = false; btn.classList.remove('busy'); if (words) btn.replaceChildren(...old); }
+}
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+export function dateFields(v = {}) {                      // years, and a month and day when it is one year
+  const [y, m, d] = (v.date_from || '').split('-');
+  const from = h('input', { inputMode: 'numeric', maxLength: 4, value: y || '', autocomplete: 'off' }), to = h('input', { inputMode: 'numeric', maxLength: 4, value: (v.date_to || '').slice(0, 4), autocomplete: 'off' });
+  const month = h('select', {}, h('option', { value: '' }, 'Not sure'), MONTHS.map((n, i) => h('option', { value: String(i + 1).padStart(2, '0') }, n))), day = h('input', { inputMode: 'numeric', maxLength: 2, value: d ? +d : '', autocomplete: 'off' });
+  month.value = m || '';
+  const el = h('div.fields', {}, h('label', {}, 'Year', from), h('label', {}, 'Up to ', h('span.hint', {}, 'if unsure'), to), h('label', {}, 'Month', month), h('label', {}, 'Day', day));
+  const sync = () => { const range = to.value.trim() && to.value.trim() !== from.value.trim(); month.disabled = !!range; day.disabled = !!range || !month.value; el.dispatchEvent(new Event('change')); };
+  for (const i of [from, to, month, day]) i.addEventListener('input', sync); sync();
+  return { el, get() { const a = from.value.trim(), b = to.value.trim(); if (b && b !== a) return { date_from: a, date_to: b }; return { date_from: a + (month.value ? '-' + month.value + (day.value.trim() ? '-' + day.value.trim().padStart(2, '0') : '') : ''), date_to: null }; },
+    set(a, b) { const [y, m, d] = a.split('-'); from.value = y; to.value = b && b.slice(0, 4) !== y ? b.slice(0, 4) : ''; month.value = m || ''; day.value = d ? +d : ''; sync(); } };
+}
+export function nameFields(chosen = [], known = []) {
+  let names = [...chosen]; const chips = h('div.chips'), box = h('input', { placeholder: 'Type a name and press Enter', autocomplete: 'off', maxLength: 80 });
+  const add = n => { n = n.trim(); if (n && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); draw(); };
+  const draw = () => fill(chips, ...names.map(n => h('button.on', { type: 'button', ariaLabel: `Remove ${n}`, onclick: () => { names = names.filter(x => x !== n); draw(); } }, n, ' ×')), ...known.filter(k => !names.some(n => n.toLowerCase() === k.toLowerCase())).slice(0, 8).map(k => h('button', { type: 'button', onclick: () => add(k) }, '+ ', k)));
+  const take = () => { box.value.split(',').forEach(add); box.value = ''; };
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); take(); } }); draw();
+  return { el: h('div.stack', { style: 'gap:8px' }, h('label', {}, 'Who is in it ', h('span.hint', {}, '(you type the names, nobody’s face is matched)'), box), chips), get() { take(); return names; } };
+}

@@ -101,7 +101,7 @@ class LocalSprite:
     label = "folders standing in for Sprites"
 
     def __init__(self, cfg, restart=True):
-        self.cfg, self.restart, self.forks, self.log, self.fail = cfg, restart, {}, [], set()
+        self.cfg, self.restart, self.forks, self.log, self.fail = cfg, restart, {}, [], set(filter(None, os.environ.get("SHOEBOX_TEST_FAIL", "").split(",")))
         self.points = cfg.data.parent / (cfg.data.name + "-checkpoints"); self.current = cfg.local_name
 
     @property

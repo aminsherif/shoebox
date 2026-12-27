@@ -215,6 +215,12 @@ def create(cfg=None, box=None, ai=None, machine=None) -> Flask:
     @app.post("/api/scan/sample/<id>")
     def scan_sample(id): return jsonify({**new_scan(demo.table(id), demo_id=id), "sample": True})
 
+    @app.post("/api/scan/<id>/back")
+    def add_back(id):
+        mine(id); f = request.files.get("back")
+        if not f: raise Refused("I didn't get a picture.", 400)
+        archive.add_back(id, f.read()); return jsonify(ok=True)
+
     @app.post("/api/scan/<id>/crop")
     def crop(id):
         mine(id); b = body()

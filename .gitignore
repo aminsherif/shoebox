@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+/data/
+/data-*/
+.env
+*.key
+.owner-passcode
+.deploy.env
+/smoke-output/

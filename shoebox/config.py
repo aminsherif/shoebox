@@ -1,0 +1,89 @@
+"""Settings. Everything that lives on disk is under one data folder, so a checkpoint captures all of it.
+
+No key for Fly.io, Box or Gemini is ever read here: on a Sprite the connector gateway adds them outside the machine.
+"""
+import hashlib
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+MB = 1024 * 1024
+
+
+def code_version() -> str:
+    """Changes whenever the program changes. An Undo point from an older program is refused, not restored."""
+    h = hashlib.sha256()
+    for p in sorted(HERE.rglob("*.py")):
+        h.update(p.name.encode() + p.read_bytes())
+    return h.hexdigest()[:12]
+
+
+@dataclass
+class Config:
+    data: Path = ROOT / "data"
+    demo: Path = ROOT / "demo"
+    backend: str = "local"                    # "local" uses stand-ins for Box, Gemini and Sprites. "sprite" is the real thing
+    org: str = ""
+    main_name: str = "shoebox-main"           # Box and Gemini are granted to names that start with this
+    review_name: str = "grandma-review"       # so this name must not
+    local_name: str = ""                      # stand-in for the name in the web address, local runs only
+    base_url: str = ""
+    host: str = "0.0.0.0"
+    port: int = 8080
+    owner_hash: str = ""                      # scrypt hash of the owner's passcode, never the passcode
+    gemini_model: str = "gemini-3.5-flash-lite"
+    max_upload: int = 8 * MB
+    max_pixels: int = 50_000_000
+    guest_ai_per_visitor: int = 3
+    guest_ai_per_day: int = 40
+    owner_ai_per_day: int = 200
+    guest_scans_per_visitor: int = 12
+    guest_scans_per_day: int = 150
+    guest_box_files: int = 60                 # the guest folder in Box stops growing here
+    guest_hours: int = 24                     # guest scans are cleared off the Sprite after this
+    platform: dict = field(default_factory=dict)
+
+    @property
+    def db(self): return self.data / "catalog.sqlite3"
+    @property
+    def photos(self): return self.data / "photos"
+    @property
+    def fallback_name(self): return self.main_name + "-b"
+
+    def public_url(self, name: str) -> str:
+        """The address of the web page on a Sprite. The pattern is from the Sprites 2 "Per-service URLs" page."""
+        if self.backend == "local":
+            return self.platform.get("local_urls", {}).get(name) or self.base_url
+        return f"https://http--{name}--default--{self.org}.sprites.app"
+
+    def undo_mode(self): return self.platform.get("undo", "restore")       # or "fork"
+    def review_mode(self): return self.platform.get("review", "fork")      # or "readonly"
+
+    def load_platform(self):
+        """What smoke.sh found out about this account. Read each time, since smoke.sh may write it while we run."""
+        try: self.platform = json.loads((self.data / "platform.json").read_text())
+        except (FileNotFoundError, ValueError): pass
+        return self.platform
+
+
+def load() -> Config:
+    c = Config(data=Path(os.environ.get("SHOEBOX_DATA", ROOT / "data")).resolve())
+    c.data.mkdir(parents=True, exist_ok=True)
+    f = c.data / "config.json"
+    if f.exists():
+        for k, v in json.loads(f.read_text()).items():
+            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url") or k.startswith(("guest_", "owner_ai")):
+                setattr(c, k, v)
+    for k in ("backend", "local_name", "base_url", "host"):
+        if os.environ.get("SHOEBOX_" + k.upper()): setattr(c, k, os.environ["SHOEBOX_" + k.upper()])
+    c.port = int(os.environ.get("SHOEBOX_PORT", c.port))
+    if c.backend == "local":
+        c.local_name = c.local_name or c.main_name
+        c.base_url = c.base_url or f"http://127.0.0.1:{c.port}"
+    if c.review_name.startswith(c.main_name):
+        raise SystemExit("The review copy's name must not start with the main name, or Box would let it in.")
+    c.load_platform()
+    return c

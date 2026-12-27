@@ -1,0 +1,149 @@
+"""The real Box, Gemini and Sprite code, against small pretend servers that answer the way the docs describe."""
+import base64
+import json
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from shoebox import box, config, dating, gateway, sprite
+
+
+class Fake:
+    def __init__(self):
+        self.seen, self.replies = [], []
+        me = self
+        class S(BaseHTTPRequestHandler):
+            def do(self):
+                b = self.rfile.read(int(self.headers.get("Content-Length") or 0)); me.seen.append((self.command, self.path, dict(self.headers), b))
+                code, out = me.reply(self.command, self.path, b); out = json.dumps(out).encode()
+                self.send_response(code); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+            do_GET = do_POST = do_PUT = do_DELETE = do
+            def log_message(self, *a): pass
+        self.srv = HTTPServer(("127.0.0.1", 0), S); self.url = f"http://127.0.0.1:{self.srv.server_port}"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+
+class FakeBox(Fake):
+    def __init__(self): super().__init__(); self.folders = {("0", "Shoebox"): "77"}; self.files = {}; self.lost = False
+    def reply(self, m, path, b):
+        if path == "/2.0/folders":
+            j = json.loads(b); k = (j["parent"]["id"], j["name"])
+            if k in self.folders: return 409, {"context_info": {"conflicts": [{"id": self.folders[k]}]}}
+            self.folders[k] = str(100 + len(self.folders)); return 201, {"id": self.folders[k]}
+        if path == "/upload/files/content":
+            if self.lost: self.lost = False; return 404, {"code": "not_found"}
+            about = json.loads(re.search(rb'name="attributes"\r\n\r\n(.*?)\r\n--', b, re.S)[1]); self.files[about["name"]] = about["parent"]["id"]
+            assert b.index(b'"attributes"') < b.index(b'name="file"'); return 201, {"entries": [{"id": "f" + str(len(self.files))}]}
+        if "/items?" in path: return 200, {"total_count": 5, "entries": []}
+        if m == "PUT": return 403, {"code": "forbidden"}
+        return 404, {}
+
+
+@pytest.fixture
+def realbox(monkeypatch):
+    f = FakeBox(); monkeypatch.setattr(gateway, "find", lambda p: f.url); return f, box.GatewayBox()
+
+
+def test_box(realbox):
+    f, b = realbox
+    assert b.upload(["Finished", "1980s"], "a/b:c.jpg", b"\xff\xd8\r\n--x\r\nbytes") == "f1"
+    assert "abc.jpg" in f.files and f.folders[("77", "Finished")] and b"\xff\xd8\r\n--x\r\nbytes" in f.seen[-1][3]
+    n = len(f.seen); b.upload(["Finished", "1980s"], "d.jpg", b"x"); assert len(f.seen) == n + 1       # folder ids are remembered
+    f.lost = True; b.upload(["Finished", "1980s"], "e.jpg", b"x"); assert "e.jpg" in f.files           # a folder that went missing is made again
+    assert b.count(["Guest scans"]) == 5 and b.tidy("f1", ["Earlier copies"]) is False                 # a free account may refuse to move
+    assert not any("Authorization" in h or m == "DELETE" for m, _, h, _ in f.seen)
+
+
+def test_box_is_refused_on_a_copy(monkeypatch):
+    monkeypatch.setattr(gateway, "find", lambda p: None)
+    with pytest.raises(gateway.ServiceError, match="no access"): box.GatewayBox().upload(["x"], "y", b"")
+
+
+def test_find_only_trusts_the_gateway(monkeypatch):
+    lst = {"connections": [{"provider": "box", "gateway_base_url": "https://evil.example/x"}, {"provider": "gemini", "gateway_base_url": "http://sprite.internal/v1/gateway/gemini/c1/"}], "restricted": [{"provider": "box"}]}
+    monkeypatch.setattr(gateway, "request", lambda *a, **k: json.dumps(lst).encode())
+    assert gateway.find("box") is None and gateway.find("gemini") == "http://sprite.internal/v1/gateway/gemini/c1"
+
+
+def answer(**a): return 200, {"candidates": [{"content": {"parts": [{"text": json.dumps({"year_from": 1970, "year_to": 1975, "caption": "Two people", "clues": ["wide collars"], **a})}]}}]}
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    f = Fake(); f.queue = []; f.reply = lambda m, p, b: f.queue.pop(0); monkeypatch.setattr(gateway, "find", lambda p: f.url); monkeypatch.setattr(dating.time, "sleep", lambda s: None)
+    return f, dating.GatewayGemini("gemini-3.5-flash-lite")
+
+
+def test_gemini(gemini):
+    f, g = gemini; f.queue = [(503, {}), answer(stamp_text="'84 8 14", stamp_date="1984-08-14")]
+    a = g.ask(b"front", b"back", {"names": ["Almaz"], "corrections": []})
+    assert (a["from"], a["to"], a["exact"], a["how"]) == (1984, 1984, "1984-08-14", "stamp")
+    _, path, h, b = f.seen[-1]; parts = json.loads(b)["contents"][0]["parts"]
+    assert path == "/v1beta/models/gemini-3.5-flash-lite:generateContent" and "Almaz" in parts[0]["text"] and base64.b64decode(parts[2]["inlineData"]["data"]) == b"back" and "Authorization" not in h
+    f.queue = [(429, {})]
+    with pytest.raises(gateway.ServiceError, match="used up"): g.ask(b"x", None, {})
+    f.queue = [(200, {"candidates": []})]
+    with pytest.raises(gateway.ServiceError, match="couldn't read"): g.ask(b"x", None, {})
+
+
+def test_strange_answers_are_made_safe():
+    t = dating.tidy_answer
+    a = t({"year_from": 2300, "year_to": 1700, "caption": "x" * 900 + "\n", "clues": ["a"] * 9 + [None], "stamp_date": "someday"})
+    assert 1826 == a["from"] < a["to"] <= 2100 and len(a["caption"]) == 200 and len(a["clues"]) == 3 and a["exact"] is None
+    for bad in ({}, [], None, {"year_from": "x", "year_to": 1}):
+        with pytest.raises(gateway.ServiceError): t(bad)
+
+
+# ---- the Sprite itself --------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def real(monkeypatch, tmp_path):
+    s = sprite.RealSprite(config.Config(data=tmp_path, backend="sprite", org="me")); s.calls = []; s.socket = {}; s.env = {}
+    def control(name, action, body, tries=5):
+        s.calls.append(("socket", action, name, body)); e = s.socket.get(action)
+        if e: raise e
+    def env(*a, timeout=0):
+        s.calls.append(("env", *a)); r = s.env.get(a[1], "")
+        if isinstance(r, Exception): raise r
+        return r
+    s.control = control; s._env = env; monkeypatch.setattr(sprite.time, "sleep", lambda n: None); return s
+
+
+def test_checkpoint_both_ways(real):
+    assert real.checkpoint("session-1") == {"id": "session-1", "via": "socket"}
+    real.socket["checkpoint"] = sprite.SpriteError("403", 403); real.env = {"create": "Checkpoint v12 created"}
+    assert real.checkpoint("session-2") == {"id": "v12", "via": "sprite-env"}
+    real.env = {"create": "done", "list": "v3 session-1\nv4 session-3"}
+    assert real.checkpoint("session-3")["id"] == "v4"
+
+
+def test_restore_tries_both_and_reports(real):
+    with pytest.raises(sprite.SpriteError, match="nothing happened"): real.restore({"id": "v1", "via": "sprite-env"})
+    assert [c[:2] for c in real.calls] == [("env", "checkpoints"), ("socket", "restore")] and real.calls[1][2] == "shoebox-main"
+
+
+def test_never_destroys_itself(real):
+    with pytest.raises(sprite.SpriteError): real.destroy("shoebox-main")
+    with pytest.raises(sprite.SpriteError): real.destroy("somebody-else")
+    real.current = "shoebox-main-b"; real.destroy("shoebox-main"); real.socket["destroy"] = sprite.SpriteError("gone", 404); real.destroy("grandma-review")
+
+
+def test_names_keep_the_copy_out_of_box(tmp_path, monkeypatch):
+    c = config.Config(); assert not c.review_name.startswith(c.main_name) and c.fallback_name.startswith(c.main_name)
+    (tmp_path / "config.json").write_text('{"review_name":"shoebox-main-review"}'); monkeypatch.setenv("SHOEBOX_DATA", str(tmp_path))
+    with pytest.raises(SystemExit): config.load()
+
+
+def test_which_computer_am_i(tmp_path):
+    """On a Sprite the name comes from the web address."""
+    from shoebox import server
+    cfg = config.Config(data=tmp_path / "d", backend="sprite", org="me", owner_hash=server.hash_passcode("p")); cfg.data.mkdir()
+    b = box.LocalBox(tmp_path / "b"); b.broken = True; app = server.create(cfg, b, dating.PretendGemini(), sprite.LocalSprite(cfg, restart=False)); c = app.test_client()
+    role = lambda host: c.get("/api/health", headers={"Host": host})
+    for h in ("shoebox-main-ab12.sprites.app", "http--shoebox-main--default--me.sprites.app", "http--grandma-review--default--me.sprites.app"): assert role(h).json["role"] == "main"
+    (cfg.data / "review.json").write_text('{"token":"t"}')                            # the moment while the copy is being made
+    assert role("http--shoebox-main--default--me.sprites.app").json["role"] == "main" and role("localhost").status_code == 503
+    assert role("http--grandma-review--default--me.sprites.app").json["role"] == "review"
+    assert role("http--shoebox-main--default--me.sprites.app").json["role"] == "review"   # and it stays a copy from then on

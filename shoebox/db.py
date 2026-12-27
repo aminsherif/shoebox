@@ -30,7 +30,7 @@ create table if not exists kv(key text primary key, value text);
 """
 
 
-def now(): return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+def now(): return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds")      # fine enough to tell what came before a session
 def today(): return now()[:10]
 
 

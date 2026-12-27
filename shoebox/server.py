@@ -1,0 +1,346 @@
+"""The web server: one program that is the main archive, or a review copy, depending on which computer it wakes up on."""
+import functools
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import threading
+import time
+
+from flask import Flask, Response, g, jsonify, redirect, request, send_file, send_from_directory
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from . import album, config
+from . import box as bx
+from . import dating, sprite
+from .archive import Archive, Refused, stamp
+from .db import Db
+from .demo import Demo
+from .gateway import ServiceError
+from .imaging import BadImage
+from .review import Review
+from .undo import Undo
+
+BOOT = secrets.token_hex(6)
+DAY = 86400
+
+
+def hash_passcode(code: str) -> str:
+    salt = secrets.token_bytes(16)
+    return salt.hex() + "$" + hashlib.scrypt(code.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+
+
+def check_passcode(code: str, kept: str) -> bool:
+    try: salt, want = kept.split("$")
+    except ValueError: return False
+    return hmac.compare_digest(hashlib.scrypt(code.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex(), want)
+
+
+def create(cfg=None, box=None, ai=None, machine=None) -> Flask:
+    cfg = cfg or config.load()
+    cfg.photos.mkdir(parents=True, exist_ok=True)
+    key = cfg.data / "secret"
+    if not key.exists(): key.write_text(secrets.token_hex(32)); key.chmod(0o600)
+    secret = key.read_text()
+    signer = lambda what: URLSafeTimedSerializer(secret, salt=what)
+    db = Db(cfg.db); box = box or bx.make(cfg); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
+    archive = Archive(cfg, db, box, ai, demo)
+    undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
+    if not review.mark(): undo.boot()
+    owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
+    jobs = {"album": {"state": "none"}}
+
+    app = Flask(__name__, static_folder=None)
+    app.config["MAX_CONTENT_LENGTH"] = 2 * cfg.max_upload + 200_000
+    app.config["MAX_FORM_MEMORY_SIZE"] = 200_000
+    app.json.ensure_ascii = False
+    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs)
+
+    # ---- who is asking, and which computer is this ----------------------------------------------------------------
+
+    def sprite_name():
+        """From the web address. Sprites 2 sets x-sprite-name itself on the long address and drops one a visitor sends."""
+        if cfg.backend == "local": return cfg.local_name
+        host = request.host.split(":")[0].lower()
+        if host.startswith("http--"): return host.removeprefix("http--").split("--")[0]
+        first = host.split(".")[0]
+        for n in (cfg.review_name, cfg.fallback_name, cfg.main_name):
+            if host.endswith(".sprites.app") and first.startswith(n + "-"): return n
+        return request.headers.get("x-sprite-name", "")
+
+    COPY_MAY = ("/r/", "/static/", "/api/health", "/api/review/photos", "/api/review/fix", "/api/review/export", "/photo/")
+
+    @app.before_request
+    def gate():
+        g.fresh = None; g.owner = False; g.visitor = None
+        g.copy = review.is_copy(sprite_name())
+        if g.copy:
+            if not request.path.startswith(COPY_MAY): return Response("This is a private review page. Please use the full link you were sent.", 404, mimetype="text/plain")
+        else:
+            if sprite_name() in (cfg.main_name, cfg.fallback_name): machine.current = sprite_name()
+            if undo.retired.exists() and not request.path.startswith(("/api/undo/status", "/api/health", "/static/")):
+                return redirect(json.loads(undo.retired.read_text())["url"] + (request.full_path if request.method == "GET" else "/"), 307)
+        if request.method != "GET" and request.headers.get("X-Shoebox") != "1": raise Refused("That request didn't come from the Shoebox page.", 403)
+        if g.copy: return
+        if undo.busy and request.method != "GET": raise Refused("The computer is rewinding. Hold on a moment.", 503)
+        try: g.owner = bool(owner_hash) and signer("owner").loads(request.cookies.get("owner", ""), max_age=30 * DAY) == "owner"
+        except BadSignature: pass
+        try: g.visitor = signer("visitor").loads(request.cookies.get("visitor", ""), max_age=30 * DAY)
+        except BadSignature: g.visitor = g.fresh = secrets.token_hex(8)
+
+    @app.after_request
+    def finish(r):
+        secure = cfg.backend == "sprite"
+        if g.get("fresh") and r.status_code < 400: r.set_cookie("visitor", signer("visitor").dumps(g.fresh), max_age=30 * DAY, httponly=True, secure=secure, samesite="Lax")
+        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["Referrer-Policy"] = "no-referrer"
+        if request.path.startswith("/api/") or request.path == "/": r.headers["Cache-Control"] = "no-store"
+        return r
+
+    @app.errorhandler(Refused)
+    def refused(e): return jsonify(error=str(e)), e.status
+    @app.errorhandler(BadImage)
+    def bad(e): return jsonify(error=str(e)), 400
+    @app.errorhandler(413)
+    def big(e): return jsonify(error="That file is bigger than 8 MB. Please send a smaller one."), 413
+    @app.errorhandler(500)
+    def broken(e): return jsonify(error="Something went wrong on my side. Please try again."), 500
+
+    def owner_only(f):
+        @functools.wraps(f)
+        def inner(*a, **k):
+            if not g.owner: raise Refused("Only the owner can do that.", 403)
+            return f(*a, **k)
+        return inner
+
+    def body():
+        b = request.get_json(silent=True)
+        if not isinstance(b, dict): raise Refused("I didn't understand that.", 400)
+        return b
+
+    def address():
+        """Best effort. It only adds a second count beside the cookie; the daily total is what really holds."""
+        a = request.headers.get("Fly-Client-IP") or request.headers.get("X-Forwarded-For", "").split(",")[-1].strip() or (request.remote_addr if cfg.backend == "local" else "")
+        return "ip-" + hashlib.sha256((secret + a).encode()).hexdigest()[:16] if a and cfg.backend == "sprite" else None
+
+    def mine(id):
+        p = archive.photo(id)
+        if g.owner if p["scope"] == "family" else p["visitor"] == g.visitor: return p
+        raise Refused("I can't find that photo.", 404)
+
+    # ---- pages ----------------------------------------------------------------------------------------------------
+
+    @app.get("/")
+    def home(): return send_file(config.HERE / "static" / "index.html")
+
+    @app.get("/r/<token>")
+    def review_page(token):
+        if not review.allowed(token): return Response("This link has ended. Please ask for a new one.", 404, mimetype="text/plain")
+        return send_file(config.HERE / "static" / "review.html")
+
+    @app.get("/static/<path:name>")
+    def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
+
+    @app.get("/demo/<kind>/<id>.jpg")
+    def demo_file(kind, id):
+        if kind not in ("thumb", "photo", "table"): raise Refused("No such picture.", 404)
+        return send_file(cfg.demo / kind / f"{demo.get(id)['id']}.jpg", max_age=DAY)
+
+    @app.get("/demo/album.pdf")
+    def demo_album(): return send_file(cfg.demo / "album.pdf", max_age=3600)
+
+    @app.get("/photo/<id>/<which>.jpg")
+    def picture(id, which):
+        if which not in ("table", "plain", "clean", "view", "thumb", "back-view"): raise Refused("No such picture.", 404)
+        if review.allowed(request.args.get("k")) and which in ("view", "thumb"):
+            p = archive.photo(id)
+            if p["scope"] != "family" or p["status"] != "saved": raise Refused("I can't find that photo.", 404)
+        elif g.copy: raise Refused("I can't find that photo.", 404)
+        else: mine(id)
+        f = archive.folder(id) / f"{which}.jpg"
+        if not f.exists(): raise Refused("I can't find that photo.", 404)
+        r = send_file(f, max_age=3600); r.headers["Cache-Control"] = "private, max-age=3600"; return r
+
+    @app.get("/photo/<id>/download")
+    def download(id):
+        p = mine(id)
+        if p["status"] != "saved": raise Refused("Save the photo first.")
+        return send_file(archive.folder(id) / p["finished_file"], as_attachment=True, download_name=p["finished_name"])
+
+    # ---- state ----------------------------------------------------------------------------------------------------
+
+    @app.get("/api/health")
+    def health():
+        s = None if g.copy else undo.state()
+        return jsonify(ok=True, boot=BOOT, role="review" if g.copy else "main", undo=s and {k: s.get(k) for k in ("nonce", "state", "url")}, code=config.code_version())
+
+    @app.get("/api/state")
+    def state():
+        if time.time() - db.get("swept", 0) > 3600: archive.sweep()
+        out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local",
+               "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", "")))}}
+        if g.owner:
+            cfg.load_platform()
+            r = db.get("review")
+            out.update(family=archive.cards("family"), names=archive.names(), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
+                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode())
+            out["ai"]["left"] = cfg.owner_ai_per_day - db.used("ai-owner", "")
+        return jsonify(out)
+
+    @app.post("/api/login")
+    def login():
+        time.sleep(.4)
+        full = db.take([("login", address() or g.visitor, 30)])
+        if full or not owner_hash or not check_passcode(str(body().get("passcode", "")), owner_hash): raise Refused("That isn't the passcode." if not full else "Too many tries today.", 403)
+        r = jsonify(ok=True); r.set_cookie("owner", signer("owner").dumps("owner"), max_age=30 * DAY, httponly=True, secure=cfg.backend == "sprite", samesite="Lax"); return r
+
+    @app.post("/api/logout")
+    def logout(): r = jsonify(ok=True); r.delete_cookie("owner"); return r
+
+    # ---- scanning -------------------------------------------------------------------------------------------------
+
+    def new_scan(data, back=None, demo_id=None):
+        if g.owner and not demo_id: return archive.scan(data, "family", session=undo.ensure()["id"], back=back)
+        full = db.take([("scan-day", "", cfg.guest_scans_per_day)] + [("scan-visitor", w, cfg.guest_scans_per_visitor) for w in (g.visitor, address()) if w])
+        if full: raise Refused("You've reached today's scan limit for visitors. Please come back tomorrow." if full == "scan-visitor" else "Visitors have used up today's scans. The sample album is still open.", 429)
+        return archive.scan(data, "guest", visitor=g.visitor, back=back, demo_id=demo_id)
+
+    @app.post("/api/scan")
+    def scan():
+        f = request.files.get("front"); b = request.files.get("back")
+        if not f: raise Refused("I didn't get a picture.", 400)
+        return jsonify(new_scan(f.read(), b.read() if b else None))
+
+    @app.post("/api/scan/sample/<id>")
+    def scan_sample(id): return jsonify({**new_scan(demo.table(id), demo_id=id), "sample": True})
+
+    @app.post("/api/scan/<id>/crop")
+    def crop(id):
+        mine(id); b = body()
+        try: turn = int(b.get("turn", 0))
+        except (TypeError, ValueError): turn = 0
+        return jsonify(look=archive.crop(id, b.get("corners"), turn, b.get("clean", True)))
+
+    @app.post("/api/scan/<id>/date")
+    def date(id):
+        mine(id); return jsonify(archive.date(id, body().get("ai") is True, None if g.owner else (g.visitor, address())))
+
+    @app.post("/api/scan/<id>/save")
+    def save(id):
+        p = mine(id); b = body()
+        if p["scope"] == "family": undo.ensure()
+        return jsonify(archive.card(archive.save(id, b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])))
+
+    @app.post("/api/photo/<id>/edit")
+    def edit(id):
+        p = mine(id); b = body()
+        if p["scope"] == "family": undo.ensure()
+        return jsonify(archive.card(archive.edit(id, b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])))
+
+    @app.get("/api/photo/<id>/history")
+    def history(id): mine(id); return jsonify(archive.history(id))
+
+    @app.post("/api/box/retry")
+    @owner_only
+    def retry(): return jsonify(waiting=archive.file_waiting())
+
+    # ---- sessions and Undo ----------------------------------------------------------------------------------------
+
+    @app.post("/api/session/start")
+    @owner_only
+    def session_start(): undo.ensure(); return jsonify(undo.last())
+
+    @app.post("/api/session/end")
+    @owner_only
+    def session_end(): undo.end(); return jsonify(undo.last())
+
+    @app.post("/api/undo")
+    @owner_only
+    def undo_start(): return jsonify(undo.start()), 202
+
+    @app.get("/api/undo/status")
+    @owner_only
+    def undo_status(): return jsonify(undo.state())
+
+    @app.post("/api/undo/finish")
+    @owner_only
+    def undo_finish(): return jsonify(undo.finish(body().get("ticket", "")))
+
+    # ---- Ask Grandma ----------------------------------------------------------------------------------------------
+
+    @app.post("/api/review/create")
+    @owner_only
+    def review_create(): r = review.create(); return jsonify({k: r.get(k) for k in ("url", "at", "mode", "why")})
+
+    @app.post("/api/review/close")
+    @owner_only
+    def review_close(): review.close(); return jsonify(ok=True)
+
+    @app.post("/api/review/pull")
+    @owner_only
+    def review_pull(): n = review.pull(); return jsonify(new=n, fixes=review.fixes())
+
+    @app.post("/api/review/decide")
+    @owner_only
+    def review_decide():
+        b = body(); ids = [i for i in b.get("ids", []) if isinstance(i, int)]
+        if b.get("accept") and ids: undo.ensure()
+        return jsonify(done=review.decide(ids, bool(b.get("accept"))))
+
+    def link_holder():
+        if not review.allowed(request.headers.get("X-Review-Token")): raise Refused("This link has ended. Please ask for a new one.", 403)
+
+    @app.get("/api/review/photos")
+    def review_photos(): link_holder(); return jsonify(photos=review.show(), names=archive.names(), can_fix=g.copy)
+
+    @app.post("/api/review/fix")
+    def review_fix():
+        link_holder()
+        if not g.copy: raise Refused("This page is for looking only.", 403)
+        if db.take([("fix", "", 500)]): raise Refused("That's a lot of fixes for one day. Please carry on tomorrow.", 429)
+        review.fix(body()); return jsonify(ok=True)
+
+    @app.get("/api/review/export")
+    def review_export(): link_holder(); return jsonify(fixes=review.export() if g.copy else [])
+
+    # ---- the album ------------------------------------------------------------------------------------------------
+
+    def make_album(title):
+        try:
+            machine.awake(10)
+            items = [{**c, "path": archive.folder(c["id"]) / "view.jpg"} for c in archive.cards("family")]
+            pdf = album.make(items, title); f = cfg.data / "album.pdf"; f.write_bytes(pdf)
+            try: box.upload([bx.ALBUMS], f"family-album_{stamp()}.pdf", pdf, "application/pdf"); saved = True
+            except (ServiceError, KeyError, ValueError) as e: print("box, album:", e, flush=True); saved = False
+            jobs["album"] = {"state": "ready", "in_box": saved, "photos": len(items)}
+        except Exception as e: print("album:", repr(e), flush=True); jobs["album"] = {"state": "failed"}
+
+    @app.post("/api/album")
+    @owner_only
+    def album_start():
+        if jobs["album"]["state"] == "working": return jsonify(jobs["album"])
+        if not archive.cards("family"): raise Refused("There are no photos in the box yet.")
+        jobs["album"] = {"state": "working"}
+        threading.Thread(target=make_album, args=(str(body().get("title") or "Our family album").strip()[:60],), daemon=True).start()
+        return jsonify(jobs["album"]), 202
+
+    @app.get("/api/album")
+    @owner_only
+    def album_state(): return jsonify(jobs["album"])
+
+    @app.get("/album.pdf")
+    @owner_only
+    def album_file():
+        f = cfg.data / "album.pdf"
+        if not f.exists(): raise Refused("There is no album yet.", 404)
+        return send_file(f, as_attachment=True, download_name="family-album.pdf")
+
+    return app
+
+
+def main():
+    from waitress import serve
+    cfg = config.load(); app = create(cfg)
+    print(f"Shoebox is ready on port {cfg.port} ({cfg.backend}, boot {BOOT}, pid {os.getpid()})", flush=True)
+    serve(app, host=cfg.host, port=cfg.port, threads=8, max_request_body_size=2 * cfg.max_upload + 200_000, ident="shoebox")

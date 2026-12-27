@@ -1,0 +1,33 @@
+"""Calls through the Sprites connector gateway. It adds the credential outside this machine, so no key is ever here."""
+import json
+import subprocess
+import urllib.error
+import urllib.request
+
+GATEWAY = "http://sprite.internal/v1/gateway"
+
+
+class ServiceError(Exception):
+    def __init__(self, message, status=None, body=b""):
+        super().__init__(message); self.status, self.body = status, body
+
+
+def request(url, body=None, headers=None, method=None, timeout=30) -> bytes:
+    q = urllib.request.Request(url, body, {"User-Agent": "shoebox/1.0", **(headers or {})}, method=method)
+    try:
+        with urllib.request.urlopen(q, timeout=timeout) as r: return r.read()
+    except urllib.error.HTTPError as e:
+        b = e.read(); raise ServiceError(f"HTTP {e.code}: {b[:200].decode(errors='replace')}", e.code, b) from None
+    except (urllib.error.URLError, OSError) as e: raise ServiceError(f"no answer: {getattr(e, 'reason', e)}") from None
+
+
+def find(provider: str) -> str | None:
+    """The gateway address of a connector this Sprite may use, or None. Checked on every call, since access can change."""
+    try: got = json.loads(request(f"{GATEWAY}/list", timeout=8))
+    except (ServiceError, ValueError):
+        try: got = json.loads(subprocess.run(["sprite-env", "connectors", "list"], capture_output=True, text=True, timeout=10).stdout)
+        except (OSError, subprocess.SubprocessError, ValueError): return None
+    for c in got.get("connections") or []:
+        url = str(c.get("gateway_base_url") or "")
+        if c.get("provider") == provider and url.startswith("http://sprite.internal/"): return url.rstrip("/")
+    return None

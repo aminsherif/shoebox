@@ -7,17 +7,26 @@
   "credit": "About 1897, from the Seattle Public Library. Public domain, from Wikimedia Commons.",
   "source": "https://commons.wikimedia.org/wiki/File:Temple_family,_Lena_Ward_and_Fannie_Wait_in_yard_at_811_Madison_St.,_ca._1897_-_DPLA_-_2c7e1c3fdeaf7f766a0fac1c988d8d18.jpg",
   "guess": {
-   "from": 1895,
-   "to": 1905,
+   "from": 1890,
+   "to": 1900,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
    "caption": "A family group poses outdoors in a garden with a large dog.",
    "clues": [
-    "sleeves with large gigot shoulders",
-    "stiff high-collared blouses",
-    "mens waistcoats with neckties"
+    "gigantic mutton-chop sleeves on women's dresses",
+    "late Victorian hairstyles and bowler hat",
+    "box camera square photo format"
+   ],
+   "question": "Does anyone know who this family or their dog was?",
+   "need_back": true,
+   "steps": [
+    {
+     "did": "Looked closer at the top left",
+     "why": "Check for any visible date stamp in the corner",
+     "place": "top left"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier",
@@ -62,17 +71,26 @@
   "credit": "Townsend’s Studio, Harvard, Nebraska, May 28, 1905. The date is written on the back of the original. Public domain, from Wikimedia Commons.",
   "source": "https://commons.wikimedia.org/wiki/File:1905-George-Warren-family-portrait.jpg",
   "guess": {
-   "from": 1895,
+   "from": 1900,
    "to": 1910,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A studio portrait of seven men and one woman posing together.",
+   "caption": "Studio portrait of an older couple seated surrounded by five adult men.",
    "clues": [
-    "Sack suits with high-buttoned jackets",
-    "High stiff collars and neckties",
-    "Wicker chair"
+    "Men's sack suits with high buttoning waistcoats and narrow ties",
+    "Woman's ruffled bodice and decorated skirt style of the Edwardian era",
+    "Wicker chair typical of late Victorian and Edwardian studio props"
+   ],
+   "question": "Who are the people in this family portrait, and where was it taken?",
+   "need_back": true,
+   "steps": [
+    {
+     "did": "Looked closer at the bottom right",
+     "why": "Check for signature or studio stamp",
+     "place": "bottom right"
+    }
    ]
   },
   "guess_by": "Gemini, saved earlier"
@@ -305,18 +323,21 @@
   "credit": "Photo by Russell Lee, October 1940. Library of Congress. Public domain, from Wikimedia Commons.",
   "source": "https://commons.wikimedia.org/wiki/File:School_children_singing,_Pie_Town,_New_Mexico_LOC_2178353269.jpg",
   "guess": {
-   "from": 1935,
-   "to": 1945,
+   "from": 1950,
+   "to": 1960,
    "exact": null,
    "how": "look",
    "stamp_text": "",
    "back_text": "",
-   "caption": "A group of children stand together indoors against patterned wallpaper.",
+   "caption": "A large group of children standing together indoors in front of floral wallpaper.",
    "clues": [
-    "children wearing denim overalls",
-    "collared button-down shirts",
-    "vintage color film quality"
-   ]
+    "Children wearing overalls and simple dresses",
+    "Floral wallpaper pattern typical of mid-century decor",
+    "Kodachrome color slide film look"
+   ],
+   "question": "Do you remember what event or gathering this group of children was attending?",
+   "need_back": true,
+   "steps": []
   },
   "guess_by": "Gemini, saved earlier",
   "crop": [

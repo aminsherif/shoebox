@@ -20,7 +20,7 @@ the answer is a real one, saved earlier.</sub>
 | **Runs on** | Sprites 2.0: a checkpoint before each batch, a rewind for Undo, and a fork for Grandma |
 | **Connectors** | Gemini, Box and Tigris. No key is on the Sprite |
 | **Safety proof** | [demo/safety-proof.log](demo/safety-proof.log), from the live Sprites on December 28, 2026: all three connectors answer the main Sprite and refuse Grandma's copy (403) |
-| **Accuracy** | Of 12 samples, Gemini got 10 right, 2 partly and 0 wrong. [The table](#how-good-are-the-dates) shows every answer |
+| **Accuracy** | Of 12 samples, Gemini got 9 right, 2 partly and 1 wrong. [The table](#how-good-are-the-dates) shows every answer |
 | **Every claim** | [Its test and its live run](#what-backs-each-claim), and the [known limits](#known-limits) |
 | **Run your own** | [SETUP.md](SETUP.md) |
 
@@ -82,22 +82,22 @@ These are the answers saved with the 12 public domain samples, misses included. 
 | Sample | Known year | Without AI | Gemini | Closer looks | Gemini right? |
 |---|---|---|---|---|---|
 | Gainesville studio | 1895 to 1905 | 1920 to 1970 (wrong) | 1902 to 1912 | 0 | **partly** |
-| Temple yard | 1896 to 1898 | 1900 to 1945 (wrong) | 1895 to 1905 | not recorded | yes |
-| Warren brothers | 1905 | 1880 to 1940 | 1895 to 1910 | not recorded | yes |
+| Temple yard | 1896 to 1898 | 1900 to 1945 (wrong) | 1890 to 1900 | 1 | yes |
+| Warren brothers | 1905 | 1880 to 1940 | 1900 to 1910 | 1 | yes |
 | Long beach | 1915 to 1920 | 1920 to 1970 (partly right) | 1920 to 1929 | 1 | **partly** |
 | Crystal radio | 1922 | 1920 to 1970 | 1920 to 1925 | 1 | yes |
 | Logging camp | 1926 | 1920 to 1970 | 1920 to 1939 | 1 | yes |
 | Lee county wagon | 1935 | 1920 to 1970 | 1930 to 1940 | 1 | yes |
 | Proctor family | 1940 | 1920 to 1970 | 1930 to 1945 | 1 | yes |
 | Whinery family | 1940 | 1965 to 1995 (wrong) | 1940, read off the print | 1 | yes |
-| Pie town singing | 1940 | 1972 to 2005 (wrong) | 1935 to 1945 | not recorded | yes |
+| Pie town singing | 1940 | 1972 to 2005 (wrong) | 1950 to 1960 | 0 | **no** |
 | Florida trailer | 1966 | 1920 to 1970 | 1965 to 1975 | 1 | yes |
 | Brooklyn street | 1973 | 1965 to 1995 | 1973, read off the print | 0 | yes |
 
-Of 12, Gemini got 10 right, 2 partly and 0 wrong, with ranges 9 years wide on average. The guess without AI got 7 right, 1 partly and 4 wrong, and its ranges are 46 years wide.
+Of 12, Gemini got 9 right, 2 partly and 1 wrong, with ranges 9 years wide on average. The guess without AI got 7 right, 1 partly and 4 wrong, and its ranges are 46 years wide.
 
 "Partly" means the source only gives a few years, and the range covers some of them. "Closer looks" counts how often Gemini chose to
-enlarge a part. Three answers are from an earlier run that kept no steps. The "MAY 1973" on the Brooklyn print was added by us to show
+enlarge a part. The "MAY 1973" on the Brooklyn print was added by us to show
 stamp reading, and a calendar in the Whinery photo shows its year. Twelve well-known photos are a demonstration, not a benchmark:
 Gemini may have seen some of them before.
 

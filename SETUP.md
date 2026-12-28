@@ -158,4 +158,4 @@ people to the new one. The names swap between `shoebox-main` and `shoebox-main-b
 - Deploy and test the Sprite you are on now: `SHOEBOX_MAIN=shoebox-main-b bash scripts/deploy.sh`, and the same in front of
   `smoke.sh`. The connector prefix `shoebox-main` already covers both names.
 - Don't delete the old Sprite while people have its link. The next Undo replaces it.
-- Once the demo link is shared, avoid Undo until judging is over, so the address stays the same.
+- Once the site link is shared, avoid Undo in this case, so the address stays the same.

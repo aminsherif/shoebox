@@ -219,7 +219,7 @@ let copied = false, again = false;
 
 // ---- date the whole folder: one yes to Gemini, one checkpoint, one list to accept ----------------------------------
 
-const GROUPS = [['ready', 'Ready'], ['corners', 'Needs your corners'], ['ask', 'Ask Grandma'], ['working', 'Working on it'], ['waiting', 'Still waiting in Box'], ['failed', 'Couldn’t date these'], ['saved', 'In the box']];
+const GROUPS = [['ready', 'Ready'], ['corners', 'Needs your corners'], ['ask', 'Ask Grandma'], ['working', 'Working on it'], ['waiting', 'Still waiting in Box'], ['failed', 'Couldn’t date these'], ['saved', 'Dated and saved']];
 const many = n => `${n} photo${n === 1 ? '' : 's'}`;
 let following = false, drawn = '';
 async function follow() {                                   // only while it works, so an open page doesn't keep the Sprite awake
@@ -234,11 +234,11 @@ function folder() {
   const el = $('#folder'), f = S.owner && inBox() ? S.folder : null, left = S.owner && inBox() && waiting?.waiting || 0, held = f?.held || 0, now = JSON.stringify([f, left, S.batch, S.owner]);
   el.hidden = !f && !left; if (el.hidden) { drawn = ''; return el.replaceChildren(); } if (now === drawn) return; drawn = now;      // redrawn only when something changed, so pictures don't flicker
   const go = async (what, b, body, words) => busy(b, async () => { S.folder = await api(`/api/folder/${what}`, body); if (S.folder?.running) { folder(); follow(); } else { waiting = null; await load(); fromBox(); } }, words);
-  const done = f?.items.filter(i => i.state === 'saved').length || 0, tried = f?.items.filter(i => !['waiting', 'working'].includes(i.state)).length || 0, rest = Math.max(0, left - held), fresh = !f || f.state !== 'working' && f.state !== 'filing';
+  const done = f?.items.filter(i => i.state === 'saved').length || 0, unfiled = f?.items.filter(i => i.state === 'saved' && !i.filed).length || 0, tried = f?.items.filter(i => !['waiting', 'working'].includes(i.state)).length || 0, rest = Math.max(0, left - held), fresh = !f || f.state !== 'working' && f.state !== 'filing';
   const ok = h('input', { type: 'checkbox', onchange: () => run.disabled = !ok.checked }), run = h('button.main', { disabled: true, onclick: () => go('start', run, { ai: ok.checked }, 'Saving a checkpoint first') }, held ? 'Carry on with the rest' : 'Date the whole folder');
   const yes = h('button.main', { disabled: !f?.can_accept, onclick: () => go('accept', yes, {}, 'Filing them') }, `Accept all${f?.can_accept ? ` (${f.can_accept})` : ''}`), back = h('button.quiet', { onclick: () => { if (!held || confirm('Throw these results away? The photos stay in Box and wait again.')) go('put-back', back, {}); } }, held ? 'Put them back' : 'Close this list');
   const line = !f ? `${many(left)} waiting in Box. Shoebox saves one checkpoint, works through up to 10 of them, and shows you one list.` : f.running ? (f.state === 'filing' ? 'Writing the dates into the files and filing them in Box.' : `Photo ${Math.min(tried + 1, f.items.length)} of ${f.items.length}. Nothing is filed until you accept.`)
-    : held ? `Nothing here has been filed yet. ${f.can_accept ? `Accept all puts ${many(f.can_accept)} in Box${held > f.can_accept ? ', and leaves the ones that need you' : ''}.` : 'These need you first.'}` : done ? `${many(done)} filed in Box.` : 'Nothing is left to accept.';
+    : held ? `Nothing here has been filed yet. ${f.can_accept ? `Accept all puts ${many(f.can_accept)} in Box${held > f.can_accept ? ', and leaves the ones that need you' : ''}.` : 'These need you first.'}` : unfiled ? `${many(unfiled)} saved here, but Box hasn’t taken ${unfiled === 1 ? 'it' : 'them'} yet. Press Try now below.` : done ? `${many(done)} filed in Box.` : 'Nothing is left to accept.';
   fill(el, h('div.table', {}, h('div.top', {}, h('h2', {}, 'Date the whole folder'), h('div.row', {}, f && !f.running && back, held > 0 && !f.running && yes)), h('p', { role: 'status', className: f?.running ? 'row busy' : '' }, line),
     f?.note && h('p.say.warn', { style: 'margin-top:12px' }, f.note),
     f && GROUPS.map(([k, name]) => { const l = f.items.filter(i => i.state === k); return l.length > 0 && h('div.group', {}, h('h3', {}, `${name} (${l.length})`), l.map(folderRow)); }),
@@ -248,7 +248,7 @@ function folder() {
 function folderRow(i) {
   const held = ['ready', 'corners', 'ask'].includes(i.state), open = () => corners({ id: i.id, corners: i.corners, sure: i.state !== 'corners', box: i.box_id });
   return h('div.fix', {}, i.thumb ? h('img', { src: i.thumb, alt: i.caption || i.name }) : h('div.blank'), h('div', {}, i.when && i.state !== 'waiting' ? h('div.found', {}, cap(i.when)) : h('b', {}, i.name), i.when && i.state !== 'waiting' && h('p', { style: 'font-family:var(--hand)' }, i.caption),
-    i.state === 'working' && h('p.soft', {}, i.steps?.length ? i.steps.at(-1) : i.thumb ? 'Looking at it' : 'Getting it from Box'), i.why && i.state !== 'saved' && h('p', { className: i.clash ? 'bad' : 'soft' }, i.why), i.did?.length > 0 && held && h('p.soft', {}, `${i.did.join('. ')}.`),
+    i.state === 'saved' && !i.filed && h('p.bad', {}, 'Safe here, and waiting to go to Box.'), i.state === 'working' && !i.why && h('p.soft', {}, i.steps?.length ? i.steps.at(-1) : i.thumb ? 'Looking at it' : 'Getting it from Box'), i.why && i.state !== 'saved' && h('p', { className: i.clash ? 'bad' : 'soft' }, i.why), i.did?.length > 0 && held && h('p.soft', {}, `${i.did.join('. ')}.`),
     i.state === 'ask' && i.question && h('p', {}, `Worth asking her: ${i.question}`), i.state === 'ask' && !i.clash && h('p.soft', {}, 'Accept it as a range, and Grandma will see it on her page when you make her link.')),
     h('div.row', {}, held && h('button', { onclick: open }, i.state === 'corners' ? 'Set the corners' : 'Open it')));
 }

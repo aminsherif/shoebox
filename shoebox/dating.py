@@ -105,6 +105,16 @@ def tidy_again(got, count):
     return list(out.values())
 
 
+def pause(e: ServiceError):
+    """How many seconds to wait when only Gemini's limit per minute was reached, going by its own answer. None for a daily limit, or
+    when it doesn't say."""
+    if e.status != 429: return None
+    try: details = json.loads(e.body)["error"]["details"]; wait = next(float(d["retryDelay"].rstrip("s")) for d in details if d.get("retryDelay"))
+    except (ValueError, KeyError, TypeError, AttributeError, StopIteration): return None
+    daily = any("perday" in str(v.get("quotaId", "")).lower() for d in details for v in d.get("violations") or [])
+    return None if daily or not 0 <= wait <= 65 else wait + 1
+
+
 class GatewayGemini:
     label = "Gemini"
 
@@ -119,7 +129,7 @@ class GatewayGemini:
             try: got = json.loads(gateway.request(f"{base}/v1beta/models/{self.model}:generateContent", body, {"Content-Type": "application/json"}, timeout=45)); break
             except ServiceError as e:
                 if e.status == 503 and n == 0: time.sleep(1); continue
-                raise ServiceError("Gemini's free allowance is used up for now" if e.status == 429 else "Gemini did not answer", e.status) from e
+                raise ServiceError("Gemini's free allowance is used up for now" if e.status == 429 else "Gemini did not answer", e.status, e.body) from e
             except ValueError: raise ServiceError(UNREADABLE) from None
         try: return got["candidates"][0]["content"]["parts"]
         except (KeyError, IndexError, TypeError): raise ServiceError(UNREADABLE) from None

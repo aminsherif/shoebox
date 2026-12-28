@@ -48,7 +48,8 @@ folders that anyone in the family can be shown without this program:
 - **Untouched originals, and finished photos** with a folder for each decade.
 - **A "To date" folder.** Drop photos in it from any device, then press **Date the whole folder**. After one yes to Gemini and one
   checkpoint, the agent works through up to ten photos and brings back one list: ready, needs your corners, or ask Grandma. Nothing is
-  filed before **Accept all**. If Gemini's limit is reached halfway, it stops and the rest keep waiting. The originals stay as they are.
+  filed before **Accept all**. It waits out Gemini's limit per minute, up to three
+  times. At the daily limit it stops, and the rest keep waiting. The originals stay as they are.
 - **Family timeline.md,** agent memory you can edit. It is a plain file with birth and wedding years. Change it in Box, press **Sync from
   Box**, and Shoebox shows the difference for review. Only after a yes does it check every photo against the new years and suggest better dates,
   without asking Gemini.

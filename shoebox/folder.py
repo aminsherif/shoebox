@@ -15,6 +15,7 @@ from .imaging import BadImage
 from .metadata import in_words
 
 MOST = 10                          # photos in one run
+PAUSES = 3                         # short waits for Gemini's limit per minute in one run, before it stops
 WIDE = 10                          # a range of more years than this is a question for Grandma
 HELD = ("ready", "corners", "ask")      # the three groups with a draft behind them
 
@@ -91,12 +92,19 @@ class Folder:
         return self.undo.ensure()
 
     def _date_all(self, session):
-        r = self._get(); end = ("done", "")
+        r = self._get(); end = ("done", ""); pauses = PAUSES
         for i in r["items"]:
             if self.undo.busy: return
             if i["state"] in HELD: continue
             i["state"] = "working"; self._put(r)
-            try: self._date(i, session, lambda: self._put(r))
+            try:
+                self._open(i, session); self._put(r)
+                while i["state"] == "working":
+                    try: self._date(i)
+                    except ServiceError as e:
+                        wait = dating.pause(e) if pauses else None
+                        if wait is None: raise
+                        pauses -= 1; i["why"] = f"Gemini takes only so many requests a minute, so I'm waiting {round(wait)} seconds."; self._put(r); time.sleep(wait); i["why"] = ""; self._put(r)
             except (Refused, BadImage) as e: self._drop(i, "failed", str(e))
             except ServiceError as e:
                 print("folder:", e, flush=True); asked = i["photo_id"]
@@ -105,11 +113,13 @@ class Folder:
             self._put(r)
         self._put({**r, "state": end[0], "note": end[1]})
 
-    def _date(self, i, session, tell):
+    def _open(self, i, session):
         f, data = self.todate.open(i["box_id"]); scan = self.archive.scan(data, "family", session=session)
-        i["photo_id"] = scan["id"]; self.todate.opened(scan["id"], f); tell()
-        if not scan["sure"]: i.update(state="corners", why="I'm not sure where this print ends, so I haven't asked Gemini about it."); return
-        g = self.archive.date(scan["id"], True, None, strict=True); clash = [x["text"] for x in g["check"]["lines"] if x["kind"] == "clash"]
+        i["photo_id"] = scan["id"]; self.todate.opened(scan["id"], f)
+        if not scan["sure"]: i.update(state="corners", why="I'm not sure where this print ends, so I haven't asked Gemini about it.")
+
+    def _date(self, i):
+        g = self.archive.date(i["photo_id"], True, None, strict=True); clash = [x["text"] for x in g["check"]["lines"] if x["kind"] == "clash"]
         lo, hi = (g["from"], g["to"]) if g["exact"] else g["check"]["narrow"] or (g["from"], g["to"])
         i.update(state="ask" if clash or hi - lo > WIDE else "ready", date_from=g["exact"] or str(lo), date_to=None if g["exact"] or lo == hi else str(hi), caption=g["caption"], question=g.get("question", ""),
                  clash=bool(clash), why=" ".join(clash) or (g["clues"] or [""])[0], did=[s["did"] for s in g.get("steps") or []])
@@ -154,11 +164,12 @@ class Folder:
         if not r: return None
         running, out = self.running, []
         for i in r["items"]:
-            p = self._draft(i); s = i["state"]
-            if s in HELD and not p: s = "saved" if self.db.one("select 1 from photos where id=?", i["photo_id"]) else "waiting"      # finished by hand, or cleared after a day
+            p = self._draft(i); s = i["state"]; had = i["photo_id"] and self.db.one("select status, box_finished from photos where id=?", i["photo_id"])
+            if s in HELD and not p: s = "saved" if had else "waiting"      # finished by hand, or cleared after a day
             row = {"name": i["name"], "box_id": i["box_id"], "state": s, "id": i["photo_id"], "why": i["why"]}
             if s == "working" and i["photo_id"]: row["steps"] = [x["did"] for x in self.archive.steps.get(i["photo_id"], [])]
             if i["photo_id"] and s != "waiting": row["thumb"] = f"/photo/{i['photo_id']}/{'view' if s == 'saved' else 'clean'}.jpg"
+            if s == "saved": row["filed"] = not had or bool(had["box_finished"])
             if p: row["corners"] = json.loads(p["corners"])
             if i.get("date_from"): row.update({k: i[k] for k in ("date_from", "date_to", "caption", "question", "clash", "did")}, when=in_words(i["date_from"], i["date_to"]))
             out.append(row)

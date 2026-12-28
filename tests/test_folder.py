@@ -1,11 +1,13 @@
 """Date the whole folder: one checkpoint, drafts only, and one yes."""
+import json
 import time
 
 import pytest
-from test_app import H, kit  # noqa: F401  (kit is a fixture)
+from test_app import Kit, kit  # noqa: F401  (kit is a fixture)
 from test_box import drop, jpeg, top
+from test_gateway import Fake, FakeBox, answer
 
-from shoebox import imaging
+from shoebox import box, dating, folder, gateway, imaging
 from shoebox.dating import UNREADABLE
 from shoebox.gateway import ServiceError
 
@@ -136,3 +138,41 @@ def test_no_undo_or_copy_while_it_works(kit, monkeypatch):
         assert kit.owner.get("/api/folder").json["running"]
     finally: hold.set()
     assert states(wait(kit)) == ["ready"]
+
+
+def limit(id="GenerateRequestsPerMinutePerProjectPerModel-FreeTier", wait="34s"): return json.dumps({"error": {"code": 429, "details": [{"violations": [{"quotaId": id}]}, {"retryDelay": wait}]}}).encode()
+
+
+def test_only_a_limit_per_minute_is_waited_out():
+    p = lambda b, s=429: dating.pause(ServiceError("x", s, b)); day = "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+    assert p(limit()) == 35 and p(limit(), 503) is None and p(limit(day)) is None and p(limit(wait="3600s")) is None
+    assert [p(b) for b in (b"", b"no", b"[]", b'{"error":{}}', b'{"error":{"details":[1]}}', limit(wait="soon"))] == [None] * 6
+
+
+def test_a_short_pause_and_then_it_carries_on(kit, monkeypatch):
+    for n in (1, 2): drop(kit, f"{n}.jpg", jpeg(n))
+    slept, busy, sleep = [], ServiceError("Gemini's free allowance is used up for now", 429, limit()), time.sleep
+    monkeypatch.setattr(folder.time, "sleep", lambda s: slept.append(next(i["why"] for i in kit.db.get("folder")["items"] if i["state"] == "working")) if s > 30 else sleep(s))
+    answers(kit, monkeypatch, NARROW, busy, NARROW); f = go(kit); assert states(f) == ["ready"] * 2 and f["note"] == "" and len(slept) == 1 and "waiting 35 seconds" in slept[0]
+    assert kit.db.one("select count(*) n from photos")["n"] == 2                                            # the same draft, not another one
+    kit.post(kit.owner, "/api/folder/put-back"); answers(kit, monkeypatch, *[busy] * 9); f = go(kit); assert states(f) == ["waiting"] * 2 and len(slept) == 1 + folder.PAUSES and "used up" in f["note"]
+
+
+def test_it_never_says_filed_when_box_did_not_take_it(kit):
+    drop(kit, "a.jpg", jpeg(1)); go(kit); kit.box.broken = True; f = go(kit, "accept"); assert states(f) == ["saved"] and f["items"][0]["filed"] is False
+    kit.box.broken = False; kit.post(kit.owner, "/api/archive/retry"); assert kit.owner.get("/api/folder").json["items"][0]["filed"] is True
+
+
+def test_the_whole_run_through_the_real_connector_code(tmp_path, monkeypatch):
+    """The real Box and Gemini code, against servers that answer as the connectors do."""
+    b, g = FakeBox(), Fake(); call = lambda n, **a: (200, {"candidates": [{"content": {"parts": [{"functionCall": {"name": n, "args": a}}]}}]})
+    done = {"year_from": 1940, "year_to": 1940, "caption": "A family", "clues": ["A calendar says 1940"]}
+    queue = [call("look_closer", side="front", place="top left", why="a calendar"), call("give_answer", **done), (429, limit()), call("give_answer", **done)]; g.reply = lambda m, p, x: queue.pop(0)
+    monkeypatch.setattr(gateway, "find", {"box": b.url, "gemini": g.url}.get); sleep = time.sleep; monkeypatch.setattr(folder.time, "sleep", lambda s: None if s > 30 else sleep(s))
+    real = box.GatewayBox(); put = {n: jpeg(k) for k, n in enumerate(("1.jpg", "2.jpg"), 1)}
+    for n, d in put.items(): real.upload(["To date"], n, d)
+    kit = Kit.__new__(Kit); from shoebox import config; from shoebox.sprite import LocalSprite
+    kit.cfg = config.Config(data=tmp_path / "data", local_name="shoebox-main", base_url="http://main"); kit.cfg.data.mkdir(); kit.box, kit.ai, kit.machine = real, dating.GatewayGemini("g"), LocalSprite(kit.cfg, restart=False); kit.boot()
+    f = go(kit); assert states(f) == ["ready"] * 2 and f["items"][0]["why"] == "A calendar says 1940" and "ooked closer at the top left" in f["items"][0]["did"][0] and len(b.files) == 2 and not queue
+    f = go(kit, "accept"); assert all(i["filed"] for i in f["items"]) and sum(x["name"].startswith("1940_") for x in b.files.values()) == 2
+    n = len(b.files); kit.rewind(); assert waiting(kit) == 2 and len(b.files) == n + 1 and all(b.files[b.named(k)]["data"] == d and b.files[b.named(k)]["etag"] == 0 for k, d in put.items())      # one more: the note about the Undo

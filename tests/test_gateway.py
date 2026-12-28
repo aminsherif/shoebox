@@ -97,7 +97,7 @@ def test_the_agent_chooses_its_steps(gemini):
     f.queue = [calls(("look_closer", {"side": "front", "place": "bottom right", "why": "Orange digits."}), sig="S1"), calls(("check_family_box", {"year_from": 1990, "year_to": 1980, "why": "same picnic"})), calls(END)]
     a = g.ask(b"front", None, {}, closer=lambda *w: looks.append(w) or b"BIG", box=lambda lo, hi: [{"date": f"{lo}", "caption": "Picnic", "print": "colour"}], step=steps.append)
     assert a["exact"] == "1984-08" and looks == [("front", "bottom right")] and not a["question"] and not a["need_back"]
-    assert steps == [{"did": "Looked closer at the bottom right", "why": "Orange digits"}, {"did": "Checked the family box from 1980 to 1990: 1 photo", "why": "same picnic"}]
+    assert steps == [{"did": "Looked closer at the bottom right", "why": "Orange digits", "place": "bottom right"}, {"did": "Checked the family box from 1980 to 1990: 1 photo", "why": "same picnic"}]
     one, two, three = (json.loads(b) for *_, b in f.seen)
     assert [t["name"] for t in one["tools"][0]["functionDeclarations"]] == ["look_closer", "check_family_box", "give_answer"] and one["toolConfig"]["functionCallingConfig"] == {"mode": "ANY"}
     assert two["contents"][1]["parts"][0]["thoughtSignature"] == "S1"                                       # sent back exactly as it came

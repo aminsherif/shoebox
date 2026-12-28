@@ -18,6 +18,14 @@ Shoebox is live at https://http--shoebox-main--default--amin-mohammed-sherif.spr
 
 Run `bash scripts/deploy.sh` once more to put these live. Batches from before that deploy can no longer be undone.
 
+- The table now has the samples that show Gemini at work, with the Whinery family first. Each step shows the piece Gemini enlarged.
+- Anyone can try a sample of Grandma's page at `/try/grandma`. Nothing typed there is sent or saved.
+- **Watch an Undo** plays an 11 second clip from a practice run, and says so. To use a recording of the real one, save it as
+  `shoebox/static/undo.mp4` and change the line under the clip in `undoClip` in `app.js`.
+- The headline is now "When was this photo taken?"
+
+### Added earlier, and deployed
+
 - A faded colour print is no longer taken for black and white, and an ordinary 4 by 6 print is no longer called wide. This
   changes "Guess without AI", and "Lift faded colours" can now take a colour cast out of such prints. I tested it on faded
   versions of the samples, not on your own photo. A colour print with nearly all its colour gone can still be mistaken.
@@ -44,7 +52,7 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
 
 ### Works, and tested here
 
-185 automatic tests pass on Linux, all with stand-ins:
+187 automatic tests pass on Linux, all with stand-ins:
 
 - Finding, straightening and cleaning a print, and dragging the corners.
 - Dates and captions written with ExifTool and read back from the file.

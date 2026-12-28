@@ -102,7 +102,8 @@
    "steps": [
     {
      "did": "Looked closer at the bottom left",
-     "why": "Check for any writing or stamps at the bottom"
+     "why": "Check for any writing or stamps at the bottom",
+     "place": "bottom left"
     }
    ]
   },
@@ -139,7 +140,8 @@
    "steps": [
     {
      "did": "Looked closer at the top right",
-     "why": "Check the wall calendar or details"
+     "why": "Check the wall calendar or details",
+     "place": "top right"
     }
    ]
   },
@@ -149,7 +151,8 @@
    0.012,
    0.985,
    0.985
-  ]
+  ],
+  "pick": 2
  },
  {
   "id": "logging-camp",
@@ -176,7 +179,8 @@
    "steps": [
     {
      "did": "Looked closer at the bottom left",
-     "why": "Read the handwritten caption on the lower left"
+     "why": "Read the handwritten caption on the lower left",
+     "place": "bottom left"
     }
    ]
   },
@@ -207,11 +211,13 @@
    "steps": [
     {
      "did": "Looked closer at the top left",
-     "why": "Check for stamps or border markings"
+     "why": "Check for stamps or border markings",
+     "place": "top left"
     }
    ]
   },
-  "guess_by": "Gemini, saved earlier"
+  "guess_by": "Gemini, saved earlier",
+  "pick": 6
  },
  {
   "id": "proctor-family",
@@ -238,7 +244,8 @@
    "steps": [
     {
      "did": "Looked closer at the bottom right",
-     "why": "Check number inscription"
+     "why": "Check number inscription",
+     "place": "bottom right"
     }
    ]
   },
@@ -248,7 +255,8 @@
    0.025,
    0.985,
    0.975
-  ]
+  ],
+  "pick": 5
  },
  {
   "id": "whinery-family",
@@ -275,7 +283,8 @@
    "steps": [
     {
      "did": "Looked closer at the top left",
-     "why": "Check Coca-Cola calendar year text"
+     "why": "Check Coca-Cola calendar year text",
+     "place": "top left"
     }
    ]
   },
@@ -285,7 +294,8 @@
    0.085,
    0.925,
    0.93
-  ]
+  ],
+  "pick": 1
  },
  {
   "id": "pie-town-singing",
@@ -341,11 +351,13 @@
    "steps": [
     {
      "did": "Looked closer at the middle",
-     "why": "examine popup camper model and style"
+     "why": "examine popup camper model and style",
+     "place": "middle"
     }
    ]
   },
-  "guess_by": "Gemini, saved earlier"
+  "guess_by": "Gemini, saved earlier",
+  "pick": 4
  },
  {
   "id": "brooklyn-street",
@@ -379,6 +391,7 @@
    0.965
   ],
   "border_stamp": "MAY 1973",
-  "old_paper": false
+  "old_paper": false,
+  "pick": 3
  }
 ]

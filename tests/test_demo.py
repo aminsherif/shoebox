@@ -40,3 +40,16 @@ def test_a_sample_works_when_everything_else_is_down(kit):
     got = kit.guest.get(f"/photo/{p['id']}/download"); assert got.status_code == 200
     assert Image.open(io.BytesIO(got.data)).getexif().get_ifd(0x8769)[36867] == "1911:07:01 12:00:00"
     assert kit.guest.get("/demo/album.pdf").data[:5] == b"%PDF-" and len(kit.guest.get("/api/state").json["demo"]) == len(ITEMS)
+
+
+def test_the_table_has_the_best_samples():
+    picks = [i for i in ITEMS if i.get("pick")]; assert sorted(i["pick"] for i in picks) == [1, 2, 3, 4, 5, 6] and min(picks, key=lambda i: i["pick"])["id"] == "whinery-family"
+    assert all(i["guess"].get("steps") or i["guess"]["exact"] for i in picks)                  # each one shows a step, or a date read off the print
+    assert all(s["place"] in dating.PLACES and s["place"] in s["did"] for i in ITEMS for s in i["guess"].get("steps", []))
+
+
+def test_anyone_can_try_grandmas_page_and_nothing_is_kept(kit):
+    kit.add(kit.owner, 1, caption="Private"); got = kit.guest.get("/api/try/grandma"); photos = got.json["photos"]
+    assert len(photos) == 3 and all(p["question"] and p["date_to"] and p["view"].startswith("/demo/") for p in photos) and got.json["sample"] and b"Private" not in got.data
+    assert b"review.js" in kit.guest.get("/try/grandma").data and kit.guest.get("/static/undo.mp4").mimetype == "video/mp4"
+    assert kit.post(kit.guest, "/api/review/fix", photo_id=photos[0]["id"], date_from="1950").status_code == 403 and kit.post(kit.guest, "/api/try/grandma").status_code == 405

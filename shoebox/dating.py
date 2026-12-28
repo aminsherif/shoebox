@@ -139,7 +139,7 @@ class GatewayGemini:
             side, place = "back" if back and a.get("side") == "back" else "front", a.get("place") if a.get("place") in PLACES else "middle"
             if (side, place) in done: out = {"error": "You have already looked there."}
             else:
-                done.add((side, place)); step({"did": f"Looked closer at the {place}{' of the back' if side == 'back' else ''}", "why": why})
+                done.add((side, place)); step({"did": f"Looked closer at the {place}{' of the back' if side == 'back' else ''}", "why": why, "place": place, **({"side": "back"} if side == "back" else {})})
                 out, extra = {"result": f"The {place} of the {side}, enlarged."}, {"parts": [_picture(closer(side, place))]}
         elif name == "check_family_box" and box:
             try: lo, hi = sorted((int(a["year_from"]), int(a["year_to"])))
@@ -159,7 +159,7 @@ class PretendGemini:
     def ask(self, front, back, context, closer=None, box=None, step=lambda s: None):
         self.calls.append({"front": front, "back": back, "context": context, "prompt": build_prompt(context, bool(back))})
         if self.fail: raise ServiceError(self.fail)
-        if closer: closer("front", "bottom right"); step({"did": "Looked closer at the bottom right", "why": "only pretending, for a local run"})
+        if closer: closer("front", "bottom right"); step({"did": "Looked closer at the bottom right", "why": "only pretending, for a local run", "place": "bottom right"})
         if box: box(1970, 1990); step({"did": "Checked the family box from 1970 to 1990", "why": "only pretending, for a local run"})
         return tidy_answer(self.answer or {"year_from": 1976, "year_to": 1984, "caption": "A made-up caption from the local stand-in", "clues": ["This is a stand-in answer, not a real look at your photo"],
                                            **({"back_text": "Summer 1984", "back_date": "1984"} if back else {"need_back": True, "question": "Whose house is this?"})}, bool(back))

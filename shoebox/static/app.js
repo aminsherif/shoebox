@@ -56,7 +56,7 @@ function start() {
   const file = pick(f => send(f));
   put(top(S.owner ? 'Scan a print' : 'Try it with a print'),
     h('div.row', {}, h('button.main', { onclick: () => camera('Hold the print flat, fill the frame, and keep your fingers on the edges.', send) }, 'Hold it up to the camera'), h('button', { onclick: () => file.click() }, 'Choose a photo of it'), file),
-    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter((_, i, a) => a.length < 7 || [0, 1, 2, 3, 4, 5].some(k => Math.round(k * (a.length - 1) / 5) === i)).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.table, alt: '', loading: 'lazy' }))))));
+    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.table, alt: '', loading: 'lazy' }))))));
 }
 function pick(done) { return h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) done(f); } }); }
 
@@ -94,7 +94,7 @@ async function send(file) {
   wait(S.owner && !S.batch?.open ? 'Saving a checkpoint first, then finding the edges' : 'Finding the edges');
   try { const f = new FormData(); f.append('front', await shrink(file), 'front.jpg'); corners(await api('/api/scan', f)); } catch (e) { toast(e.message); start(); }
 }
-async function sample(id) { wait('Finding the edges'); try { corners(await api(`/api/scan/sample/${id}`, {})); } catch (e) { toast(e.message); start(); } }
+async function sample(id) { wait('Finding the edges'); try { corners({ ...await api(`/api/scan/sample/${id}`, {}), sent: `/demo/photo/${id}.jpg` }); } catch (e) { toast(e.message); start(); } }
 
 function corners(scan) {
   let pts = scan.corners.map(p => [...p]), turn = 0;
@@ -114,7 +114,7 @@ function corners(scan) {
 }
 
 function details(scan, pts) {
-  let turn = 0, clean = true, v = 0, guess = null;
+  let turn = 0, clean = true, v = 0, guess = null, asked = 0;
   const pic = h('img', { alt: 'The straightened print' }), show = () => pic.src = `/photo/${scan.id}/${clean ? 'clean' : 'plain'}.jpg?v=${++v}`; show();
   const recrop = () => api(`/api/scan/${scan.id}/crop`, { corners: pts, turn, clean }).then(show);
   const rot = h('button', { onclick: () => busy(rot, () => { turn = (turn + 90) % 360; return recrop(); }) }, 'Turn it'), fade = h('input', { type: 'checkbox', checked: true, onchange: () => { clean = fade.checked; recrop().catch(e => toast(e.message)); } });
@@ -123,9 +123,10 @@ function details(scan, pts) {
   const band = h('div.band'), LO = 1840, HI = new Date().getFullYear(), at = y => (Math.min(HI, Math.max(LO, y)) - LO) / (HI - LO) * 100;
   const years = h('div.years', { ariaHidden: 'true' }, h('div.rule'), [1840, 1880, 1920, 1960, 2000].map(y => h('div.tick', { style: `left:${at(y)}%` }, h('b', { style: y === 1840 ? 'left:0;transform:none' : '' }, y))), band);
   when.el.addEventListener('change', () => { const d = when.get(), a = parseInt(d.date_from), b = parseInt(d.date_to || d.date_from); if (a > 1800 && b >= a) { band.style.left = at(a) + '%'; band.style.width = at(b) - at(a) + '%'; } });
-  const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why));
+  const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why), s.place && closer(s, scan.sent || `/photo/${scan.id}/${s.side === 'back' ? 'back-view' : 'plain'}.jpg?s=${asked}`));
   const follow = l => { for (const s of l.slice(did.children.length)) did.append(step(s)); };          // each step shows up as Gemini takes it
   const ask = async ai => {
+    asked++;
     let going = ai && !scan.sample; if (going) { rough.disabled = true; did.replaceChildren(); fill(answer, did); }
     const watch = async () => { while (going) { await new Promise(r => setTimeout(r, 600)); if (going) await api(`/api/scan/${scan.id}/steps`).then(r => going && follow(r.steps)).catch(() => { }); } }; watch();
     try { guess = await api(`/api/scan/${scan.id}/date`, { ai }); } finally { going = false; rough.disabled = false; }
@@ -148,6 +149,12 @@ function details(scan, pts) {
     h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, rough, known), answer, rest))); jump();
 }
 
+const PLACES = { 'top left': [0, 0], 'top right': [1, 0], 'bottom left': [0, 1], 'bottom right': [1, 1], middle: [.5, .5] };
+function closer(s, src) {                                   // the same piece Gemini was sent (dating.enlarge): 55% of the print
+  const [x, y] = PLACES[s.place] || PLACES.middle, piece = () => { const box = h('span.piece', {}, h('img', { src, alt: '', style: `left:${-x * 81.82}%;top:${-y * 81.82}%`, onload: e => box.style.aspectRatio = `${e.target.naturalWidth}/${e.target.naturalHeight}` })); return box; };
+  return h('button.closer', { ariaLabel: `See the ${s.place} bigger`, onclick: () => { const d = $('#look'); d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'What Gemini looked at'), h('button', { onclick: () => d.close() }, 'Close')), piece())); d.showModal(); } }, piece());
+}
+
 function done(p) {
   const [y, m, d] = p.date_from.split('-'), film = p.date_to ? p.date_from.slice(0, 4) + '-' + p.date_to.slice(2, 4) : m && d ? `${y.slice(2)} ${+m} ${+d}` : y, now = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   const where = p.scope === 'family' ? (p.in_box ? `Filed in ${p.archive} under ${p.decade}. The untouched capture is there too.` : S.archive.name ? `It’s safe here, and waiting to go to ${S.archive.name}.` : 'It’s safe here. No archive is connected yet, so it waits.') : p.box === 'full' ? 'Yours to download. The visitors’ folder in the archive is full, so it wasn’t copied there.' : p.box === 'filed' ? `Yours to download. A copy went to the visitors’ folder in the owner’s ${p.archive}${p.archive === 'Tigris' ? ' storage' : ''}.` : 'Yours to download.';
@@ -158,8 +165,17 @@ function done(p) {
 
 // ---- the owner's things ------------------------------------------------------------------------------------------
 
+function visitors(el) {
+  fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div.owner.pair', {},
+    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try her page'))),
+    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch an Undo')))));
+}
+function undoClip() {
+  const d = $('#look'), v = h('video', { src: '/static/undo.mp4', controls: true, muted: true, autoplay: true, playsInline: true, ariaLabel: 'A recording of an Undo' }); d.addEventListener('close', () => v.pause(), { once: true });
+  d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'An Undo'), h('button', { onclick: () => d.close() }, 'Close')), v, h('p.soft', {}, 'Recorded on a practice run on one computer. On the live site, the same button rewinds the whole Sprite. Only the owner can press it, because it goes back for everyone.'))); d.showModal();
+}
 function things() {
-  const el = $('#things'); el.hidden = !S.owner; if (!S.owner) return;
+  const el = $('#things'); el.hidden = false; if (!S.owner) return visitors(el);
   const b = S.batch, r = S.review, a = S.album;
   const undo = h('button.danger', { disabled: !b?.changes || !b.possible, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');
   const grandma = h('button.main', { onclick: () => { if (!r || confirm('This ends the old link and removes that copy. Fixes you haven’t fetched will be lost. Carry on?')) busy(grandma, async () => { await api('/api/review/create', {}); await load(); }, 'Copying the computer'); } }, r ? 'Make a new link' : 'Make a link to send');

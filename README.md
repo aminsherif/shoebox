@@ -9,9 +9,10 @@ if you have none nearby.
 <!-- DEMO VIDEO: when it is ready, replace the next line with:  **[Watch the demo](PASTE-THE-LINK-HERE)** -->
 **Demo video:** coming soon
 
-![Shoebox dating an old family photo. It says "Somewhere from 1895 to 1905", and lists the clues it saw: large gigot sleeves, high-collared blouses, and waistcoats with neckties.](docs/shoebox.jpg)
+![Shoebox dating an old family photo. Gemini chose to look closer at the calendar on the wall, read "Greetings 1940" on it, and gave 1940 as the date.](docs/shoebox.jpg)
 
-<sub>The photo is a public domain sample, taken about 1897. The answer is a real one from Gemini, saved earlier.</sub>
+<sub>Gemini chose to zoom in on the calendar on the wall, and read the year off it. The photo is a public domain sample from 1940, and
+the answer is a real one, saved earlier.</sub>
 
 ## Why this needs Sprites
 
@@ -24,7 +25,8 @@ of it would be hard to build anywhere else:
 - **Undo rewinds the computer.** Shoebox saves a checkpoint of its own Sprite before each batch of photos. Press Undo and the
   whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
 
-Both are for the owner, so you won't see those buttons on the live site without the passcode.
+Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
+and press **Watch an Undo** on the live site. That clip was recorded on a practice run on one computer.
 
 ## How it works
 

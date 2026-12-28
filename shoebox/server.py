@@ -139,6 +139,12 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         if not review.allowed(token): return Response("This link has ended. Please ask for a new one.", 404, mimetype="text/plain")
         return send_file(config.HERE / "static" / "review.html")
 
+    @app.get("/try/grandma")
+    def try_grandma(): return send_file(config.HERE / "static" / "review.html")
+
+    @app.get("/api/try/grandma")
+    def try_grandma_photos(): return jsonify(photos=demo.for_grandma(), names=[], can_fix=True, sample=True)
+
     @app.get("/static/<path:name>")
     def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
 

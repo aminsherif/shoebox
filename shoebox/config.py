@@ -2,7 +2,6 @@
 
 No key for Fly.io, Box, Tigris or Gemini is ever read here: on a Sprite the connector gateway adds them outside the machine.
 """
-import functools
 import hashlib
 import json
 import os
@@ -16,15 +15,10 @@ MB = 1024 * 1024
 
 def code_version(roots=(HERE, ROOT / "demo")) -> str:
     """Changes whenever anything a deploy replaces does: the program, its pages or the samples. An Undo point from an older one is
-    refused, since going back would undo the deploy too. The files are read again only when one of them looks different."""
+    refused, since going back would undo the deploy too. Every file is read each time, so a same-size rewrite is never missed."""
     found = sorted((p.relative_to(r.parent).as_posix(), p) for r in roots for p in r.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
-    return _version(tuple((name, p, (s := p.stat()).st_size, s.st_mtime_ns, s.st_ino) for name, p in found))
-
-
-@functools.lru_cache(maxsize=2)
-def _version(files):
     h = hashlib.sha256()
-    for name, p, *_ in files: b = p.read_bytes(); h.update(f"{name}\0{len(b)}\0".encode() + b)
+    for name, p in found: b = p.read_bytes(); h.update(f"{name}\0{len(b)}\0".encode() + b)
     return h.hexdigest()[:12]
 
 

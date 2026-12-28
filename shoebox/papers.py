@@ -101,6 +101,21 @@ def untouched(text) -> bool:
     return bool(m) and m[1] == sha1(text[:at].encode())
 
 
+def grandma_text(items, about):
+    out = ["# Needs Grandma", "", *about, "", f"{len(items)} photo{'s' if len(items) != 1 else ''}."]
+    for i in items:
+        out += ["", f"## {i['when'][0].upper()}{i['when'][1:]}", "", f"- Caption: {plain(i['caption']) or 'none yet'}", f"- In it: {plain(', '.join(i['people'])) or 'no names yet'}", f"- What was enlarged: {plain('; '.join(i['saw'])) or 'nothing'}",
+                f"- Clues: {plain('; '.join(i['clues'])) or 'none'}", f"- **Question:** {plain(i['ask'])}", f"- File: {plain(i['file'])}"]
+    return seal("\n".join(out) + "\n")
+
+
+def index_text(rows, about, more=()):
+    """`rows` have the original's name, file ID and SHA-1, the dated copy's name and ID, the date and why."""
+    out = ["# Archive Index", "", *about, "", f"{len(rows)} photo{'s' if len(rows) != 1 else ''} in Box.", "", "| Untouched original | Box file ID | SHA-1 | Dated copy | Box file ID | Date in the file | Why |", "|---|---|---|---|---|---|---|"]
+    out += [f"| `{raw}` | `{raw_id}` | `{sha}` | `{name}` | `{id}` | {date} | {plain(why)} |" for raw, raw_id, sha, name, id, date, why in rows]
+    return seal("\n".join([*out, *more]) + "\n")
+
+
 class Papers:
     def __init__(self, db, shelf, archive): self.db, self.shelf, self.archive = db, shelf, archive; self.lock = threading.RLock()
 
@@ -206,15 +221,14 @@ class Papers:
 
     def _grandma(self):
         facts = self.archive.facts(); photos = self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null order by taken_at, created_at")
-        out = ["# Needs Grandma", "", "Photos that Shoebox couldn't date closely, what it looked at, and a question that could settle each one. You can write answers in this file.",
-               "Shoebox then leaves it alone, and doesn't read it either: whoever keeps the box corrects the dates there. For a fresh list, rename this file.", "", f"{len(photos)} photo{'s' if len(photos) != 1 else ''}."]
+        items, about = [], ["Photos that Shoebox couldn't date closely, what it looked at, and a question that could settle each one. You can write answers in this file.",
+               "Shoebox then leaves it alone, and doesn't read it either: whoever keeps the box corrects the dates there. For a fresh list, rename this file."]
         for p in photos:
             g = json.loads(p["guess"] or "{}"); lo, hi = self.archive._years(p); when = metadata.in_words(p["date_from"], p["date_to"])
             saw = [s["did"] + (f" ({s['why']})" if s.get("why") else "") for s in g.get("steps") or [] if s.get("place")]
             ask = g.get("question") or next(iter(rules.question(facts, lo, hi)), "Do you remember when this was, or who is in it?")
-            out += ["", f"## {when[0].upper()}{when[1:]}", "", f"- Caption: {plain(p['caption']) or 'none yet'}", f"- In it: {plain(', '.join(json.loads(p['people']))) or 'no names yet'}", f"- What was enlarged: {plain('; '.join(saw)) or 'nothing'}",
-                    f"- Clues: {plain('; '.join(g.get('clues') or [])) or 'none'}", f"- **Question:** {plain(ask)}", f"- File: {plain(p['finished_name'])}"]
-        return seal("\n".join(out) + "\n")
+            items.append({"when": when, "caption": p["caption"], "people": json.loads(p["people"]), "saw": saw, "clues": g.get("clues") or [], "ask": ask, "file": p["finished_name"]})
+        return grandma_text(items, about)
 
     def _why(self, p):
         """In one line, why the photo has this date. A rebuilt photo brings its line along."""
@@ -230,13 +244,11 @@ class Papers:
                 if not f.exists(): continue
                 p["raw_sha1"] = sha1(f.read_bytes()); self.db.update("photos", p["id"], raw_sha1=p["raw_sha1"])
             rows.append(p)
-        out = ["# Archive Index", "", "Which untouched original belongs to which dated copy, by its file ID in Box, and why it has that date. With this file, Family timeline.md and",
-               "the photos themselves, a new Shoebox can rebuild its catalog, with no AI: `python -m shoebox sync --from-box`", "", f"{len(rows)} photo{'s' if len(rows) != 1 else ''} in Box.", "",
-               "| Untouched original | Box file ID | SHA-1 | Dated copy | Box file ID | Date in the file | Why |", "|---|---|---|---|---|---|---|"]
-        out += [f"| `{p['raw']}` | `{split(p['box_raw'])[1]}` | `{p['raw_sha1']}` | `{p['finished_name']}` | `{split(p['box_finished'])[1]}` | {p['taken_at'][:10].replace(':', '-')} | {plain(self._why(p))} |" for p in rows]
-        out += ["", "## How each print was cut out", "", "The four corners, as parts of the picture's width and height."]
+        about = ["Which untouched original belongs to which dated copy, by its file ID in Box, and why it has that date. With this file, Family timeline.md and",
+               "the photos themselves, a new Shoebox can rebuild its catalog, with no AI: `python -m shoebox sync --from-box`"]
+        out = ["", "## How each print was cut out", "", "The four corners, as parts of the picture's width and height."]
         out += ["", *(f"- `{p['raw']}`: {' '.join(f'{x:.5f},{y:.5f}' for x, y in json.loads(p['corners']))}, turned {p['turn'] or 0}, {'colours lifted' if p['clean'] else 'colours as they were'}" for p in rows)] if rows else []
-        return seal("\n".join(out) + "\n")
+        return index_text([(p["raw"], split(p["box_raw"])[1], p["raw_sha1"], p["finished_name"], split(p["box_finished"])[1], p["taken_at"][:10].replace(":", "-"), self._why(p)) for p in rows], about, out)
 
     # ---- writing them ---------------------------------------------------------------------------------------------
 

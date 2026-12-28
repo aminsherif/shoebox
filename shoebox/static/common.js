@@ -12,11 +12,21 @@ export function h(tag, props = {}, ...kids) {
   e.append(...kids.flat(9).filter(k => k != null && k !== false)); return e;
 }
 export const fill = (e, ...kids) => { e.replaceChildren(...kids.flat(9).filter(k => k != null && k !== false)); return e; };
+let heard = Date.now();                                    // when the Sprite last answered
 export async function api(url, body, opt = {}) {
   const o = { headers: { 'X-Shoebox': '1', ...opt.headers }, credentials: 'same-origin' };
   if (body !== undefined) { o.method = 'POST'; if (body instanceof FormData) o.body = body; else { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; } }
-  let r; try { r = await fetch(url, o); } catch { throw new Error('I can’t reach Shoebox. Check your connection and try again.'); }
-  let j = null; try { j = await r.json(); } catch { }
+  const slept = Date.now() - heard > 60000 && !/\/(date|again|album|undo|create|pull)$/.test(url) && setTimeout(() => toast('Waking up the Sprite (a few seconds)'), 1200);      // it sleeps when the page is left alone
+  let r, j;
+  try {
+    for (let n = 0; ; n++) {
+      try { r = await fetch(url, o); } catch { throw new Error('I can’t reach Shoebox. Check your connection and try again.'); }
+      j = null; try { j = await r.json(); } catch { }
+      if (r.status !== 503 || !j?.waking || n > 20) break;
+      await new Promise(k => setTimeout(k, 1000));            // it said that it is still starting, and did nothing yet
+    }
+  } finally { clearTimeout(slept); }
+  heard = Date.now();
   if (!r.ok) throw Object.assign(new Error(j?.error || 'Something went wrong. Please try again.'), { status: r.status });
   return j;
 }

@@ -195,7 +195,7 @@ def test_the_samples_are_uploaded_once(tmp_path):
     env = {"SHOEBOX_DATA": str(tmp_path / "data")}; import os
     run = lambda: subprocess.run([sys.executable, "-m", "shoebox", "samples"], cwd=ROOT, capture_output=True, text=True, timeout=60, env={**os.environ, **env})
     r = run(); assert r.returncode == 0 and r.stdout.count("  uploaded") == 12 and "12 of 12" in r.stdout, r.stdout + r.stderr
-    d = tmp_path / "data-box/Shoebox/Public samples"; assert len(list(d.iterdir())) == 12
+    d = tmp_path / "data-box/Shoebox/Public samples"; assert len(list(d.glob("*.jpg"))) == 12
     (d / "more.txt").write_text("x"); r = run(); assert r.returncode == 0 and "uploaded" not in r.stdout and "1 other file is" in r.stdout
     (d / "long-beach.jpg").write_text("x"); r = run(); assert r.returncode == 1 and "DIFFERENT" in r.stdout and (d / "long-beach.jpg").read_text() == "x"
     (tmp_path / "data/review.json").write_text("{}"); assert run().returncode == 1

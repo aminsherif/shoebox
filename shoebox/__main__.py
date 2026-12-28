@@ -12,6 +12,6 @@ if sys.argv[1:2] == ["sync"]:
     from .rebuild import run
     sys.exit(run(sys.argv[2:]))
 
-from .server import main
+from .start import main
 
 main()

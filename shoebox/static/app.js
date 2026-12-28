@@ -1,6 +1,8 @@
 import { $, h, fill, api, toast, busy, captionField, dateFields, nameFields } from './common.js';
 
 let S = null, stream = null;
+// The Undo clip. To swap in a recording from the real Sprite: replace static/undo.mp4, and change this one caption. The README has the same note.
+const UNDO_CAPTION = 'Practice clip: recorded on one computer with stand-ins, not on the live Sprite. A live recording will replace it.';
 const table = $('#scan'), MB = 1048576;
 const put = (...kids) => { table.replaceChildren(h('div.table', {}, ...kids)); };
 const top = (title, ...right) => h('div.top', {}, h('h2', {}, title), h('div.row', {}, ...right));
@@ -18,7 +20,7 @@ async function fromBox() {                                  // once per visit. A
 }
 
 function draw() {
-  $('#kept').hidden = !inBox(); $('#try').hidden = S.owner || !firstSample();
+  $('#kept').hidden = !inBox(); $('#begin').hidden = $('#begin-note').hidden = S.owner || !firstSample();
   const all = (S.owner ? S.family : [...S.demo.filter(p => !shown || shown.ids.includes(p.id)), ...S.mine]).slice().sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   const ys = all.map(p => +p.taken_at.slice(0, 4));
   $('#span').textContent = ys.length ? (ys[0] === ys.at(-1) ? ys[0] : `${ys[0]}–${ys.at(-1)}`) : 'Empty'; $('#many').textContent = all.length;
@@ -62,14 +64,18 @@ function look(p) {
 // ---- scanning ----------------------------------------------------------------------------------------------------
 
 const firstSample = () => S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick)[0];
-$('#try').onclick = () => { stopCamera(); sample(firstSample().id); };
+const LIVE = 'whinery-family';                               // the first step for judges
+$('#try').onclick = async () => { await loaded; stopCamera(); sample(LIVE); };
+async function runLive() { if (busyLive) return; busyLive = true; jump(); try { await loaded; if (S.owner) return; stopCamera(); await sample(LIVE, true); } finally { busyLive = false; } }
+let busyLive = false;
+document.querySelectorAll('a[href="#live"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); runLive(); }));
 function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
 function start() {
   stopCamera();
   const file = pick(f => send(f));
   put(top(S.owner ? 'Scan a print' : 'Try it with a print'),
     h('div.row', {}, h('button.main', { onclick: () => camera('Hold the print flat, fill the frame, and keep your fingers on the edges.', send) }, 'Hold it up to the camera'), h('button', { onclick: () => file.click() }, 'Choose a photo of it'), file),
-    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.table, alt: '', loading: 'lazy' }))))));
+    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.small, alt: '', loading: 'lazy' }))))));
 }
 function pick(done) { return h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) done(f); } }); }
 
@@ -162,10 +168,10 @@ function details(scan, pts, now) {
     if (guess.how !== 'rough') rough.hidden = true;                                  // a rough guess has nothing to add to a real answer
     const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
     const why = less && h('p', {}, `Rule check: ${guess.check.lines.filter(l => l.kind === 'narrow').map(l => l.text).join(' ')} So I put in ${less[0] === less[1] ? less[0] : `${less[0]} to ${less[1]}`}.`);
-    fill(answer, [guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), guess.live && h('p.good', {}, `Live, just now. The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
+    fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),
         guess.question && h('p', {}, `Worth asking your family: ${guess.question}`), guess.question && S.owner && h('p.soft', {}, 'Save a range of years and Grandma will see this on her page.'))]);
-    rest.hidden = false; save.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    rest.hidden = false; (scan.sample ? answer : save).scrollIntoView({ block: scan.sample ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   };
   const ok = h('input', { type: 'checkbox', onchange: () => gem.disabled = !ok.checked });
   const gem = h('button.main', { disabled: !scan.sample, onclick: () => busy(gem, () => ask(true), 'Working it out') }, scan.sample ? 'When was it taken?' : 'Ask Gemini'), rough = h('button', { onclick: () => busy(rough, () => ask(false)) }, 'Guess without AI'), known = h('button.quiet', { onclick: () => { rest.hidden = false; when.el.querySelector('input').focus(); } }, 'I know the date');
@@ -197,11 +203,11 @@ function done(p) {
 function visitors(el) {
   fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div.owner.pair', {},
     h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees. Only the owner’s button copies a real Sprite. Her page here is a sample.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try a sample of her page'))),
-    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch an Undo')))));
+    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('p.soft', {}, UNDO_CAPTION), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch the Undo clip')))));
 }
 function undoClip() {
-  const d = $('#look'), v = h('video', { src: '/static/undo.mp4', controls: true, muted: true, autoplay: true, playsInline: true, ariaLabel: 'A recording of an Undo' }); d.addEventListener('close', () => v.pause(), { once: true });
-  d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'An Undo'), h('button', { onclick: () => d.close() }, 'Close')), v, h('p.soft', {}, 'Recorded on a practice run on one computer. On the live site, the same button rewinds the whole Sprite. Only the owner can press it, because it goes back for everyone.'))); d.showModal();
+  const d = $('#look'), v = h('video', { src: '/static/undo.mp4', controls: true, muted: true, autoplay: true, playsInline: true, preload: 'metadata', ariaLabel: `An Undo. ${UNDO_CAPTION}` }); d.addEventListener('close', () => v.pause(), { once: true });
+  d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'An Undo'), h('button', { onclick: () => d.close() }, 'Close')), v, h('p', {}, h('b', {}, UNDO_CAPTION)), h('p.soft', {}, 'On the live site, the same button rewinds the whole Sprite. Only the owner can press it, because it goes back for everyone.'))); d.showModal();
 }
 const undoButton = () => {
   const b = S.batch, undo = h('button.danger', { disabled: !b?.changes || !b.possible || S.folder?.running, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');
@@ -343,9 +349,10 @@ async function comeBack() {                                 // hand the ticket b
   catch (e) { if (e.status === 400) localStorage.removeItem(KEEP); throw e; }
 }
 
+const loaded = load();
 (async () => {
   try {
-    await load(); start(); const k = kept(); fromBox();
+    await loaded; if (!busyLive) start(); if (location.hash === '#live') runLive(); const k = kept(); fromBox();
     if (k && S.owner && S.boot === k.boot) await watch(k); else await comeBack();
     if (location.hash.startsWith('#undo=') && !S.owner) toast('Sign in at the bottom of the page to finish the Undo.');
   } catch (e) { put(h('p', {}, e.message), h('button', { onclick: () => location.reload() }, 'Try again')); }

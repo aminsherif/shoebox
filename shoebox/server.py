@@ -7,19 +7,21 @@ import os
 import secrets
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from flask import Flask, Response, g, jsonify, redirect, request, send_file
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import album, config
 from . import box as bx
-from . import dating, pages, shelf, sprite, web
+from . import dating, pages, shelf, shell, sprite, web
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
 from .folder import Folder
 from .gateway import ServiceError
 from .imaging import BadImage
+from .inside import Inside
 from .pages import body
 from .papers import Papers
 from .review import Review
@@ -52,7 +54,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     db = Db(cfg.db); box = shelf.Shelf(cfg, db, box, tigris) if box or tigris else shelf.make(cfg, db); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
     archive = Archive(cfg, db, box, ai, demo)
     undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
-    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); folder = Folder(db, archive, todate, undo, papers, machine)
+    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); inside = Inside(demo, db, box); folder = Folder(db, archive, todate, undo, papers, machine)
     if not review.mark(): undo.boot(); folder.boot()
     owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
     jobs = {"album": (db.get("album") if (cfg.data / "album.pdf").exists() else None) or {"state": "none"}}      # the last album is still there after a restart
@@ -106,7 +108,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     @app.after_request
     def finish(r):
         secure = cfg.backend == "sprite"
-        if g.get("fresh") and r.status_code < 400: r.set_cookie("visitor", signer("visitor").dumps(g.fresh), max_age=30 * DAY, httponly=True, secure=secure, samesite="Lax")
+        # Only an answer the page waits for gives out a new visitor cookie. After a quick start the first requests come side by side, and a late one would take the visitor's scan away.
+        if g.get("fresh") and r.status_code < 400 and (request.method == "POST" or request.path in ("/", "/api/state")): r.set_cookie("visitor", signer("visitor").dumps(g.fresh), max_age=30 * DAY, httponly=True, secure=secure, samesite="Lax")
         return pages.safe(r)
 
     @app.errorhandler(Refused)
@@ -130,7 +133,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     seen = {"until": 0, "ai": False}
     def running_on():
         """For the quiet line on the front page. Whether Gemini is connected may be half a minute old, as it is for the archive."""
-        if time.monotonic() > seen["until"]: seen.update(ai=ai.ready(), until=time.monotonic() + 30)
+        if time.monotonic() > seen["until"]:
+            with ThreadPoolExecutor(1) as pool: archive_too = pool.submit(box.name); seen.update(ai=ai.ready(), until=time.monotonic() + 30); archive_too.result()      # both at once, since a computer that just woke up is slow to answer
         return {"own": cfg.backend == "sprite", "connected": (["Gemini"] if seen["ai"] else []) + ([box.name()] if box.name() else []), "spend": cfg.spend}
 
     def address():
@@ -146,7 +150,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     # ---- pages. The ones that need no catalog are in pages.py -----------------------------------------------------
 
-    pages.public(app, cfg, lambda: cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name), "Running on Fly.io Sprites · No API keys on disk" if cfg.backend == "sprite" else "Practice run on one computer", demo)
+    pages.public(app, cfg, lambda: cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name), shell.here(cfg), demo)
 
     @app.get("/r/<token>")
     def review_page(token):
@@ -155,6 +159,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.get("/api/samples")
     def public_shelf(): return jsonify(**samples.show())
+
+    @app.get("/api/inside")
+    def inside_box(): return jsonify(**inside.show())
 
     @app.get("/photo/<id>/<which>.jpg")
     def picture(id, which):
@@ -454,11 +461,3 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         return send_file(f, as_attachment=True, download_name="family-album.pdf")
 
     return app
-
-
-def main():
-    from waitress import serve
-    cfg = config.load(); app = web.create(cfg) if cfg.role == "web" else create(cfg)
-    listen = " ".join(f"{cfg.host}:{p}" for p in ([cfg.port, cfg.vault_port] if cfg.role == "vault" else [cfg.port]))      # the vault has a second, internal port for the front door
-    print(f"Shoebox is ready on port {cfg.port} ({cfg.role or 'one computer'}, {cfg.backend}, boot {BOOT}, pid {os.getpid()})", flush=True)
-    serve(app, listen=listen, threads=16 if cfg.role == "web" else 8, max_request_body_size=2 * cfg.max_upload + 200_000, ident="shoebox")

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<!-- For GitHub Pages, which never sleeps. It shows at once, wakes the Sprite, and goes on to the live site. SETUP.md says how to turn it on. -->
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shoebox: when was this photo taken?</title>
+<meta name="description" content="A personal AI agent for old family prints. It works out when a photo was taken and writes that date into the file.">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f4a3d;color:#fff;font:400 1.1rem/1.5 system-ui,sans-serif}
+main{max-width:560px;padding:24px;display:grid;gap:18px}h1{margin:0;font-size:2.2rem;line-height:1.1}p{margin:0}
+img{width:min(100%,320px);height:auto;border:9px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);transform:rotate(-2deg)}
+a{color:#fff}.wait{display:flex;gap:12px;align-items:center;font-weight:600}
+.wait::before{content:"";flex:none;width:18px;height:18px;border:3px solid #fff;border-right-color:transparent;border-radius:50%;animation:t .8s linear infinite}
+@keyframes t{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.wait::before{animation:none}}
+</style>
+</head>
+<body><main>
+<h1>When was this photo taken?</h1>
+<img src="whinery.jpg" width="480" height="372" alt="Jack Whinery, his wife and their youngest at home in Pie Town, New Mexico">
+<p>Shoebox is a personal AI agent for old family prints. It looks closer, checks its work, and writes the date into the photo file.</p>
+<p class="wait" id="wait" role="status">Waking up the Sprite (a few seconds)</p>
+<p><a id="go" href="https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/">Go to the live site</a></p>
+</main>
+<script>
+const go = document.getElementById('go'), site = go.href; go.href = site + location.hash; let n = 0;
+(function knock() {                        // a small picture from the live site: when it arrives, Shoebox is awake
+  const i = new Image(); i.onload = () => location.replace(go.href);
+  i.onerror = () => { if (++n < 30) setTimeout(knock, 1500); else { const w = document.getElementById('wait'); w.className = ''; w.textContent = 'It isn’t answering yet. Please try the link.'; } };
+  i.src = site + 'demo/small/whinery-family.jpg?' + Date.now();
+})();
+</script>
+</body>
+</html>

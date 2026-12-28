@@ -8,6 +8,36 @@ const openProof = () => { if (location.hash === '#proof') $('#proof details').op
 addEventListener('hashchange', openProof); openProof();
 document.querySelector('.judge a[href="#proof"]').addEventListener('click', () => $('#proof details').open = true);      // also when the address already ends in #proof
 
+// ---- inside Box --------------------------------------------------------------------------------------------------
+
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function inside(s, asking) {
+  const el = $('#inside-box'), by = {}; for (const p of s.photos) (by[p.decade] ??= []).push(p);
+  const unsure = s.photos.filter(p => p.range), pane = h('div.pane.stack', { role: 'region', ariaLabel: 'What is in it', tabIndex: -1 }), home = 'Shoebox / Public samples';
+  const badge = live => h('span', { className: live ? 'badge live' : 'badge' }, live ? 'Live from Box' : 'Saved copy');
+  const says = (live, what) => h('p.soft', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}. The SHA-1 fingerprints match Shoebox’s own copies, which are shown here.` : asking ? 'Asking Box for the live folder.' : `This is what Shoebox puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
+  const prints = (l, name) => h('div.shots', {}, l.map(p => h('figure', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('figcaption', {}, name(p)))));
+  const views = [
+    ['To date', '', s.live.to_date, `${home}`, 'the 12 prints', () => [h('p', {}, 'New prints start here, with no date. A family drops theirs in Shoebox / To date. The samples wait on this public shelf instead. The originals are never changed.'), prints(s.photos, p => p.raw)]],
+    ...Object.keys(by).sort().map(d => [d, d, s.live.finished, `${home} / Finished / ${d}`, 'this folder', () => [h('p', {}, 'A dated copy goes in the folder of its decade. The date is inside the photo file, where Windows and Google Photos look for it.'), prints(by[d], p => [h('b', {}, `Date taken: ${p.date}`), h('br'), p.file])]]),
+    ['Archive Index.md', 'md', s.live.index, `${home} / Archive Index.md`, 'this file', () => [h('p', {}, 'Which untouched original belongs to which dated copy, and why. A new Shoebox can rebuild its catalog from a file like this, with no AI.'),
+      h('div.sheet', { tabIndex: 0, role: 'region', ariaLabel: 'Archive Index.md' }, h('table', {}, h('thead', {}, h('tr', {}, ['Untouched original', 'Box file ID', 'SHA-1', 'Dated copy', 'Date in the file', 'Why'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, s.photos.map(p => h('tr', {}, h('th', { scope: 'row' }, p.raw), h('td', {}, p.raw_id || 'given by Box'), h('td', { title: p.sha1 }, p.sha1.slice(0, 10) + '…'), h('td', {}, p.file), h('td', {}, p.date), h('td', {}, p.why))))))]],
+    ['Needs Grandma.md', 'md', s.live.grandma, `${home} / Needs Grandma.md`, 'this file', () => [h('p', {}, `Of these samples, ${unsure.length} have only a range of years. Each comes with what Gemini saw and a question for a relative.`),
+      unsure.map(p => h('article.ripple', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('div.stack', { style: 'gap:4px' }, h('b', {}, p.when[0].toUpperCase() + p.when.slice(1)), h('p', {}, h('b', {}, 'Question: '), p.question), h('p.soft', {}, `What was enlarged: ${p.looked.join('; ') || 'nothing'}`), h('p.soft', {}, `Clues: ${p.clues.join('; ')}`))))]],
+  ];
+  const tabs = views.map(([name, kind, live], i) => h('button', { className: kind === 'md' ? 'file' : kind ? 'folder' : 'folder all', ariaPressed: 'false', onclick: () => open(i) }, h('span', {}, name), h('span.many', {}, kind === 'md' ? '' : kind ? by[kind].length : s.photos.length)));
+  const open = i => { inside.at = i; tabs.forEach((t, n) => t.setAttribute('aria-pressed', n === i)); const [, , live, path, what, draw] = views[i]; fill(pane, h('p.path', {}, path), says(live, what), draw()); };
+  fill(el, h('div.box', {}, h('div.tree', { role: 'group', ariaLabel: 'Folders and files' }, h('b.step', {}, '1. New prints'), tabs[0], h('b.step', {}, '2. Finished, by decade'), tabs.slice(1, -2), h('b.step', {}, '3. Files anyone can read'), tabs.slice(-2)), pane)); open(inside.at ?? views.findIndex(v => v[1] === '1940s'));
+}
+const saved = async () => { const r = await fetch('/demo/inside.json'); if (!r.ok) throw new Error('The folder can’t be shown right now.'); return r.json(); };
+(async () => {                                              // the saved copy first, and Box's own answer when it comes
+  const s = await saved(); inside(s, true);
+  for (let n = 0, got; n < 6; n++) {
+    got = await api('/api/inside').catch(() => s); inside(got, got.reading); if (!got.reading) return;
+    await new Promise(r => setTimeout(r, 2500));            // another visitor's page is asking Box right now
+  }
+})().catch(e => fill($('#inside-box'), h('p.say.warn', {}, e.message)));
+
 // ---- one line in a file ------------------------------------------------------------------------------------------
 
 const put = (text, lines) => {                              // a line for the same name is replaced, and a new one goes under Births
@@ -20,7 +50,7 @@ const count = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 function card(p) {
   const now = p.change === 'clash' ? h('p.say.warn', {}, `No longer fits. ${p.why}`) : p.after ? h('div', {}, h('div.found', {}, h('del', {}, p.before), ' ', p.after), h('p.soft', {}, p.why)) : h('div.found', {}, p.before);
   const right = p.after ? p.holds : p.held;
-  return h('article.ripple', { className: p.change ? 'ripple hit' : 'ripple' }, h('img', { src: p.thumb, alt: '' }), h('div.stack', { style: 'gap:6px' }, h('b', {}, p.caption), p.who.length > 0 && h('p.soft', {}, `In the photo: ${p.who.join(', ')}.`), now,
+  return h('article.ripple', { className: p.change ? 'ripple hit' : 'ripple' }, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('div.stack', { style: 'gap:6px' }, h('b', {}, p.caption), p.who.length > 0 && h('p.soft', {}, `In the photo: ${p.who.join(', ')}.`), now,
     p.change !== 'clash' && h('p', { className: right ? 'good' : 'bad' }, `${right ? '✓ Fits' : '✗ Misses'} the real date: ${p.known}`)));
 }
 

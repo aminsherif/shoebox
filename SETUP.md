@@ -115,7 +115,10 @@ Photos scanned while nothing was connected are still waiting. Sign in and press 
 bash scripts/samples.sh
 ```
 
-It uploads the 12 samples to `Shoebox/Public samples` and should end with "12 of 12 samples are in Box and match the copies here".
+It uploads the 12 samples to `Shoebox/Public samples` and should say "12 of 12 samples are in Box and match the copies here". It also puts
+their dated copies in `Finished`, by decade, with an `Archive Index.md` and a `Needs Grandma.md`. **Run it again after updating from an
+older version.** Until then, **Inside Box** on the front page calls those parts a saved copy. If somebody edits one of the two files in Box,
+the page also falls back to the saved copy.
 Running it again uploads nothing twice. Put nothing else in that folder. Visitors would never see it, but it doesn't belong there. The
 page looks at the shelf again after at most ten minutes.
 
@@ -151,7 +154,7 @@ beside it hold the family's photos and years. Then:
 SHOEBOX_PUBLIC_BOX_URL=https://app.box.com/s/your-link bash scripts/deploy.sh      # "none" takes it away again
 ```
 
-The page then shows **Inspect real Box folder** in the strip for judges. Shoebox never makes such a link by itself.
+The page then shows **View the real Box folder** under Inside Box, and a link in the strip for judges. Shoebox never makes such a link by itself.
 
 *Date photos from Box*
 
@@ -189,6 +192,13 @@ bash scripts/weekly.sh status     # and "off" to remove it
 
 Fly.io may copy a schedule along with a Sprite. On Grandma's copy the command stops at once, and the copy's server refuses it
 too, but the copy would still wake for a moment each week. End her link when she is done.
+
+*A page that opens at once (optional)*
+
+A sleeping Sprite takes a few seconds to answer its first request, and nothing on the Sprite can be faster than that. `docs/index.html` is a
+small page for GitHub Pages, which never sleeps. It shows what Shoebox is, wakes the Sprite, and goes on to the live site when it answers.
+On GitHub, open the repository's Settings, Pages, choose "Deploy from a branch", then `main` and `/docs`. The address is then
+`https://aminsherif.github.io/shoebox/`. Add `#live` to go straight to the live run. If you deploy your own, change the address in that file.
 
 ## 10. Two Sprites (optional)
 

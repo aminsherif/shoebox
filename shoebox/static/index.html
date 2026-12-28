@@ -11,25 +11,33 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Shoebox: when was this photo taken?">
 <meta name="twitter:description" content="A personal AI agent on a Fly.io Sprite that dates old family prints and keeps them in Box."><meta name="twitter:image" content="{{site}}/static/share.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231f4a3d' d='M2 8h28v6H2z'/><path fill='%23c9a26f' d='M4 14h24v13H4z'/><path fill='%23fff' d='M10 17h12v6H10z'/></svg>">
-<script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script>
+<script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><link rel="modulepreload" href="/static/common.js">
+<link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script>
 </head>
 <body>
 <nav class="judge" aria-label="For judges"><div class="wrap"><b>Judge mode</b>
-  <a href="#ripple">1. Edit Box timeline (0 AI)</a><a href="/try/grandma">2. Ask Grandma fork</a><a href="#proof">3. Safety proof</a>{{box}}
+  <a href="#live">1. Run it live</a><a href="#ripple">2. Edit Box timeline (0 AI)</a><a href="/try/grandma">3. Ask Grandma fork</a><a href="#proof">4. Safety proof</a><a href="#inside">5. Inside Box</a>{{box}}
   <span>{{here}}</span><button type="button" id="judge-off" aria-label="Hide this strip">×</button></div></nav>
 <header class="lid"><div class="wrap">
   <div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
   <div><p class="pitch" id="pitch">When was this photo taken?</p>
   <p class="sub" id="sub">A personal AI agent for old family prints. It looks closer, checks its work against your family’s years, and asks Grandma when it isn’t sure. Then it writes the date into the photo file.</p>
-  <p class="sub"><button type="button" id="try" hidden>Try a sample photo</button></p>
+  <p class="sub row" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" class="quiet" id="try">See the saved answer first</button></p>
+  <p class="sub" id="begin-note">Watch Gemini date a real photo of the Whinery family, homesteaders in Pie Town, New Mexico.</p>
   <p class="sub" id="kept" hidden>Box keeps the untouched originals, the finished photos by decade, a “To date” folder for new ones, and a Family timeline.md the owner can edit. Shoebox applies those edits only after a yes. The samples below are checked against a public shelf there.</p></div>
   <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
   <div class="peek" id="peek" hidden aria-hidden="true"></div>
 </div></header>
 <main class="wrap">
-  <section id="scan" aria-live="polite"></section>
+  <section id="scan" aria-live="polite"><div class="table waking"><h2><span class="busy" aria-hidden="true"></span> Waking up the Sprite (a few seconds)</h2><p>Shoebox sleeps when nobody is here, so it costs nothing while it waits. The rest of this page fills in by itself.</p></div></section>
   <p class="soft" id="sprite" style="margin-top:14px;max-width:none" hidden></p>
   <section id="folder" hidden></section>
+  <section id="inside" class="guest"><div class="table">
+    <div class="top"><h2>Inside Box</h2>{{box-button}}</div>
+    <p style="margin-bottom:18px">Box is where the family’s photos live, in plain folders anyone can read without Shoebox. This is the real flow, shown with the 12 public samples only. The family’s own files are never shown here.</p>
+    <div id="inside-box"><p class="soft">Opening the folder.</p></div>
+  </div></section>
   <section id="ripple" class="guest"><div class="table">
     <h2>Change one line in a file, and a photo gets a better date</h2>
     <p style="margin:10px 0 18px">The owner keeps birth and wedding years in Family timeline.md, a plain file in Box. This is a sample copy just for you: it never touches the owner’s file, and it’s gone when you close the page. The people’s years are made up, and one of them is wrong on purpose. The photos, their real dates and the rules are real.</p>

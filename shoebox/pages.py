@@ -2,19 +2,18 @@
 (web.py) serves them by itself, and so does the whole program when it runs on one Sprite."""
 from flask import Response, jsonify, request, send_file, send_from_directory
 
-from . import config
+from . import config, shell
 from .archive import Refused
 from .demo import Demo
+from .inside import Inside
 from .ripple import Ripple
 
 DAY = 86400
-BOX_LINK = '<a href="{}" target="_blank" rel="noopener noreferrer">Inspect real Box folder ↗</a>'      # config.py has checked the address
 
 
 def safe(r):
     """The headers every answer gets."""
-    r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-    r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["Referrer-Policy"] = "no-referrer"
+    for k, v in shell.SAFE.items(): r.headers[k] = v
     if request.path.startswith("/api/") or request.path == "/": r.headers["Cache-Control"] = "no-store"
     return r
 
@@ -27,12 +26,13 @@ def body():
 
 def public(app, cfg, site, here, demo=None):
     """`site` gives the page's own address, and `here` is the line about where it runs."""
-    demo = demo or Demo(cfg.demo); ripple = Ripple(demo)
+    demo = demo or Demo(cfg.demo); ripple = Ripple(demo); inside = Inside(demo)
 
     @app.get("/")
-    def home():
-        page = (config.HERE / "static" / "index.html").read_text(encoding="utf-8")      # link previews need whole addresses, taken from the settings and never from the request
-        return Response(page.replace("{{site}}", site()).replace("{{here}}", here).replace("{{box}}", BOX_LINK.format(cfg.public_box_url) if cfg.public_box_url else ""), mimetype="text/html")
+    def home(): return Response(shell.page(cfg, site(), here), mimetype="text/html")
+
+    @app.get("/demo/inside.json")
+    def inside_saved(): return jsonify(**inside.view())
 
     @app.get("/try/grandma")
     def try_grandma():
@@ -55,11 +55,13 @@ def public(app, cfg, site, here, demo=None):
         b = body(); return jsonify(ripple.run(b.get("was"), b.get("text"), b.get("approve") is True))
 
     @app.get("/static/<path:name>")
-    def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
+    def static_file(name):
+        if not (got := shell.text(name, request.headers.get("Accept-Encoding", ""))): return send_from_directory(config.HERE / "static", name, max_age=300)
+        r = Response(got[1], headers=got[0]); r.add_etag(); return r.make_conditional(request)
 
     @app.get("/demo/<kind>/<id>.jpg")
     def demo_file(kind, id):
-        if kind not in ("thumb", "photo", "table"): raise Refused("No such picture.", 404)
+        if kind not in ("thumb", "photo", "table", "small"): raise Refused("No such picture.", 404)
         return send_file(cfg.demo / kind / f"{demo.get(id)['id']}.jpg", max_age=DAY)
 
     @app.get("/demo/safety-proof.log")

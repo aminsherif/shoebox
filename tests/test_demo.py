@@ -73,7 +73,7 @@ def test_the_front_page_says_what_shoebox_is(kit):
 
 def test_the_judges_strip_and_link_cards_need_no_script(kit):
     page = kit.guest.get("/").get_data(as_text=True); strip = page.split('<nav class="judge"')[1].split("</nav>")[0]
-    assert all(w in strip for w in ('href="#ripple">1. Edit Box timeline (0 AI)', 'href="/try/grandma">2. Ask Grandma fork', 'href="#proof">3. Safety proof', "Practice run on one computer")) and "{{" not in page
+    assert all(w in strip for w in ('href="#live">1. Run it live', 'href="#ripple">2. Edit Box timeline (0 AI)', 'href="/try/grandma">3. Ask Grandma fork', 'href="#proof">4. Safety proof', 'href="#inside">5. Inside Box', "Practice run on one computer")) and "{{" not in page
     assert 'id="ripple"' in page and 'id="proof"' in page and "/demo/safety-proof.log" in page
     for tag in ("og:title", "og:description", "og:image", "twitter:card", "twitter:image"): assert page.count(f'="{tag}"') == 1
     assert 'content="http://main/static/share.jpg"' in page and Image.open(config.HERE / "static/share.jpg").size == (1200, 630)

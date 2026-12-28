@@ -20,12 +20,12 @@ import uuid
 
 from flask import Flask, Response, jsonify, request
 
-from . import config, imaging, pages
+from . import imaging, pages, shell
 from .archive import Refused
 from .imaging import BadImage
 
 ID = r"[0-9a-f]{16}"
-MAY = {"GET": re.compile(rf"/api/(health|state|samples)|/api/scan/{ID}/steps|/photo/{ID}/((table|plain|clean|view|thumb|back-view)\.jpg|download)"),
+MAY = {"GET": re.compile(rf"/api/(health|state|samples|inside)|/api/scan/{ID}/steps|/photo/{ID}/((table|plain|clean|view|thumb|back-view)\.jpg|download)"),
        "POST": re.compile(rf"/api/scan|/api/scan/sample/[a-z0-9-]{{1,60}}|/api/scan/{ID}/(back|crop|date|check|save)")}
 ADDRESS = "X-Shoebox-Visitor-Address"            # the visitor's address, for the daily counts. The vault believes it only on its internal port
 KEEP = ("Content-Type", "Content-Disposition", "Cache-Control")
@@ -71,7 +71,7 @@ def create(cfg) -> Flask:
     @app.errorhandler(500)
     def broken(e): return jsonify(error="Something went wrong on my side. Please try again."), 500
 
-    pages.public(app, cfg, lambda: cfg.base_url or cfg.public_url(cfg.web_name), "Front door on its own Sprite · No connectors attached")
+    pages.public(app, cfg, lambda: cfg.base_url or cfg.public_url(cfg.web_name), shell.here(cfg))
 
     @app.get("/api/front")
     def front(): return jsonify(ok=True, role="web")

@@ -46,6 +46,7 @@ class Samples:
 
 
 def put_up() -> int:
+    from . import inside, papers
     from .demo import Demo
     cfg = config.load()
     if (cfg.data / "review.json").exists(): print("samples: this is Grandma's copy, so there is nothing to do here"); return 1
@@ -56,9 +57,10 @@ def put_up() -> int:
             if there.get(name) == sha: print("  there already  ", name); continue
             if name in there: print("  DIFFERENT      ", name, "- Box has another file with this name. Delete it in Box and run this again"); continue
             box.upload([SAMPLES], name, (demo.root / "photo" / name).read_bytes()); print("  uploaded       ", name)
-        got = {f["name"]: f["sha1"] for f in box.files([SAMPLES])}
+        whole = inside.put_up(box, demo); got = {f["name"]: f["sha1"] for f in box.files([SAMPLES]) if f["name"] not in (papers.INDEX, papers.GRANDMA)}
     except ODD as e: print("  Box said no:", e); return 1
     right = sum(got.get(n) == sha for n, (_, sha) in want.items()); extra = len(set(got) - set(want))
     print(f"  {right} of {len(want)} samples are in Box and match the copies here.")
     if extra: print(f"  {extra} other file{'s are' if extra != 1 else ' is'} in the folder. Visitors never see {'them' if extra != 1 else 'it'}, but only the samples belong there.")
-    return int(right != len(want))
+    print("  Their dated copies, Archive Index.md and Needs Grandma.md are there too." if whole else "  Their dated copies or the two files aren't all there yet.")
+    return int(right != len(want) or not whole)

@@ -39,5 +39,5 @@ class Demo:
         for i in self.items.values():
             when = taken_at(i["date_from"], i.get("date_to"))
             out.append({"id": i["id"], "date_from": i["date_from"], "date_to": i.get("date_to"), "date": in_words(i["date_from"], i.get("date_to")), "taken_at": when, "decade": f"{int(when[:4]) // 10 * 10}s",
-                        "caption": i["caption"], "people": i.get("people", []), "thumb": f"/demo/thumb/{i['id']}.jpg", "view": f"/demo/photo/{i['id']}.jpg", "table": f"/demo/table/{i['id']}.jpg", "scope": "demo", "credit": i["credit"], "source": i["source"], "pick": i.get("pick"), "record": [told(i["guess"], i["guess_by"])]})
+                        "caption": i["caption"], "people": i.get("people", []), "thumb": f"/demo/thumb/{i['id']}.jpg", "view": f"/demo/photo/{i['id']}.jpg", "table": f"/demo/table/{i['id']}.jpg", "small": f"/demo/small/{i['id']}.jpg", "scope": "demo", "credit": i["credit"], "source": i["source"], "pick": i.get("pick"), "record": [told(i["guess"], i["guess_by"])]})
         return sorted(out, key=lambda c: c["taken_at"])

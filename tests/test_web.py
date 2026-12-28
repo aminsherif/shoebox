@@ -50,6 +50,7 @@ def code(b, path, body=None, headers=None):
 
 def test_a_visitor_scans_through_the_front_door(pair):
     b = pair.front; assert b.go("/api/front") == {"ok": True, "role": "web"} and b.go("/api/state")["front"] is True and pair.own.go("/api/state")["front"] is False
+    assert len(b.go("/api/inside")["photos"]) == len(b.go("/demo/inside.json")["photos"]) == 12
     p = b.scan(1); assert p["scope"] == "guest" and p["date_from"] == "1984" and b.go(p["thumb"])[:2] == b"\xff\xd8" and b.go(f"/photo/{p['id']}/download")[:2] == b"\xff\xd8"
     assert [x["id"] for x in b.go("/api/state")["mine"]] == [p["id"]]                                     # the visitor's cookie came along
     assert code(Browser(b.base), p["thumb"]) == 404 and code(pair.own, p["thumb"]) == 404                 # and somebody else doesn't get their photo

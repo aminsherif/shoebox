@@ -41,8 +41,8 @@ class Kit:
         return r.json
 
     def files(self):
-        """What is in Box, apart from the two papers, which have their own tests."""
-        return sorted(f for p in self.box.root.rglob("*") if p.is_file() and not (f := p.relative_to(self.box.root / "Shoebox").as_posix()).startswith("Family "))
+        """What is in Box, apart from Shoebox's own text files, which have their own tests."""
+        return sorted(f for p in self.box.root.rglob("*") if p.is_file() and not (f := p.relative_to(self.box.root / "Shoebox").as_posix()).endswith(".md"))
 
     def rewind(self):
         """Undo, then start the program again as the real restart would."""

@@ -10,7 +10,7 @@ create table if not exists photos(
   id text primary key, scope text not null, visitor text, session_id text, created_at text not null, status text not null default 'draft',
   raw_file text not null, raw_name text not null, corners text, confidence real, turn integer default 0, clean integer default 1,
   look text, guess text, date_from text, date_to text, taken_at text, decade text, caption text default '', people text default '[]',
-  finished_file text, finished_name text, box_raw text, box_finished text, box_error text);
+  finished_file text, finished_name text, box_raw text, box_finished text, box_error text, raw_sha1 text);
 create index if not exists by_date on photos(scope, status, taken_at);
 create table if not exists history(
   id integer primary key, photo_id text not null, at text not null, why text not null, date_from text, date_to text, caption text, people text,
@@ -46,6 +46,7 @@ class Db:
         self.con = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self.con.row_factory = sqlite3.Row
         self.con.executescript("pragma journal_mode=delete; pragma synchronous=full;" + SCHEMA)
+        if not any(c["name"] == "raw_sha1" for c in self.all("pragma table_info(photos)")): self.run("alter table photos add column raw_sha1 text")      # a catalog from before the index
 
     def all(self, sql, *a):
         with self.lock: return [dict(r) for r in self.con.execute(sql, a)]

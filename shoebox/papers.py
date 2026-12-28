@@ -1,7 +1,10 @@
-"""Two plain files in Box that the owner can read without Shoebox.
+"""Four plain files in Box that the owner can read without Shoebox.
 
 "Family timeline.md" holds the birth and wedding years. The owner may edit it in Box. Shoebox reads it only when asked, shows what
 changed and waits for a yes. "Family record.md" says how each photo got its date. Shoebox writes it and never reads it.
+"Needs Grandma.md" lists the photos that are still unsure, with a question for each. "Archive Index.md" says which untouched original
+belongs to which dated copy, and rebuild.py can make the catalog again from it. Shoebox writes these two as well, but never over one
+that somebody changed in Box.
 
 Whatever comes from Box is treated like a stranger's upload: small, plain text, and only lines of the expected shape count.
 """
@@ -9,15 +12,20 @@ import hashlib
 import json
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
-from . import metadata
+from . import metadata, rules
 from .archive import Refused
 from .box import sha1
 from .gateway import ServiceError
+from .shelf import split
 
 TIMELINE, RECORD, KIND = "Family timeline.md", "Family record.md", "text/markdown"
+GRANDMA, INDEX = "Needs Grandma.md", "Archive Index.md"
+BIG = 3_000_000                    # bytes in the index, a line or two for each photo
 LIMIT, MOST = 100_000, 200         # bytes in the timeline, and people in it
 HEADS = {"birth": "Births", "wedding": "Weddings"}
+REBUILT = "Rebuilt from Box"
 START = """# Family timeline
 
 Shoebox checks photo dates against these years. You can edit them here, then press "Sync from Box" in Shoebox.
@@ -80,15 +88,32 @@ def write(text, facts) -> str:
 def plain(text): return re.sub(r"([\\`*_\[\]<>#|])", r"\\\1", str(text))        # a caption can't turn into a link or a heading
 
 
+def bare(text): return re.sub(r"\\([\\`*_\[\]<>#|])", r"\1", text)             # the way back from plain()
+
+
+SEAL = re.compile(r"\n<!-- Written by Shoebox\. If you change this file, Shoebox leaves it alone from then on\. ([0-9a-f]{40}) -->\n")
+def seal(text): return f"{text}\n<!-- Written by Shoebox. If you change this file, Shoebox leaves it alone from then on. {sha1(text.encode())} -->\n"
+
+
+def untouched(text) -> bool:
+    """Whether a file still is just as Shoebox wrote it. The seal is in the file itself, so this also works after an Undo."""
+    at = text.rfind("\n<!-- Written by"); m = SEAL.fullmatch(text, at) if at >= 0 else None
+    return bool(m) and m[1] == sha1(text[:at].encode())
+
+
 class Papers:
     def __init__(self, db, shelf, archive): self.db, self.shelf, self.archive = db, shelf, archive; self.lock = threading.RLock()
 
-    def state(self): return {"timeline": (self.db.get("timeline") or {}).get("state"), "record": bool((self.db.get("record") or {}).get("sha"))}
+    def state(self): return {"timeline": (self.db.get("timeline") or {}).get("state"), "record": bool((self.db.get("record") or {}).get("sha")),
+                             "edited": [n for k, n in (("grandma", GRANDMA), ("index", INDEX)) if (self.db.get(k) or {}).get("edited")]}
 
-    def _find(self, name, id):
-        """The file as Box has it now, or None. By its ID first, so it is still found if someone renamed it."""
+    def _find(self, name, id, named=False):
+        """The file as Box has it now, or None. By its ID first, so it is still found if someone renamed it. With `named`, a renamed
+        one is somebody's own from then on."""
         if id:
-            try: return self.shelf.box.info(id)
+            try:
+                f = self.shelf.box.info(id)
+                if not named or f["name"].casefold() == name.casefold(): return f
             except ServiceError as e:
                 if e.status != 404: raise
         return next((f for f in self.shelf.box.files([]) if f["name"].casefold() == name.casefold()), None)
@@ -177,18 +202,70 @@ class Papers:
             out += ["", f"### {when[0].upper()}{when[1:]}", "", f"- Caption: {plain(p['caption']) or 'none yet'}", f"- In it: {plain(', '.join(json.loads(p['people']))) or 'no names yet'}", f"- How the date was found: {plain(' '.join(how))}", f"- File: {plain(p['finished_name'])}"]
         return "\n".join(out) + "\n"
 
+    # ---- what is still unsure, and the index ----------------------------------------------------------------------
+
+    def _grandma(self):
+        facts = self.archive.facts(); photos = self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null order by taken_at, created_at")
+        out = ["# Needs Grandma", "", "Photos that Shoebox couldn't date closely, what it looked at, and a question that could settle each one. You can write answers in this file.",
+               "Shoebox then leaves it alone, and doesn't read it either: whoever keeps the box corrects the dates there. For a fresh list, rename this file.", "", f"{len(photos)} photo{'s' if len(photos) != 1 else ''}."]
+        for p in photos:
+            g = json.loads(p["guess"] or "{}"); lo, hi = self.archive._years(p); when = metadata.in_words(p["date_from"], p["date_to"])
+            saw = [s["did"] + (f" ({s['why']})" if s.get("why") else "") for s in g.get("steps") or [] if s.get("place")]
+            ask = g.get("question") or next(iter(rules.question(facts, lo, hi)), "Do you remember when this was, or who is in it?")
+            out += ["", f"## {when[0].upper()}{when[1:]}", "", f"- Caption: {plain(p['caption']) or 'none yet'}", f"- In it: {plain(', '.join(json.loads(p['people']))) or 'no names yet'}", f"- What was enlarged: {plain('; '.join(saw)) or 'nothing'}",
+                    f"- Clues: {plain('; '.join(g.get('clues') or [])) or 'none'}", f"- **Question:** {plain(ask)}", f"- File: {plain(p['finished_name'])}"]
+        return seal("\n".join(out) + "\n")
+
+    def _why(self, p):
+        """In one line, why the photo has this date. A rebuilt photo brings its line along."""
+        g = json.loads(p["guess"] or "{}"); last = self.db.one("select why from history where photo_id=? order by id desc limit 1", p["id"])
+        said = g.get("why") or " ".join([*self.archive.record(p, [])[:1], *(["Clues: " + "; ".join(g["clues"]) + "."] if g.get("clues") else [])])
+        return metadata.clean(said + (f" {last['why']}." if last and last["why"] not in ("Scanned", REBUILT) else ""), 400)
+
+    def _index(self):
+        rows = []
+        for p in self.db.all("select p.*, s.name raw from photos p join stored s on s.ref=p.box_raw where scope='family' and status='saved' and box_raw like 'box:%' and box_finished like 'box:%' order by s.name"):
+            if not p["raw_sha1"]:
+                f = self.archive.folder(p["id"]) / p["raw_file"]
+                if not f.exists(): continue
+                p["raw_sha1"] = sha1(f.read_bytes()); self.db.update("photos", p["id"], raw_sha1=p["raw_sha1"])
+            rows.append(p)
+        out = ["# Archive Index", "", "Which untouched original belongs to which dated copy, by its file ID in Box, and why it has that date. With this file, Family timeline.md and",
+               "the photos themselves, a new Shoebox can rebuild its catalog, with no AI: `python -m shoebox sync --from-box`", "", f"{len(rows)} photo{'s' if len(rows) != 1 else ''} in Box.", "",
+               "| Untouched original | Box file ID | SHA-1 | Dated copy | Box file ID | Date in the file | Why |", "|---|---|---|---|---|---|---|"]
+        out += [f"| `{p['raw']}` | `{split(p['box_raw'])[1]}` | `{p['raw_sha1']}` | `{p['finished_name']}` | `{split(p['box_finished'])[1]}` | {p['taken_at'][:10].replace(':', '-')} | {plain(self._why(p))} |" for p in rows]
+        out += ["", "## How each print was cut out", "", "The four corners, as parts of the picture's width and height."]
+        out += ["", *(f"- `{p['raw']}`: {' '.join(f'{x:.5f},{y:.5f}' for x, y in json.loads(p['corners']))}, turned {p['turn'] or 0}, {'colours lifted' if p['clean'] else 'colours as they were'}" for p in rows)] if rows else []
+        return seal("\n".join(out) + "\n")
+
+    # ---- writing them ---------------------------------------------------------------------------------------------
+
     def record(self, again=False):
-        """Write the record if it is different. `again` checks Box even if nothing seems new, as after an Undo, which doesn't rewind Box."""
+        """Write the record, the list for Grandma and the index, each only if it is different. `again` checks Box even if nothing seems
+        new, as after an Undo, which doesn't rewind Box."""
         with self.lock:
-            data = self._record().encode(); kept = self.db.get("record") or {}
-            if kept.get("sha") == sha1(data) and not again: return
-            self.db.set("record", {**kept, "sha": None})
-            try:
-                if self.shelf.current() != "box": return
-                f = self._find(RECORD, kept.get("id"))
-                if not f: id = self.shelf.box.upload([], RECORD, data, KIND)
-                else:
-                    id = f["id"]
-                    if f["sha1"] != sha1(data): self.shelf.box.replace(f, data, KIND)
-                self.db.set("record", {"id": id, "sha": sha1(data)})
-            except ODD as e: print("record:", e, flush=True)
+            todo = []
+            for key, name, text in (("record", RECORD, self._record()), ("grandma", GRANDMA, self._grandma()), ("index", INDEX, self._index())):
+                data = text.encode(); kept = self.db.get(key) or {}
+                if kept.get("sha") == sha1(data) and not again: continue
+                self.db.set(key, {**kept, "sha": None, "last": kept.get("sha") or kept.get("last")}); todo.append((key, name, data))
+            if todo and self.shelf.current() == "box":
+                with ThreadPoolExecutor(3) as pool: list(pool.map(lambda t: self._put(*t), todo))      # at the same time, since each is a few calls to Box
+
+    def _put(self, key, name, data):
+        kept = self.db.get(key) or {}; guarded = key != "record"
+        try:
+            f = self._find(name, kept.get("id"), named=guarded)
+            if not f: id = self.shelf.box.upload([], name, data, KIND)
+            else:
+                id = f["id"]
+                if f["sha1"] != sha1(data):
+                    if guarded and f["sha1"] != kept.get("last") and not self._ours(f): self.db.set(key, {**kept, "edited": True}); return
+                    self.shelf.box.replace(f, data, KIND)
+            self.db.set(key, {"id": id, "sha": sha1(data)})
+        except ODD as e: print(f"{key}:", e, flush=True)
+
+    def _ours(self, f):
+        if int(f["size"]) > BIG: return False
+        try: return untouched(self.shelf.box.get(f["id"], BIG).decode())
+        except UnicodeDecodeError: return False

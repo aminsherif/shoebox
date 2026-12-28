@@ -45,10 +45,20 @@ def clean(text, limit) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", str(text or ""))).strip()[:limit]
 
 
-def write(path: Path, date_from: str, date_to, caption: str, people=()):
+def comment(date_from, date_to, original=None, clues=()) -> str:
+    """The note kept inside the file: its date in words, which file in Box is the untouched original, and what gave the date away."""
+    return f"Shoebox: date taken is {in_words(date_from, date_to)}." + (f" Untouched original: Box file {clean(original, 300)}." if original else "") + (f" Clues: {clean('; '.join(clues), 300)}." if clues else "")
+
+
+def recomment(path: Path, text: str):
+    r = subprocess.run(["exiftool", "-q", "-q", "-m", "-overwrite_original", f"-EXIF:UserComment={text}", str(Path(path).resolve())], capture_output=True, text=True, timeout=60)
+    if r.returncode: raise RuntimeError("exiftool could not write the note: " + r.stderr.strip()[:300])
+
+
+def write(path: Path, date_from: str, date_to, caption: str, people=(), note=None):
     when = taken_at(date_from, date_to)
     caption = clean(caption, 500); people = [clean(p, 80) for p in people if clean(p, 80)]
-    note = f"Shoebox: date taken is {in_words(date_from, date_to)}."
+    note = note or comment(date_from, date_to)
     tags = {"EXIF:DateTimeOriginal": when, "EXIF:CreateDate": when, "XMP-photoshop:DateCreated": when, "XMP-exif:DateTimeOriginal": when,
             "IPTC:DateCreated": when[:10], "EXIF:ImageDescription": caption, "XMP-dc:Description": caption, "IPTC:Caption-Abstract": caption,
             "EXIF:XPTitle": caption, "XMP-dc:Title": caption, "EXIF:UserComment": note, "EXIF:Software": "Shoebox", "EXIF:Orientation#": 1}

@@ -5,12 +5,14 @@ No key for Fly.io, Box, Tigris or Gemini is ever read here: on a Sprite the conn
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 MB = 1024 * 1024
+BOX_LINK = re.compile(r"https://(?:[a-z0-9-]+\.){0,3}box\.com/[A-Za-z0-9/_.~-]+")
 
 
 def code_version(roots=(HERE, ROOT / "demo")) -> str:
@@ -52,6 +54,7 @@ class Config:
     tigris_max_calls: int = 8000              # writes and lists a month. The free tier is 10,000
     local_archive: str = "box"                # local runs only: "box", "tigris" or "none"
     guest_hours: int = 24                     # guest scans are cleared off the Sprite after this
+    public_box_url: str = ""                  # a public link the owner made in Box, shown to judges. Shoebox never makes one
     spend: str = ""                           # dollars a month, written by deploy.sh once Fly.io has taken the limit
     platform: dict = field(default_factory=dict)
 
@@ -84,9 +87,9 @@ def load() -> Config:
     f = c.data / "config.json"
     if f.exists():
         for k, v in json.loads(f.read_text()).items():
-            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket", "spend") or k.startswith(("guest_", "owner_ai")):
+            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket", "spend", "public_box_url") or k.startswith(("guest_", "owner_ai")):
                 setattr(c, k, v)
-    for k in ("backend", "local_name", "local_archive", "base_url", "host"):
+    for k in ("backend", "local_name", "local_archive", "base_url", "host", "public_box_url"):
         if os.environ.get("SHOEBOX_" + k.upper()): setattr(c, k, os.environ["SHOEBOX_" + k.upper()])
     c.port = int(os.environ.get("SHOEBOX_PORT", c.port))
     if c.backend == "local":
@@ -94,5 +97,6 @@ def load() -> Config:
         c.base_url = c.base_url or f"http://127.0.0.1:{c.port}"
     if c.review_name.startswith(c.main_name):
         raise SystemExit("The review copy's name must not start with the main name, or Box and Tigris would let it in.")
+    if c.public_box_url and not BOX_LINK.fullmatch(c.public_box_url): print("SHOEBOX_PUBLIC_BOX_URL isn't an https address at box.com, so it isn't shown", flush=True); c.public_box_url = ""
     c.load_platform()
     return c

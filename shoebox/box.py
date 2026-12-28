@@ -22,6 +22,13 @@ MOST = 5000                        # files looked through in one folder
 def sha1(data: bytes) -> str: return hashlib.sha1(data).hexdigest()
 
 
+def created(taken):
+    """When the print was taken, for Box's own "content created" date, or None. `taken` is the moment written into the file. Box
+    refuses (400) any time before 1970, so older prints go without one. Their date is still inside the file."""
+    if not taken or int(taken[:4]) < 1970: return None
+    return taken[:10].replace(":", "-") + "T" + taken[11:19] + "Z"
+
+
 def safe_name(name: str) -> str:
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", name).strip(" .")[:180] or "photo"
 
@@ -31,7 +38,7 @@ class LocalBox:
     A file's ID is its path."""
     label = "a local folder standing in for Box"
 
-    def __init__(self, root: Path): self.root = Path(root); self.broken = False; self.log = []
+    def __init__(self, root: Path): self.root = Path(root); self.broken = False; self.log = []; self.created = {}
 
     def ready(self): return not self.broken
 
@@ -44,8 +51,8 @@ class LocalBox:
         s = p.stat(); id = p.relative_to(self.root).as_posix()
         return {"type": "file", "id": id, "name": p.name, "size": s.st_size, "sha1": sha1(p.read_bytes()), "etag": str(s.st_mtime_ns), "modified_at": str(s.st_mtime_ns), "parent": {"id": id.rpartition("/")[0]}}
 
-    def upload(self, folders, name, data: bytes, kind="image/jpeg") -> str:
-        self._do("upload"); d = self._path(folders); d.mkdir(parents=True, exist_ok=True); p = d / safe_name(name)
+    def upload(self, folders, name, data: bytes, kind="image/jpeg", taken=None) -> str:
+        self._do("upload"); self.created[safe_name(name)] = created(taken); d = self._path(folders); d.mkdir(parents=True, exist_ok=True); p = d / safe_name(name)
         if p.exists():
             if p.read_bytes() != data: raise ServiceError("name in use", 409)
         else: p.write_bytes(data)
@@ -158,10 +165,14 @@ class GatewayBox:
         # Box needs "attributes" to come before the file.
         body = (f'--{edge}\r\nContent-Disposition: form-data; name="attributes"\r\n\r\n{json.dumps(about)}\r\n--{edge}\r\nContent-Disposition: form-data; name="file"; filename="upload"\r\n'
                 f"Content-Type: {kind}\r\n\r\n").encode() + data + f"\r\n--{edge}--\r\n".encode()
-        return self._call(path, body, {"Content-Type": f"multipart/form-data; boundary={edge}", **(headers or {})}, timeout=120)["entries"][0]["id"]
+        got = self._call(path, body, {"Content-Type": f"multipart/form-data; boundary={edge}", **(headers or {})}, timeout=120)["entries"][0]
+        if (got.get("sha1") or self.info(got["id"])["sha1"]) != sha1(data): raise ServiceError("Box's fingerprint of the file isn't ours, so it didn't arrive whole")
+        return got["id"]
 
-    def upload(self, folders, name, data: bytes, kind="image/jpeg") -> str:
-        def work(): return self._send("/upload/files/content", {"name": safe_name(name), "parent": {"id": self.folder(folders, make=True)}}, data, kind)
+    def upload(self, folders, name, data: bytes, kind="image/jpeg", taken=None) -> str:
+        """Add a file, and check Box's SHA-1 of it against ours."""
+        when = {"content_created_at": at} if (at := created(taken)) else {}
+        def work(): return self._send("/upload/files/content", {"name": safe_name(name), "parent": {"id": self.folder(folders, make=True)}, **when}, data, kind)
         try: return self._twice(work)
         except ServiceError as e:
             if e.status == 409: return self._same(e, data)

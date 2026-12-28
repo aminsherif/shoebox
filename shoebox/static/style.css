@@ -129,6 +129,7 @@ dialog img.big{max-width:100%;max-height:62vh;margin:0 auto;display:block;border
 .judge{background:var(--lid-edge);color:#fff;font-size:1rem}.judge .wrap{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-block:7px;position:relative;padding-right:60px}html[data-judge=off] .judge{display:none}
 .judge a{color:#fff;border:1px solid #9db8ad;border-radius:20px;padding:5px 13px;text-decoration:none}.judge a:hover{background:var(--fill)}.judge span{margin-left:auto;color:#dfe9e4}.judge :focus-visible{outline-color:var(--stamp)}
 .judge button,.judge button:hover{position:absolute;top:3px;right:14px;min-height:40px;width:40px;padding:0;border:0;background:none;color:#fff;font-size:1.5rem}
+.badge{border:1px solid currentColor;border-radius:12px;padding:1px 9px;font-weight:600;white-space:nowrap}.badge.live{color:var(--pine)}
 .good{color:var(--pine);font-weight:600}.bad{color:var(--rust);font-weight:600}
 textarea.file,.diff{font:400 .98rem/1.5 ui-monospace,Consolas,monospace}textarea.file{resize:vertical}
 .diff{margin:0;border:1px solid var(--line);border-radius:4px;background:var(--field);padding:6px 0;overflow-x:auto}.diff span{display:block;padding:0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.diff .add{background:var(--wash);color:var(--pine);font-weight:600}.diff .cut{background:var(--rust-wash);color:var(--rust)}

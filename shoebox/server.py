@@ -29,6 +29,7 @@ from .undo import Undo
 
 BOOT = secrets.token_hex(6)
 DAY = 86400
+BOX_LINK = '<a href="{}" target="_blank" rel="noopener noreferrer">Inspect real Box folder ↗</a>'      # config.py has checked the address
 
 
 def hash_passcode(code: str) -> str:
@@ -149,7 +150,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def home():
         page = (config.HERE / "static" / "index.html").read_text(encoding="utf-8")      # link previews need whole addresses, taken from the settings and never from the request
         here = "Running on Fly.io Sprites · No API keys on disk" if cfg.backend == "sprite" else "Practice run on one computer"
-        return Response(page.replace("{{site}}", cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name)).replace("{{here}}", here), mimetype="text/html")
+        return Response(page.replace("{{site}}", cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name)).replace("{{here}}", here).replace("{{box}}", BOX_LINK.format(cfg.public_box_url) if cfg.public_box_url else ""), mimetype="text/html")
 
     @app.get("/r/<token>")
     def review_page(token):

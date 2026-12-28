@@ -121,7 +121,7 @@ def test_an_edit_at_the_last_moment_is_not_lost(kit, monkeypatch):
 def test_box_down_and_undo_lose_no_years(kit):
     add = lambda who: kit.post(kit.owner, "/api/facts", kind="birth", who=who, year="1950").json
     kit.add(kit.owner); add("Almaz"); kit.box.broken = True; assert add("Sara")["papers"]["timeline"] == "waiting"; kit.add(kit.owner, 2); assert not kit.owner.get("/api/state").json["papers"]["record"] and set(facts(kit)) == {"Almaz", "Sara"}
-    kit.box.broken = False; assert kit.post(kit.owner, "/api/archive/retry").json["papers"] == {"timeline": "filed", "record": True} and "Sara" in tl(kit).read_text()
+    kit.box.broken = False; assert kit.post(kit.owner, "/api/archive/retry").json["papers"] == {"timeline": "filed", "record": True, "edited": []} and "Sara" in tl(kit).read_text()
     had = tl(kit).read_text(); t = kit.rewind(); kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]); assert facts(kit) == {} and tl(kit).read_text() == had      # Undo doesn't rewind Box
     assert "0 photos." in (top(kit) / papers.RECORD).read_text() and add("New")["papers"]["timeline"] == "changed"
     r = kit.post(kit.owner, "/api/timeline/sync").json; assert {c["who"] for c in r["changes"]} == {"Almaz", "Sara"}
@@ -172,8 +172,12 @@ def test_the_public_shelf(kit, clock):
     n = len(kit.box.log); assert get()["from"] is None and len(kit.box.log) == n; clock["now"] += 599; get(); assert len(kit.box.log) == n      # at most once in ten minutes
     clock["now"] += 2; r = get(); assert r["from"] == "Box" and len(r["ids"]) == 11 and "long-beach" not in r["ids"] and "secret" not in str(r) and r["read_at"]
     n = len(kit.box.log); kit.db.close(); kit.boot(); assert get()["from"] == "Box" and len(kit.box.log) == n                               # also after a restart
-    kit.box.broken = True; clock["now"] += 601; was = r["read_at"]; r = get(); assert r["from"] is None and not r["answered"] and len(r["ids"]) == 12 and r["read_at"] == was
-    kit.box.broken = False; get(); assert len(kit.box.log) == n; clock["now"] += 601; assert get()["from"] == "Box"
+    kit.box.broken = True; clock["now"] += 601; was = r["read_at"]; r = get(); assert r["from"] is None and not r["answered"] and r["read_at"] == was and (r["cached"], r["badge"], len(r["ids"])) == (True, "Cached snapshot", 11)      # what was there last time
+    kit.box.broken = False; get(); assert len(kit.box.log) == n; clock["now"] += 601; r = get(); assert (r["from"], r["badge"], r["cached"]) == ("Box", "Live Box", False)
+
+
+def test_a_box_that_never_answered_is_not_called_live(kit):
+    kit.box.broken = True; r = kit.guest.get("/api/samples").json; assert (r["from"], r["badge"], r["cached"], len(r["ids"])) == (None, "Cached snapshot", False, 12) and r["read_at"] is None
 
 
 def test_one_visitor_asks_and_the_others_do_not_wait(kit):

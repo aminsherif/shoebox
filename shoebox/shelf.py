@@ -128,13 +128,14 @@ class Shelf:
         self.db.run("insert or ignore into stored(archive,ref,folders,name,bytes,sha,at) values(?,?,?,?,?,?,?)", where, f"{where}:{id}", json.dumps(folders, ensure_ascii=False), name, size, sha, now())
         return f"{where}:{id}"
 
-    def upload(self, folders, name, data: bytes, kind="image/jpeg") -> str:
-        """Add one file under a name that is never used again, and return its reference. The same name twice is the same file."""
+    def upload(self, folders, name, data: bytes, kind="image/jpeg", taken=None) -> str:
+        """Add one file under a name that is never used again, and return its reference. The same name twice is the same file. `taken`
+        is for a dated photo: Box can keep that date too."""
         folders = [safe_name(f) for f in folders]; name = safe_name(name)
         had = self.db.one("select ref from stored where name=? order by archive limit 1", name)
         if had: return had["ref"]
         where = self.current()
-        if where == "box": id = self.box.upload(folders, name, data, kind)
+        if where == "box": id = self.box.upload(folders, name, data, kind, taken)
         elif where == "tigris":
             if self.used()["bytes"] + len(data) > self.cfg.tigris_max_bytes: raise Full("the free Tigris space is nearly used up", 507)
             id = "/".join((TOP, *folders, name)); self._count_call(); self.tigris.put(id, data, kind)
@@ -193,7 +194,8 @@ class Shelf:
                     folders = json.loads(f["folders"])
                     # A finished copy that no photo uses any more was corrected or undone.
                     if folders[0] == FINISHED and not self.db.one("select 1 from photos where finished_name=?", f["name"]): folders = [OLD]
-                    id = self.box.upload(folders, f["name"], data, {"pdf": "application/pdf", "json": "application/json", "png": "image/png", "webp": "image/webp"}.get(f["name"].rsplit(".", 1)[-1], "image/jpeg"))
+                    dated = self.db.one("select taken_at from photos where finished_name=?", f["name"]) or {}
+                    id = self.box.upload(folders, f["name"], data, taken=dated.get("taken_at"), kind={"pdf": "application/pdf", "json": "application/json", "png": "image/png", "webp": "image/webp"}.get(f["name"].rsplit(".", 1)[-1], "image/jpeg"))
                     if stop(): break
                     with self.db.tx():
                         ref = self._keep("box", id, folders, f["name"], len(data), hashlib.sha256(data).hexdigest())

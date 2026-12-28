@@ -8,6 +8,10 @@ if sys.argv[1:] == ["samples"]:
     from .samples import put_up
     sys.exit(put_up())
 
+if sys.argv[1:2] == ["sync"]:
+    from .rebuild import run
+    sys.exit(run(sys.argv[2:]))
+
 from .server import main
 
 main()

@@ -60,7 +60,7 @@ class Archive:
         raw = "raw." + EXT[data[:2]]
         (d / raw).write_bytes(data)                                # the capture, byte for byte
         (d / "table.jpg").write_bytes(imaging.to_jpeg(imaging.fit(img, VIEW), 85))
-        self.db.insert("photos", id=id, scope=scope, visitor=visitor, session_id=session, created_at=now(), raw_file=raw, raw_name=("demo:" + demo_id) if demo_id else raw,
+        self.db.insert("photos", id=id, scope=scope, visitor=visitor, session_id=session, created_at=now(), raw_file=raw, raw_name=("demo:" + demo_id) if demo_id else raw, raw_sha1=bx.sha1(data),
                        corners=json.dumps(found.corners), confidence=found.confidence)
         h, w = img.shape[:2]
         self.crop(id, found.corners)
@@ -295,6 +295,12 @@ class Archive:
             if n: seen.setdefault(n.casefold(), n)
         return date_from, date_to, when, metadata.clean(caption, 500), list(seen.values())
 
+    @staticmethod
+    def _comment(p, date_from, date_to):
+        """The note inside the finished file. A guess without AI has no clues worth keeping."""
+        where, id = split(p["box_raw"]) if p["box_raw"] else (None, None); g = json.loads(p["guess"] or "{}")
+        return metadata.comment(date_from, date_to, id if where == "box" else None, [] if g.get("how") == "rough" else g.get("clues") or [])
+
     def _finish(self, p, date_from, date_to, when, caption, people):
         """Make the finished file. Always a new name, so nothing is ever written over."""
         d = self.folder(p["id"])
@@ -302,7 +308,7 @@ class Archive:
         name = f"{date_from}{'_to_' + date_to if date_to else ''}_{title}_{stamp()}.jpg"
         out = self.render(p, json.loads(p["corners"]), p["turn"], p["clean"])
         f = d / name; f.write_bytes(imaging.to_jpeg(out, 94))
-        try: metadata.write(f, date_from, date_to, caption, people)
+        try: metadata.write(f, date_from, date_to, caption, people, self._comment(p, date_from, date_to))
         except Exception: f.unlink(missing_ok=True); raise
         (d / "view.jpg").write_bytes(imaging.to_jpeg(imaging.fit(out, VIEW), 88)); (d / "thumb.jpg").write_bytes(imaging.to_jpeg(imaging.fit(out, 480), 85))
         return dict(date_from=date_from, date_to=date_to, taken_at=when, decade=f"{int(when[:4]) // 10 * 10}s", caption=caption, people=json.dumps(people, ensure_ascii=False),
@@ -362,13 +368,15 @@ class Archive:
                 n = f"{p['created_at'][:10]}_raw_{id}"
                 b = self.box.upload([bx.RAW], f"{n}.{p['raw_file'].split('.')[-1]}", (d / p["raw_file"]).read_bytes())
                 for f in d.glob("back.*"): self.box.upload([bx.RAW], f"{n}_back{f.suffix}", f.read_bytes())
+                # Only now is its ID in Box known. It goes into the finished copy, which hasn't been sent yet and never changes after that.
+                if not p["box_finished"]: metadata.recomment(d / p["finished_file"], self._comment({**p, "box_raw": b}, p["date_from"], p["date_to"]))
                 self.db.update("photos", id, box_raw=b)
             if not p["box_finished"]:
-                b = self.box.upload([bx.FINISHED, p["decade"]], p["finished_name"], (d / p["finished_file"]).read_bytes())
+                b = self.box.upload([bx.FINISHED, p["decade"]], p["finished_name"], (d / p["finished_file"]).read_bytes(), taken=p["taken_at"])
                 with self.db.tx():
                     self.db.update("photos", id, box_finished=b, box_error=None)
                     self.db.run("update history set box_finished=? where photo_id=? and finished_name=?", b, id, p["finished_name"])
-        except (ServiceError, KeyError, ValueError, IndexError) as e:
+        except (ServiceError, KeyError, ValueError, IndexError, RuntimeError) as e:
             print("filing:", e, flush=True); self.db.update("photos", id, box_error="waiting")
 
     def waiting(self): return [r["id"] for r in self.db.all("select id from photos where scope='family' and status='saved' and box_finished is null")]
@@ -383,7 +391,7 @@ class Archive:
 
     def record(self, p, facts=None):
         """A few plain lines on how this photo got its date."""
-        g = json.loads(p["guess"]) if p["guess"] else None; out = [told(g, g["by"])] if g else ["You gave the date. Nothing was guessed."]
+        g = json.loads(p["guess"]) if p["guess"] else None; out = [g["why"]] if g and g.get("why") else [told(g, g["by"])] if g else ["You gave the date. Nothing was guessed."]
         lines = self.check(p, p["date_from"], p["date_to"], json.loads(p["people"]), p["caption"], facts)["lines"]
         return out + ["Rule check: " + " ".join(x["text"] for x in lines), "No face was redrawn. " + ("Only colour and contrast were lifted." if p["clean"] else "The print was only straightened."),
                       f"Written into the file and read back: {p['taken_at'][:10].replace(':', '-')}."]

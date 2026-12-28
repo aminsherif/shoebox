@@ -40,11 +40,12 @@ class FakeBox(Fake):
         if m == "POST" and path.startswith("/upload/files/"):
             about, data = json.loads(re.search(rb'name="attributes"\r\n\r\n(.*?)\r\n--', b, re.S)[1]), re.search(rb'name="file".*?\r\n\r\n(.*)\r\n--shoebox', b, re.S)[1]
             assert b.index(b'"attributes"') < b.index(b'name="file"')
+            if about.get("content_created_at", "1970") < "1970": return 400, {"code": "bad_request", "message": "Timestamp is before the Unix epoch"}      # as Box's guide says
             if path == "/upload/files/content":
                 if self.lost: self.lost = False; return 404, {"code": "not_found"}
                 for i, f in self.files.items():
                     if (f["name"], f["parent"]) == (about["name"], about["parent"]["id"]): return 409, {"code": "item_name_in_use", "context_info": {"conflicts": self.about(i)}}
-                id = f"f{len(self.files) + 1}"; self.files[id] = {"name": about["name"], "parent": about["parent"]["id"], "data": data, "etag": 0}; return 201, {"entries": [self.about(id)]}
+                id = f"f{len(self.files) + 1}"; self.files[id] = {"name": about["name"], "parent": about["parent"]["id"], "data": data, "etag": 0, "made": about.get("content_created_at")}; return 201, {"entries": [self.about(id)]}
             id = path.split("/")[3]; f = self.files[id]
             if self.seen[-1][2].get("If-Match") != str(f["etag"]): return 412, {"code": "precondition_failed"}
             f.update(data=data, etag=f["etag"] + 1); return 201, {"entries": [self.about(id)]}
@@ -86,6 +87,21 @@ def test_box_reads_and_replaces(realbox):
     for bad in ("../../folders/0", "1/content?x=", "", "a b"):
         with pytest.raises(gateway.ServiceError): b.info(bad)
     assert len(f.seen) == n                                                                             # a strange ID never becomes an address
+
+
+def test_box_gets_the_real_date_but_never_one_before_1970(realbox):
+    f, b = realbox; made = lambda name, taken: f.files[b.upload(["Finished"], name, name.encode(), taken=taken)]["made"]
+    assert made("a", "1984:08:14 12:00:00") == "1984-08-14T12:00:00Z" and made("b", "1970:01:01 12:00:00") == "1970-01-01T12:00:00Z"
+    n = len(f.seen); assert made("c", "1969:12:31 12:00:00") is None and made("d", "1936:07:01 12:00:00") is None and made("e", None) is None and len(f.seen) == n + 3      # left out, not refused and sent again
+    assert all(b'"content_created_at"' not in s[3] for s in f.seen[n:])
+    assert b._send("/upload/files/content", {"name": "x", "parent": {"id": "77"}}, b"x", "text/plain") and box.created("1970:01:01 00:00:00") == "1970-01-01T00:00:00Z"
+    with pytest.raises(gateway.ServiceError): b._send("/upload/files/content", {"name": "y", "parent": {"id": "77"}, "content_created_at": "1969-12-31T12:00:00Z"}, b"x", "text/plain")
+
+
+def test_a_file_that_did_not_arrive_whole_is_not_called_filed(realbox, monkeypatch):
+    f, b = realbox; about = f.about; monkeypatch.setattr(f, "about", lambda id: {**about(id), "sha1": "0" * 40})
+    with pytest.raises(gateway.ServiceError, match="didn't arrive whole"): b.upload(["Finished"], "a.jpg", b"x")
+    monkeypatch.setattr(f, "about", lambda id: {k: v for k, v in about(id).items() if k != "sha1"} if f.seen[-1][0] == "POST" else about(id)); assert b.upload(["Finished"], "b.jpg", b"x")      # asked for, if the answer leaves it out
 
 
 def test_box_is_refused_on_a_copy(monkeypatch):

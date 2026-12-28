@@ -81,7 +81,7 @@ def test_everything_moves_to_box_later(kit):
 def test_a_move_that_stops_half_way_goes_on_later(kit, monkeypatch):
     for n in (1, 2, 3): kit.add(kit.owner, n)
     kit.connect_box(); up = kit.box.upload; n = []
-    def flaky(f, name, data, kind="image/jpeg"):
+    def flaky(f, name, data, kind="image/jpeg", taken=None):
         n.append(name)
         if len(n) == 2: up(f, name, data, kind); raise ServiceError("no answer")                       # Box took it, but the answer got lost
         if 3 <= len(n) <= 4: raise ServiceError("no answer")

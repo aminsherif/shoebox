@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prove on the live site that Grandma's copy can't use Gemini, Tigris or Box, and that an Undo leaves the originals in Box alone.
+# Prove on the live site that Grandma's copy can't use Gemini, Tigris or Box, that an Undo leaves the originals in Box alone,
+# and that Fly.io's deny-all network policy keeps both Sprites off the outside internet.
 # Keeps the log.
 #   bash scripts/prove.sh
 # Uses her copy if there is one, and leaves it alone. If there is none, it makes one and removes it at the end. No photo is scanned or
@@ -74,8 +75,21 @@ for K in gemini tigris box; do
   if [[ $C1 == "$WANT" && $C2 == 4* && $WANT$C2 != 404404 ]]; then pass "$K: the main Sprite gets $C1, the copy gets $C2"; else fail "$K: the main Sprite got ${C1:-no answer}, the copy got ${C2:-no answer}"; fi
 done
 note "        Both Sprites carry the label \"$LABEL\", so a connector that let that label in would have let the copy in too."
-N=$(code "$REVIEW" https://example.com/)
-[[ $N == [23]* ]] && note "  note  the copy can still reach the ordinary internet. Fly.io lets only an account token change that, and Shoebox keeps none" || note "  note  the copy could not reach the ordinary internet (${N:-no answer})"
+note "The outside internet, blocked by Fly.io itself"
+# Fly.io enforces the network policy outside the Sprite, and a Sprite can only read it. deny_all: the policy is the one rule "deny *".
+deny_all() { local j; j=$(printf '%s' "$1" | tr -d '[:space:]'); [[ $j == '{"rules":[{"action":"deny","domain":"*"}]}' || $j == '{"rules":[{"domain":"*","action":"deny"}]}' ]]; }
+policy() { sp network-policy show "$1" -o "$ORG" --json 2>/dev/null || true; }
+NET=true; net_ok() { pass "$@"; }; net_fail() { fail "$@"; NET=false; }
+P=$(policy "$MAIN"); deny_all "$P" && net_ok "$MAIN has a deny-all network policy (deny *), so it can reach no outside website" || net_fail "$MAIN does not have the deny-all network policy (deny *). Set it with: $FLY sprites network-policy set $MAIN -o $ORG --file with the one rule deny *"
+for S in "$MAIN" "$REVIEW"; do
+  N=$(code "$S" https://example.com/); WHO=$([ "$S" = "$MAIN" ] && echo "the main Sprite" || echo "the copy")
+  [[ $N == 000 || -z $N ]] && net_ok "$WHO cannot reach the ordinary internet (example.com gave no answer)" || net_fail "$WHO reached the ordinary internet (example.com answered $N)"
+done
+E=$(on "$MAIN" sprite-env policy network set '{"rules":[{"domain":"*","action":"deny"}]}' 2>&1 || true)   # the same rule again, so nothing changes even if it were let through
+[[ $E == *403* && $E == *network_policy_read_only* ]] && net_ok "from inside $MAIN, changing the network policy is refused (403 network_policy_read_only)" || net_fail "from inside $MAIN, changing the network policy was not refused with 403 network_policy_read_only"
+P=$(policy "$MAIN"); deny_all "$P" || net_fail "$MAIN no longer has the deny-all network policy (deny *)"
+P=$(policy "$REVIEW"); deny_all "$P" && net_ok "the copy, $REVIEW, inherits the deny-all network policy (deny *) from $MAIN" || net_fail "the copy, $REVIEW, does not have the deny-all network policy (deny *)"
+CODES="$CODES, \"network\": {\"deny_all\": $NET}"
 [ $FAILED = 0 ] && note "Result: passed" || note "Result: FAILED"
 
 cp "$T" "$LOG"; printf '{"at": "%s", "passed": %s, "copy": "%s"%s}\n' "$AT" "$([ $FAILED = 0 ] && echo true || echo false)" "$REVIEW" "$CODES" > demo/safety-proof.json

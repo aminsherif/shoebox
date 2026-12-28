@@ -1,4 +1,4 @@
-# Shared by deploy.sh, smoke.sh and refresh_demo.sh.
+# Shared by the other scripts here.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'        # keeps Git Bash on Windows from rewriting /home/... paths
@@ -29,3 +29,14 @@ real_org() {
   ok "your organization's real name is $SITE_ORG"
 }
 field() { sed -nE "s/.*\"$1\": ?\"?([^\",}]*)\"?.*/\1/p" | head -n1; }                                         # one plain value out of JSON
+
+# Talking to the live page as its owner. These need $U, the page's address, and $JAR, a file for cookies.
+EMPTY='{}'
+get()  { curl -sS -m 90 -b "$JAR" -c "$JAR" "$U$1" || true; }
+post() { curl -sS -m 170 -b "$JAR" -c "$JAR" -H 'X-Shoebox: 1' -H 'Content-Type: application/json' -d "${2-$EMPTY}" "$U$1" || true; }
+sign_in() {
+  CODE="${SHOEBOX_PASSCODE:-}"; [ -n "$CODE" ] || { read -rsp "  Owner passcode from deploy.sh: " CODE; echo; }
+  [[ $(get /api/health) == *main* ]] || die "Shoebox is not answering at $U. Run scripts/deploy.sh first."
+  [[ $(printf '{"passcode":"%s"}' "$CODE" | curl -sS -b "$JAR" -c "$JAR" -H 'X-Shoebox: 1' -H 'Content-Type: application/json' -d @- "$U/api/login") == *true* ]] || die "That passcode was not accepted."
+  ok "signed in"
+}

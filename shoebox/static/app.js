@@ -27,22 +27,25 @@ function draw() {
     ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
   );
   if (all.length) $('#box').querySelectorAll('.divider').forEach((e, i) => e.style.marginTop = i ? '62px' : '70px');
+  const on = S.sprite, both = on.connected.join(' and ');
+  $('#sprite').hidden = !on.own; if (on.own) $('#sprite').textContent = `This page runs on its own Sprite, a small Fly.io computer that sleeps when nobody is here${on.spend ? ` and stops at $${on.spend} a month` : ''}. ${both ? `Connected: ${both}. Their keys are kept outside the Sprite, never on it.` : 'No service is connected right now. Keys are kept outside the Sprite, never on it.'}`;
   things(); foot();
 }
 
 const print = (p, i) => h('button.print', { style: `--tilt:${[-.9, .6, -.3, 1][i % 4]}deg`, onclick: () => look(p) },
   h('div.pic', {}, h('img', { src: p.thumb, alt: p.caption || 'Photo with no caption', loading: 'lazy' })), h('div.when', {}, cap(p.date)), h('div.cap', {}, p.caption || 'No caption yet'),
   p.people.length > 0 && h('div.who', {}, p.people.join(', ')), p.scope === 'family' && !p.in_box && h('div.wait', {}, `Waiting to go to ${shelf()}`));
+const record = p => p.record?.length > 0 && h('ul.clues.soft', { ariaLabel: 'How this photo got its date' }, p.record.map(l => h('li', {}, l)));
 const cap = t => t[0].toUpperCase() + t.slice(1);
 
 function look(p) {
   const d = $('#look'), x = () => d.close();
   const inside = h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, cap(p.date)), h('button', { onclick: x }, 'Close')), h('img.big', { src: p.view, alt: p.caption || '' }));
-  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself')));
+  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), record(p), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself')));
   else {
     const when = dateFields(p), who = nameFields(p.people, S.names || []), words = captionField({ value: p.caption }).el, past = h('div');
     const save = h('button.main', { onclick: () => busy(save, async () => { await api(`/api/photo/${p.id}/edit`, { ...when.get(), caption: words.value, people: who.get() }); x(); toast('Saved as a new copy. The old one is kept.'); await load(); }, 'Writing the file') }, 'Save the correction');
-    inside.append(when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save, h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'), p.box_link && h('a.btn', { href: p.box_link, target: '_blank', rel: 'noopener' }, 'Open in Box'),
+    inside.append(record(p), when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save, h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'), p.box_link && h('a.btn', { href: p.box_link, target: '_blank', rel: 'noopener' }, 'Open in Box'),
       h('button.quiet', { onclick: async () => { const l = await api(`/api/photo/${p.id}/history`); fill(past, h('ul', {}, l.map(v => h('li', {}, `${v.why} on ${new Date(v.at).toLocaleString()}: ${v.date}. ${v.caption}`)))); } }, 'Show its history')), past);
   }
   d.replaceChildren(inside); d.showModal();
@@ -119,10 +122,13 @@ function details(scan, pts) {
   const recrop = () => api(`/api/scan/${scan.id}/crop`, { corners: pts, turn, clean }).then(show);
   const rot = h('button', { onclick: () => busy(rot, () => { turn = (turn + 90) % 360; return recrop(); }) }, 'Turn it'), fade = h('input', { type: 'checkbox', checked: true, onchange: () => { clean = fade.checked; recrop().catch(e => toast(e.message)); } });
   const backNote = h('span.soft'), sendBack = async b => { try { const f = new FormData(); f.append('back', await shrink(b), 'back.jpg'); await api(`/api/scan/${scan.id}/back`, f); scan.has_back = true; backNote.textContent = 'I have the back.'; if (guess?.need_back && !gem.disabled) gem.click(); } catch (e) { toast(e.message); } }, bf = pick(sendBack);
-  const when = dateFields(), who = nameFields([], S.names || []), { el: words, set: setWords } = captionField({ placeholder: 'What is happening here?' }), answer = h('div.stack'), rest = h('div.stack', { hidden: true });
+  const rule = h('div.stack', { style: 'gap:8px', role: 'status' }); let soon;           // the fixed rules look again whenever a year or a name changes
+  const recheck = () => { clearTimeout(soon); soon = setTimeout(async () => { const d = when.get(); if (!/^\d{4}/.test(d.date_from)) return fill(rule); try { const c = await api(`/api/scan/${scan.id}/check`, { ...d, people: who.chosen(), caption: words.value }); fill(rule, c.lines.filter(l => l.kind !== 'ok').map(l => h('p.say', { className: l.kind === 'clash' ? 'say warn' : 'say' }, l.text, l.year && h('button.quiet', { style: 'min-height:0;padding-block:0;margin-left:0', onclick: () => when.set(String(l.year)) }, `Use ${l.year}`))), c.narrow && h('button', { onclick: () => when.set(String(c.narrow[0]), String(c.narrow[1])) }, `Use ${c.narrow[0]} to ${c.narrow[1]}`)); } catch { fill(rule); } }, 350); };
+  const when = dateFields(), who = nameFields([], S.names || [], recheck), { el: words, set: setWords } = captionField({ placeholder: 'What is happening here?' }), answer = h('div.stack'), rest = h('div.stack', { hidden: true });
   const band = h('div.band'), LO = 1840, HI = new Date().getFullYear(), at = y => (Math.min(HI, Math.max(LO, y)) - LO) / (HI - LO) * 100;
   const years = h('div.years', { ariaHidden: 'true' }, h('div.rule'), [1840, 1880, 1920, 1960, 2000].map(y => h('div.tick', { style: `left:${at(y)}%` }, h('b', { style: y === 1840 ? 'left:0;transform:none' : '' }, y))), band);
   when.el.addEventListener('change', () => { const d = when.get(), a = parseInt(d.date_from), b = parseInt(d.date_to || d.date_from); if (a > 1800 && b >= a) { band.style.left = at(a) + '%'; band.style.width = at(b) - at(a) + '%'; } });
+  when.el.addEventListener('change', recheck); words.addEventListener('change', recheck);
   const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why), s.place && closer(s, scan.sent || `/photo/${scan.id}/${s.side === 'back' ? 'back-view' : 'plain'}.jpg?s=${asked}`));
   const follow = l => { for (const s of l.slice(did.children.length)) did.append(step(s)); };          // each step shows up as Gemini takes it
   const ask = async ai => {
@@ -131,11 +137,13 @@ function details(scan, pts) {
     const watch = async () => { while (going) { await new Promise(r => setTimeout(r, 600)); if (going) await api(`/api/scan/${scan.id}/steps`).then(r => going && follow(r.steps)).catch(() => { }); } }; watch();
     try { guess = await api(`/api/scan/${scan.id}/date`, { ai }); } finally { going = false; rough.disabled = false; }
     did.replaceChildren(); follow(guess.steps || []); const back = guess.need_back && !scan.sample && !scan.has_back;
-    if (guess.exact) when.set(guess.exact); else when.set(String(guess.from), String(guess.to));
     if (guess.caption && !words.value) setWords(guess.caption);
+    const less = !guess.exact && guess.check.narrow;                                 // what the rules leave of the range
+    if (guess.exact) when.set(guess.exact); else when.set(...(less || [guess.from, guess.to]).map(String));
     if (guess.how !== 'rough') rough.hidden = true;                                  // a rough guess has nothing to add to a real answer
     const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
-    fill(answer, [guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))),
+    const why = less && h('p', {}, `Rule check: ${guess.check.lines.filter(l => l.kind === 'narrow').map(l => l.text).join(' ')} So I put in ${less[0] === less[1] ? less[0] : `${less[0]} to ${less[1]}`}.`);
+    fill(answer, [guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),
         guess.question && h('p', {}, `Worth asking your family: ${guess.question}`), guess.question && S.owner && h('p.soft', {}, 'Save a range of years and Grandma will see this on her page.'))]);
     rest.hidden = false; save.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -144,7 +152,7 @@ function details(scan, pts) {
   const gem = h('button.main', { disabled: !scan.sample, onclick: () => busy(gem, () => ask(true), 'Working it out') }, scan.sample ? 'When was it taken?' : 'Ask Gemini'), rough = h('button', { onclick: () => busy(rough, () => ask(false)) }, 'Guess without AI'), known = h('button.quiet', { onclick: () => { rest.hidden = false; when.el.querySelector('input').focus(); } }, 'I know the date');
   const consent = scan.sample ? h('p.soft', {}, 'This sample’s answer was saved earlier, so nothing is sent anywhere.') : h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send this photo to Google’s Gemini to date it${S.owner ? ', with the family names, captions and dates saved here' : ''}. It uses the free tier, and Google may use what is sent to improve its products.`));
   const save = h('button.main', { onclick: () => busy(save, async () => { const p = await api(`/api/scan/${scan.id}/save`, { ...when.get(), caption: words.value, people: who.get() }); done(p); load().catch(() => { }); }, 'Writing the date into the file') }, 'Put it in the box');
-  rest.append(years, when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save));
+  rest.append(years, when.el, rule, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save));
   put(top('When was this?', over()), h('div.two', {}, h('div.stack', {}, h('div.view', {}, pic), h('div.row', {}, rot, h('label.row', { style: 'font-weight:400' }, fade, 'Lift faded colours')), h('p.soft', {}, 'This changes colour and contrast only. It never redraws a face.')),
     h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, rough, known), answer, rest))); jump();
 }
@@ -159,7 +167,7 @@ function done(p) {
   const [y, m, d] = p.date_from.split('-'), film = p.date_to ? p.date_from.slice(0, 4) + '-' + p.date_to.slice(2, 4) : m && d ? `${y.slice(2)} ${+m} ${+d}` : y, now = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   const where = p.scope === 'family' ? (p.in_box ? `Filed in ${p.archive} under ${p.decade}. The untouched capture is there too.` : S.archive.name ? `It’s safe here, and waiting to go to ${S.archive.name}.` : 'It’s safe here. No archive is connected yet, so it waits.') : p.box === 'full' ? 'Yours to download. The visitors’ folder in the archive is full, so it wasn’t copied there.' : p.box === 'filed' ? `Yours to download. A copy went to the visitors’ folder in the owner’s ${p.archive}${p.archive === 'Tigris' ? ' storage' : ''}.` : 'Yours to download.';
   put(top('It’s in the box'), h('div.two', {}, h('div', {}, h('div.stamped', {}, h('img', { src: p.view, alt: p.caption || 'The finished photo' }), h('span.stamp', { ariaHidden: 'true' }, film))),
-    h('div.stack', {}, h('div.was', {}, h('div', {}, h('span', {}, 'A scanning app says'), h('s', {}, now)), h('div.found', {}, cap(p.date))), h('p', {}, 'That date and your caption are now inside the file, where Windows and Google Photos look for them. The stamp is only drawn on this page.'), h('p.soft', {}, where),
+    h('div.stack', {}, h('div.was', {}, h('div', {}, h('span', {}, 'A scanning app says'), h('s', {}, now)), h('div.found', {}, cap(p.date))), h('p', {}, 'That date and your caption are now inside the file, where Windows and Google Photos look for them. The stamp is only drawn on this page.'), h('p.soft', {}, where), record(p),
       h('div.row', {}, h('button.main', { onclick: start }, 'Scan another'), h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'))))); jump();
 }
 
@@ -188,10 +196,26 @@ function things() {
       S.waiting > 0 && h('p.say.warn', {}, `${S.waiting} waiting to go to ${shelf()}. ${{ space: 'The free space in Tigris is nearly used up. ', requests: 'This month’s free Tigris requests are nearly used up. ' }[S.archive.name === 'Tigris' && S.archive.full] || ''}`, h('button.quiet', { onclick: async e => busy(e.target, async () => { const w = (await api('/api/archive/retry', {})).waiting; toast(!w ? 'All filed.' : S.archive.name ? `${S.archive.name} didn’t take them all. They are still safe here.` : 'No archive is connected yet. They are still safe here.'); load(); }) }, 'Try now'))),
     h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, r ? (r.mode === 'fork' ? 'She has her own copy of this computer, with no way into your archive. Nothing changes here until you say so.' : r.why) : 'Send her a link to her own copy of this computer. She can fix names and dates without touching yours.'), r && h('a.link', { href: url, target: '_blank', rel: 'noopener' }, url),
       h('div.row', {}, r && h('button', { onclick: () => navigator.clipboard.writeText(url).then(() => toast('Link copied.')) }, 'Copy link'), r?.mode === 'fork' && pull, r ? h('button.quiet', { onclick: e => { if (confirm('End the link and remove the copy? Fixes you haven’t fetched will be lost.')) busy(e.target, async () => { await api('/api/review/close', {}); await load(); }); } }, 'End the link') : grandma)),
-    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.archive ? `Saved to ${a.archive} too.` : 'The archive didn’t take it, so it’s only here.'}`))),
-    S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
+    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.archive ? `Saved to ${a.archive} too.` : 'The archive didn’t take it, so it’s only here.'}`)), weekly(), familyYears(), remembers()),
+    S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), S.fixes.some(f => f.review_id !== 'again') && h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, h('input', { type: 'checkbox', checked: again, onchange: e => again = e.target.checked }), h('span', {}, 'After I accept, let Gemini look again at up to three similar photos. One request, with their dates, names and captions, and no pictures. Google may use what is sent.')), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
 }
-let copied = false;
+let copied = false, again = false;
+function weekly() {
+  const q = S.questions, b = h('button', { disabled: !S.family.length, onclick: () => busy(b, async () => { const r = await api('/api/weekly', {}); toast(r.items.length ? `${r.items.length} question${r.items.length === 1 ? '' : 's'} ready for Grandma.` : 'Nothing left to ask. Every photo has a year, or was asked about already.'); await load(); }, 'Looking through the box') }, 'Run it now');
+  return h('div', {}, h('h3', {}, 'Questions for Grandma'), h('p', {}, 'Shoebox picks up to three photos it is still unsure about: once a week if the schedule is on, or when you press the button. They come first when you next make her link. This uses no Gemini.'),
+    q && h('p.soft', {}, `Last run ${clock(q.at)}, ${q.by === 'schedule' ? 'by itself' : 'by you'}.${q.sent ? ` ${q.sent} went along with her link.` : q.items.length ? '' : ' Nothing to ask.'}`), q?.items.length > 0 && h('ul.clues', {}, q.items.map(i => h('li', {}, i.question, ' ', h('span.soft', {}, S.family.find(p => p.id === i.id)?.date || '')))), h('div.row', {}, b));
+}
+function familyYears() {
+  const kind = h('select', { ariaLabel: 'What happened' }, h('option', { value: 'birth' }, 'Born'), h('option', { value: 'wedding' }, 'Wedding')), who = h('input', { maxLength: 80, autocomplete: 'off' }), year = h('input', { inputMode: 'numeric', maxLength: 4, autocomplete: 'off' });
+  const change = async (url, b) => { try { await api(url, b); await load(); } catch (e) { toast(e.message); } };
+  return h('div', {}, h('h3', {}, 'Family years'), h('p', {}, 'Shoebox checks every date against these. They are never sent to Gemini.'), S.memory.facts.length > 0 && h('ul.clues', {}, S.memory.facts.map(f => h('li', {}, `${f.who}, ${f.kind === 'birth' ? 'born' : 'wedding'} ${f.year} `, h('button.quiet', { style: 'min-height:0;padding-block:0;margin-left:0', ariaLabel: `Remove ${f.who}, ${f.year}`, onclick: () => change(`/api/facts/${f.id}/remove`, {}) }, 'Remove')))),
+    h('form.stack', { onsubmit: e => { e.preventDefault(); change('/api/facts', { kind: kind.value, who: who.value, year: year.value }); } }, kind, h('label', {}, 'Name ', h('span.hint', {}, '(for a wedding: Sara and Abebe)'), who), h('label', {}, 'Year', year), h('div.row', {}, h('button', {}, 'Add it'))));
+}
+function remembers() {
+  const m = S.memory;
+  return h('div', {}, h('h3', {}, 'What Shoebox remembers'), h('p', {}, `${m.dated} photo${m.dated === 1 ? '' : 's'} dated${m.unsure ? `, ${m.unsure} still between two years` : ''}.`), h('p', {}, S.names.length ? `Names: ${S.names.join(', ')}.` : 'No names yet.'),
+    m.learned.length ? h('details', {}, h('summary', {}, `What it learned from ${S.corrections} correction${S.corrections === 1 ? '' : 's'}`), h('ul.clues', {}, m.learned.map(c => h('li', {}, `${cap(c.print)}: guessed ${c.guessed}, really ${c.really}${c.caption ? `. ${c.caption}` : ''}`)))) : h('p.soft', {}, 'Nothing corrected yet.'));
+}
 async function copyToBox(p) {                               // Box was connected after Tigris was used: bring everything over, once per visit
   const again = h('button.quiet', { onclick: () => { copied = false; copyToBox(p); } }, 'Try again'); p.style.marginBottom = '20px';
   try {
@@ -201,10 +225,10 @@ async function copyToBox(p) {                               // Box was connected
   } catch (e) { p.hidden = false; fill(p, e.message, ' ', again); }
 }
 const clock = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const decide = (b, ids, accept) => busy(b, async () => { await api('/api/review/decide', { ids, accept }); toast(accept ? 'Done. The files have the new dates.' : 'Left as it was.'); await load(); });
+const decide = (b, ids, accept) => busy(b, async () => { const r = await api('/api/review/decide', { ids, accept, ai: again }); toast(!accept ? 'Left as it was.' : ['Done. The files have the new dates.', r.suggested && `I looked again at similar photos, and have ${r.suggested} suggestion${r.suggested === 1 ? '' : 's'} for you.`, r.note].filter(Boolean).join(' ')); await load(); });
 function fixRow(f) {
   const span = x => x.date_to ? `${x.date_from} to ${x.date_to}` : x.date_from, line = (a, b) => a === b ? null : h('div', {}, h('del', {}, a || 'nothing'), ' ', h('ins', {}, b || 'nothing'));
-  return h('div.fix', {}, h('img', { src: f.photo.thumb, alt: f.photo.caption }), h('div', {}, h('b', {}, f.who || 'A relative'), line(span(f.photo), span(f)), line(f.photo.caption, f.caption), line(f.photo.people.join(', '), f.people.join(', ')), f.note && h('p', { style: 'font-family:var(--hand)' }, '“' + f.note + '”')),
+  return h('div.fix', {}, h('img', { src: f.photo.thumb, alt: f.photo.caption }), h('div', {}, h('b', {}, f.review_id === 'again' ? 'Shoebox looked again' : f.who || 'A relative'), line(span(f.photo), span(f)), line(f.photo.caption, f.caption), line(f.photo.people.join(', '), f.people.join(', ')), f.note && h('p', { style: 'font-family:var(--hand)' }, '“' + f.note + '”')),
     h('div.row', {}, h('button.main', { onclick: e => decide(e.target, [f.id], true) }, 'Accept'), h('button', { onclick: e => decide(e.target, [f.id], false) }, 'Dismiss')));
 }
 function foot() {

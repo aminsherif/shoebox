@@ -114,6 +114,12 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
             return f(*a, **k)
         return inner
 
+    seen = {"until": 0, "ai": False}
+    def running_on():
+        """For the quiet line on the front page. Whether Gemini is connected may be half a minute old, as it is for the archive."""
+        if time.monotonic() > seen["until"]: seen.update(ai=ai.ready(), until=time.monotonic() + 30)
+        return {"own": cfg.backend == "sprite", "connected": (["Gemini"] if seen["ai"] else []) + ([box.name()] if box.name() else []), "spend": cfg.spend}
+
     def body():
         b = request.get_json(silent=True)
         if not isinstance(b, dict): raise Refused("I didn't understand that.", 400)
@@ -132,7 +138,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     # ---- pages ----------------------------------------------------------------------------------------------------
 
     @app.get("/")
-    def home(): return send_file(config.HERE / "static" / "index.html")
+    def home():
+        page = (config.HERE / "static" / "index.html").read_text(encoding="utf-8")      # link previews need whole addresses, taken from the settings and never from the request
+        return Response(page.replace("{{site}}", cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name)), mimetype="text/html")
 
     @app.get("/r/<token>")
     def review_page(token):
@@ -143,7 +151,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def try_grandma(): return send_file(config.HERE / "static" / "review.html")
 
     @app.get("/api/try/grandma")
-    def try_grandma_photos(): return jsonify(photos=demo.for_grandma(), names=[], can_fix=True, sample=True)
+    def try_grandma_photos(): return jsonify(photos=demo.for_grandma(), names=[], can_fix=True, sample=True, proof=demo.proof())
 
     @app.get("/static/<path:name>")
     def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
@@ -152,6 +160,11 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def demo_file(kind, id):
         if kind not in ("thumb", "photo", "table"): raise Refused("No such picture.", 404)
         return send_file(cfg.demo / kind / f"{demo.get(id)['id']}.jpg", max_age=DAY)
+
+    @app.get("/demo/safety-proof.log")
+    def demo_proof():
+        if not demo.proof(): raise Refused("There is no saved proof yet.", 404)
+        return send_file(cfg.demo / "safety-proof.log", mimetype="text/plain")
 
     @app.get("/demo/album.pdf")
     def demo_album(): return send_file(cfg.demo / "album.pdf", max_age=3600)
@@ -184,12 +197,12 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     @app.get("/api/state")
     def state():
         if time.time() - db.get("swept", 0) > 3600: archive.sweep()
-        out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()},
+        out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(),
                "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", "")))}}
         if g.owner:
             cfg.load_platform()
             r = db.get("review")
-            out.update(family=archive.cards("family"), names=archive.names(), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
+            out.update(family=archive.cards("family"), names=archive.names(), memory=archive.memory(), questions=db.get("questions"), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
                        review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode())
             out["archive"] = box.status()
             out["ai"]["left"] = cfg.owner_ai_per_day - db.used("ai-owner", "")
@@ -239,6 +252,12 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def date(id):
         mine(id); return jsonify(archive.date(id, body().get("ai") is True, None if g.owner else (g.visitor, address())))
 
+    @app.post("/api/scan/<id>/check")
+    def check(id):
+        """The fixed rules again, whenever a year or a name is changed on the page."""
+        p = mine(id); b = body(); v = archive._checked(b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])
+        return jsonify(archive.check(p, v[0], v[1], v[4], v[3]))
+
     @app.get("/api/scan/<id>/steps")
     def steps(id): mine(id); return jsonify(steps=list(archive.steps.get(id, [])))
 
@@ -266,8 +285,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def archive_state(): return jsonify(box.status())
 
     def copy_job():
-        machine.awake(10)
-        try: box.copy_to_box(stop=lambda: undo.busy)
+        try:
+            with machine.held(): box.copy_to_box(stop=lambda: undo.busy)
         except Exception as e: print("copy to box:", repr(e), flush=True)
 
     @app.post("/api/archive/copy")
@@ -318,7 +337,27 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def review_decide():
         b = body(); ids = [i for i in b.get("ids", []) if isinstance(i, int)]
         if b.get("accept") and ids: undo.ensure()
-        return jsonify(done=review.decide(ids, bool(b.get("accept"))))
+        with machine.held():
+            done, before = review.decide(ids, bool(b.get("accept")))
+            return jsonify(done=done, **(archive.look_again(before, b.get("ai") is True) if before else {"suggested": 0, "note": None}))
+
+    # ---- what it remembers, and the weekly check ------------------------------------------------------------------
+
+    @app.post("/api/facts")
+    @owner_only
+    def fact_add(): b = body(); archive.add_fact(b.get("kind"), b.get("who"), b.get("year")); return jsonify(facts=archive.facts())
+
+    @app.post("/api/facts/<int:id>/remove")
+    @owner_only
+    def fact_remove(id): db.run("delete from facts where id=?", id); return jsonify(facts=archive.facts())
+
+    @app.post("/api/weekly")
+    def weekly():
+        """Run by the owner's button, or by the schedule through shoebox/weekly.py. A copy never gets here: gate() turns it away."""
+        try: here = signer("weekly").loads(request.headers.get("X-Weekly", ""), max_age=60) == "weekly"
+        except BadSignature: here = False
+        if not here and not g.owner: raise Refused("Only the owner can do that.", 403)
+        with machine.held(): archive.sweep(); return jsonify(review.prepare("schedule" if here else "owner"))
 
     def link_holder():
         if not review.allowed(request.headers.get("X-Review-Token")): raise Refused("This link has ended. Please ask for a new one.", 403)
@@ -339,8 +378,10 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     # ---- the album ------------------------------------------------------------------------------------------------
 
     def make_album(title):
+        with machine.held(): return _make_album(title)
+
+    def _make_album(title):
         try:
-            machine.awake(10)
             items = [{**c, "path": archive.folder(c["id"]) / "view.jpg"} for c in archive.cards("family")]
             pdf = album.make(items, title); f = cfg.data / "album.pdf"; f.write_bytes(pdf)
             ref = None

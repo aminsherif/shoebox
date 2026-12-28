@@ -8,7 +8,7 @@ import shutil
 import time
 
 from . import box as bx
-from . import dating, imaging, metadata
+from . import dating, imaging, metadata, rules
 from .db import now
 from .gateway import ServiceError
 from .imaging import BadImage
@@ -22,6 +22,12 @@ LOOKS = 2             # goes up when imaging.look_of starts to use other names
 class Refused(Exception):
     """Something the person can't do right now. The message is for them."""
     def __init__(self, message, status=409): super().__init__(message); self.status = status
+
+
+def told(g, by):
+    """What Gemini did, in one line, from the steps that were kept."""
+    did = [s["did"][0].lower() + s["did"][1:] for s in g.get("steps") or []]; years = g["exact"] or (str(g["from"]) if g["from"] == g["to"] else f"{g['from']} to {g['to']}")
+    return by[0].upper() + by[1:] + ": " + ("".join(d + ", then " for d in did) + "said " + years + ".")
 
 
 def stamp(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
@@ -147,7 +153,74 @@ class Archive:
         if g is None and had: g = had; note = note and note.replace("Here is a rough guess instead.", "The earlier answer is still here.")
         if g is None: g = {**dating.rough_guess(look, past), "by": "a rough guess, without AI"}
         self.db.update("photos", id, guess=json.dumps(g))
-        return {**g, "note": note, "learned": len([c for c in past if c["look"] == kind])}
+        said = [n for n in self.names() if family and n.casefold() in g.get("back_text", "").casefold()]
+        checked = self.check(p, str(g["from"]), str(g["to"]), said, f"{g.get('caption', '')} {g.get('back_text', '')}")
+        return {**g, "check": checked, "note": note, "learned": len([c for c in past if c["look"] == kind])}
+
+    # ---- the family years, and looking again -----------------------------------------------------------------------
+
+    def facts(self): return self.db.all("select id, kind, who, year from facts order by year, who")
+
+    def add_fact(self, kind, who, year):
+        who = metadata.clean(who, 80)
+        try: year = metadata.parse(str(year or "").strip())[0]
+        except metadata.DateError as e: raise Refused(str(e), 400) from None
+        if kind not in rules.KINDS or not who: raise Refused("Please give a name and a year.", 400)
+        if len(self.facts()) >= 200: raise Refused("That's as many family years as I can keep.")
+        self.db.run("insert into facts(kind, who, year) values(?,?,?) on conflict(kind, who) do update set year=excluded.year", kind, who, year)
+
+    def check(self, p, date_from, date_to, people, caption, facts=None):
+        """The fixed rules, on any date for this photo. The family's years are only used on the family's own photos."""
+        lo = metadata.parse(date_from)[0]; hi = metadata.parse(date_to)[0] if date_to else lo
+        facts = [] if p["scope"] != "family" else self.facts() if facts is None else facts
+        return rules.check(facts, json.loads(p["look"]) if p["look"] else {}, lo, hi, people, caption)
+
+    def _years(self, p): return int(p["date_from"][:4]), int((p["date_to"] or p["date_from"])[:4])
+
+    def look_again(self, before, use_ai=False):
+        """After fixes were accepted: suggest years for up to three similar photos that are still unsure. `before` holds the photos as
+        they were. A plain rule does it for free. With use_ai, one request to Gemini, words only, for all of them together.
+        Suggestions wait in the owner's list of fixes, and change nothing by themselves."""
+        fixed = [(old, self.photo(old["id"])) for old in before]; fixed = [(o, n) for o, n in fixed if self._years(o) != self._years(n)]
+        words = lambda p: {w for w in re.findall(r"\w{4,}", p["caption"].casefold())}; who = lambda p: {n.casefold() for n in json.loads(p["people"])}
+        found = []
+        for p in self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null and id not in (select photo_id from fixes where status='new' and review_id<>'again')"):
+            if p["id"] in {o["id"] for o, _ in fixed}: continue
+            near = [(3 * len(who(p) & who(n)) + (k2 if (k2 := len(words(p) & words(n))) > 1 else 0) + bool(p["session_id"] and p["session_id"] == n["session_id"]), k) for k, (_, n) in enumerate(fixed) if p["look"] and json.loads(p["look"]) == json.loads(n["look"] or "{}")]
+            if near and max(near)[0]: found.append((*max(near), p))
+        found = sorted(found, key=lambda f: -f[0])[:3]
+        if not found: return {"suggested": 0, "note": None}
+        got, note = None, None
+        if use_ai:
+            if self.db.take([("ai-owner", "", self.cfg.owner_ai_per_day)]): note = "Today's AI limit is reached, so I only used the plain rule."
+            else:
+                about = lambda p, y: {"print": ", ".join(json.loads(p["look"]).values()), "from": y[0], "to": y[1], "people": json.loads(p["people"]), "caption": p["caption"], "clues": json.loads(p["guess"] or "{}").get("clues", [])}
+                try: got = self.ai.again([{**about(n, self._years(o)), "real_from": self._years(n)[0], "real_to": self._years(n)[1]} for o, n in (fixed[k] for k in sorted({k for _, k, _ in found}))], [about(p, self._years(p)) for *_, p in found])
+                except ServiceError as e: note = f"{e}, so I only used the plain rule."
+        if got is None:
+            got = []
+            for n, (_, k, p) in enumerate(found):
+                (lo, hi), (a, b), new = self._years(p), self._years(fixed[k][1]), fixed[k][1]; share = who(p) & who(new)
+                got.append({"n": n, "from": max(lo, a - 3), "to": min(hi, b + 3), "why": f"The same kind of print{', with ' + next(x for x in json.loads(p['people']) if x.casefold() in share) + ' in it too' if share else ''}, turned out to be {metadata.in_words(new['date_from'], new['date_to'])}"})
+        done = 0
+        for g in got:
+            p = found[g["n"]][2]; lo, hi = self._years(p); a, b = g["from"], g["to"]
+            if a > b or b - a > hi - lo or (a, b) == (lo, hi): continue
+            c = self.check(p, str(a), str(b), json.loads(p["people"]), p["caption"])
+            if any(x["kind"] == "clash" for x in c["lines"]): continue            # the family's own years win
+            if c["narrow"]: a, b = c["narrow"]
+            date = (str(a), str(b) if b != a else None); had = self.db.one("select * from fixes where photo_id=? and review_id='again'", p["id"])
+            if had and had["status"] != "new" and (had["date_from"], had["date_to"]) == date: continue      # already answered
+            self.db.run("delete from fixes where photo_id=? and review_id='again'", p["id"])
+            self.db.insert("fixes", photo_id=p["id"], who="Shoebox", date_from=date[0], date_to=date[1], caption=p["caption"], people=p["people"], note=g["why"], at=now(), review_id="again"); done += 1
+        return {"suggested": done, "note": note}
+
+    def memory(self):
+        """What the owner's page shows under "What Shoebox remembers"."""
+        n = self.db.one("select count(*) n, coalesce(sum(date_to is not null), 0) unsure from photos where scope='family' and status='saved'")
+        span = lambda a, b: str(a) if a == b else f"{a} to {b}"
+        return {"dated": n["n"], "unsure": n["unsure"], "facts": self.facts(),
+                "learned": [{"print": c["look"], "guessed": span(c["guess_from"], c["guess_to"]), "really": span(c["real_from"], c["real_to"]), "caption": c["caption_after"] or ""} for c in self.corrections(limit=12)]}
 
     # ---- saving ---------------------------------------------------------------------------------------------------
 
@@ -254,23 +327,37 @@ class Archive:
 
     # ---- showing --------------------------------------------------------------------------------------------------
 
-    def card(self, p):
-        return {"id": p["id"], "date_from": p["date_from"], "date_to": p["date_to"], "date": metadata.in_words(p["date_from"], p["date_to"]), "taken_at": p["taken_at"], "decade": p["decade"],
+    def record(self, p, facts=None):
+        """A few plain lines on how this photo got its date."""
+        g = json.loads(p["guess"]) if p["guess"] else None; out = [told(g, g["by"])] if g else ["You gave the date. Nothing was guessed."]
+        lines = self.check(p, p["date_from"], p["date_to"], json.loads(p["people"]), p["caption"], facts)["lines"]
+        return out + ["Rule check: " + " ".join(x["text"] for x in lines), "No face was redrawn. " + ("Only colour and contrast were lifted." if p["clean"] else "The print was only straightened."),
+                      f"Written into the file and read back: {p['taken_at'][:10].replace(':', '-')}."]
+
+    def card(self, p, facts=None):
+        return {"record": self.record(p, facts), "id": p["id"], "date_from": p["date_from"], "date_to": p["date_to"], "date": metadata.in_words(p["date_from"], p["date_to"]), "taken_at": p["taken_at"], "decade": p["decade"],
                 "caption": p["caption"], "people": json.loads(p["people"]), "thumb": f"/photo/{p['id']}/thumb.jpg?v={p['finished_name'][-10:-4]}", "view": f"/photo/{p['id']}/view.jpg?v={p['finished_name'][-10:-4]}",
                 "in_box": bool(p["box_finished"]), "archive": NAMES[split(p["box_finished"])[0]] if p["box_finished"] else None, "box": p["box_error"] or ("filed" if p["box_finished"] else "waiting"), "box_link": self.box.link(p["box_finished"]) if p["scope"] == "family" and p["box_finished"] else None, "scope": p["scope"]}
 
     def cards(self, scope, visitor=None):
         q = "select * from photos where scope=? and status='saved'" + (" and visitor=?" if visitor else "") + " order by taken_at, created_at"
-        return [self.card(p) for p in self.db.all(q, scope, *([visitor] if visitor else []))]
+        facts = self.facts()
+        return [self.card(p, facts) for p in self.db.all(q, scope, *([visitor] if visitor else []))]
 
     def history(self, id): return [{**h, "people": json.loads(h["people"]), "date": metadata.in_words(h["date_from"], h["date_to"])} for h in self.db.all("select at,why,date_from,date_to,caption,people,finished_name from history where photo_id=? order by id desc", id)]
 
-    def sweep(self):
-        """Clear guest scans and forgotten drafts off the disk."""
-        old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=self.cfg.guest_hours)).isoformat(timespec="seconds")
+    def sweep(self, hours=None):
+        """Clear guest scans, forgotten drafts and half-written files off the disk."""
+        since = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=self.cfg.guest_hours if hours is None else hours); old = since.isoformat(timespec="milliseconds")
         for r in self.db.all("select id from photos where created_at<? and (scope='guest' or status='draft')", old):
             shutil.rmtree(self.folder(r["id"]), ignore_errors=True)
             with self.db.tx(): self.db.run("delete from photos where id=?", r["id"]); self.db.run("delete from history where photo_id=?", r["id"])
+        known = {r["id"] for r in self.db.all("select id from photos")}
+        for d in self.cfg.photos.iterdir():                        # a scan that broke off before it reached the catalog, or a file ExifTool didn't finish
+            if d.is_dir() and d.stat().st_mtime < since.timestamp():
+                if d.name not in known: shutil.rmtree(d, ignore_errors=True)
+                else:
+                    for f in d.glob("*_exiftool_tmp"): f.unlink(missing_ok=True)
         self.db.run("delete from ai_cache where at<?", old)
         self.db.run("delete from usage where day<?", old[:10])
         self.db.set("swept", time.time())

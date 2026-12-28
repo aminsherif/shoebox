@@ -12,7 +12,9 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -20,12 +22,25 @@ class SpriteError(Exception):
     def __init__(self, message, status=None): super().__init__(message); self.status = status
 
 
+class Awake:
+    @contextmanager
+    def held(self, every=240):
+        """Stay awake until a long job is done, however long it takes. Each hold is five minutes and is renewed after four, so
+        the Sprite can fall asleep soon after the job ends, or if this program dies."""
+        done = threading.Event(); self.awake(5)
+        def renew():
+            while not done.wait(every): self.awake(5)
+        threading.Thread(target=renew, daemon=True).start()
+        try: yield
+        finally: done.set()
+
+
 class _Conn(http.client.HTTPConnection):
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); self.sock.settimeout(120); self.sock.connect("/.sprite/api.sock")
 
 
-class RealSprite:
+class RealSprite(Awake):
     label = "a Sprite"
 
     def __init__(self, cfg): self.cfg = cfg; self.current = None      # the name we run under, set from the web address
@@ -96,7 +111,7 @@ class RealSprite:
             if e.status != 404: raise
 
 
-class LocalSprite:
+class LocalSprite(Awake):
     """Stand-in: a checkpoint is a copy of the data folder, a rewind restarts this process, a fork is a second process."""
     label = "folders standing in for Sprites"
 

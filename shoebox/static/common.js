@@ -44,11 +44,11 @@ export function captionField(props = {}) {                 // grows with its tex
   e.addEventListener('keydown', k => { if (k.key === 'Enter' && !k.isComposing) k.preventDefault(); });                // a caption is one paragraph
   return { el: e, set(v) { e.value = v; fit(); } };
 }
-export function nameFields(chosen = [], known = []) {
+export function nameFields(chosen = [], known = [], changed = () => { }) {
   let names = [...chosen]; const chips = h('div.chips'), box = h('input', { placeholder: 'Type a name and press Enter', autocomplete: 'off', maxLength: 80 });
-  const add = n => { n = n.trim(); if (n && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); draw(); };
-  const draw = () => fill(chips, ...names.map(n => h('button.on', { type: 'button', ariaLabel: `Remove ${n}`, onclick: () => { names = names.filter(x => x !== n); draw(); } }, n, ' ×')), ...known.filter(k => !names.some(n => n.toLowerCase() === k.toLowerCase())).slice(0, 8).map(k => h('button', { type: 'button', onclick: () => add(k) }, '+ ', k)));
+  const add = n => { n = n.trim(); if (n && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); draw(); changed(); };
+  const draw = () => fill(chips, ...names.map(n => h('button.on', { type: 'button', ariaLabel: `Remove ${n}`, onclick: () => { names = names.filter(x => x !== n); draw(); changed(); } }, n, ' ×')), ...known.filter(k => !names.some(n => n.toLowerCase() === k.toLowerCase())).slice(0, 8).map(k => h('button', { type: 'button', onclick: () => add(k) }, '+ ', k)));
   const take = () => { box.value.split(',').forEach(add); box.value = ''; };
   box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); take(); } }); draw();
-  return { el: h('div.stack', { style: 'gap:8px' }, h('label', {}, 'Who is in it ', h('span.hint', {}, '(you type the names, nobody’s face is matched)'), box), chips), get() { take(); return names; } };
+  return { el: h('div.stack', { style: 'gap:8px' }, h('label', {}, 'Who is in it ', h('span.hint', {}, '(you type the names, nobody’s face is matched)'), box), chips), get() { take(); return names; }, chosen: () => names };
 }

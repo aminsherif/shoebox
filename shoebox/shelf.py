@@ -208,12 +208,12 @@ class Shelf:
 
     def status(self):
         """For the owner's page and smoke.sh. `sample` is one stored file, for checking that nobody else can open it."""
-        u = self.used(); left = self.to_copy()
+        running = self.copying["running"]; u = self.used(); left = self.to_copy()      # in this order, or a copy that ends in between looks unfinished
         s = self.db.one("select ref from stored where archive='tigris' order by at desc limit 1")
         b = getattr(self.tigris, "bucket", None); boxed = self.name() == "Box"
         ask = boxed and bool(self.db.get("relist")) and bool(self.tigris and self.tigris.ready())      # an undone batch may have left files we no longer know of
         return {"name": self.name(), "bucket": b, "used_mb": round(u["bytes"] / 1e6, 1), "calls": u["calls"], "full": self.full(), "to_copy": len(left) if boxed else 0, "check": ask, "unlisted": boxed and bool(self.db.get("unlisted")),
-                "running": self.copying["running"], "failed": self.copying["failed"], "sample": f"{b}/{key_path(split(s['ref'])[1])}" if b and s else None}
+                "running": running, "failed": self.copying["failed"], "sample": f"{b}/{key_path(split(s['ref'])[1])}" if b and s else None}
 
 
 def make(cfg, db):

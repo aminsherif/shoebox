@@ -49,8 +49,7 @@ class Undo:
             s = self.open_session()
             if not s:
                 id = "session-" + stamp()
-                self.sprite.awake(5)
-                with self.db.lock:                            # nobody else writes to the catalog while the disk is saved
+                with self.sprite.held(), self.db.lock:                            # nobody else writes to the catalog while the disk is saved
                     self.db.set("last_change", time.time())
                     self.db.insert("sessions", id=id, started_at=now(), status="opening", code=code_version())
                     try: point = self.sprite.checkpoint(id)
@@ -109,10 +108,10 @@ class Undo:
         time.sleep(1.2)                                        # let the page have its answer first
         try:
             if mode == "restore":
-                with self.db.lock: self.sprite.restore(point)
+                with self.sprite.held(), self.db.lock: self.sprite.restore(point)
             else:
                 new = self.cfg.main_name if self.sprite.me == self.cfg.fallback_name else self.cfg.fallback_name
-                self.sprite.destroy(new); self.sprite.fork(point, new)
+                with self.sprite.held(): self.sprite.destroy(new); self.sprite.fork(point, new)
                 url = self.cfg.public_url(new)
                 self._write({"nonce": nonce, "state": "moved", "mode": mode, "url": url})
                 self.retired.write_text(json.dumps({"url": url}))

@@ -31,6 +31,7 @@ CURL = '''#!{py}
 import json, os, pathlib, sys
 a = sys.argv[1:]; data = pathlib.Path("{data}")
 if any("sprite.internal" in x for x in a): print("200" if os.environ.get("SPRITE") == "shoebox-main" or {leaky} else "403", end=""); sys.exit()
+if any("example.com" in x for x in a): print("200", end=""); sys.exit()
 if any("t3." in x for x in a): print("200" if {public} else "403", end=""); sys.exit()
 try: urls = json.loads((data / "platform.json").read_text()).get("local_urls", {{}})
 except Exception: urls = {{}}
@@ -42,7 +43,7 @@ os.execv("{curl}", ["curl", *a])
 '''
 
 
-def smoke(live, leaky=False, archive="box", public=False):
+def smoke(live, leaky=False, archive="box", public=False, script="smoke.sh"):
     b, tmp = live; bin = tmp / "bin"; bin.mkdir()
     app = tmp / "app"; app.mkdir(); (app / "data").symlink_to(tmp / "data")
     for n, t in (("fly", FLY), ("sprite-env", ENV), ("curl", CURL)):
@@ -51,9 +52,12 @@ def smoke(live, leaky=False, archive="box", public=False):
     from conftest import fake_print, on_table
     from shoebox.imaging import to_jpeg
     (work / "demo/table/a.jpg").write_bytes(to_jpeg(on_table(fake_print())[0]))
-    r = subprocess.run(["bash", "scripts/smoke.sh"], cwd=work, capture_output=True, text=True, timeout=110,
+    (work / "shoebox").mkdir(); shutil.copy(ROOT / "shoebox/config.py", work / "shoebox")
+    r = subprocess.run(["bash", f"scripts/{script}"], cwd=work, capture_output=True, text=True, timeout=110,
                        env={**os.environ, "PATH": f"{bin}:{os.environ['PATH']}", "SHOEBOX_PASSCODE": "shoebox", "SHOEBOX_APP": str(app), "SHOEBOX_ORG": "personal"})
-    print(r.stdout, r.stderr); return r, json.loads((tmp / "data" / "platform.json").read_text())
+    print(r.stdout, r.stderr)
+    if script == "prove.sh": return r, json.loads((work / "demo/safety-proof.json").read_text()), (work / "demo/safety-proof.log").read_text()
+    return r, json.loads((tmp / "data" / "platform.json").read_text())
 
 
 def test_smoke_passes(live):
@@ -98,6 +102,28 @@ def test_smoke_falls_back_when_restoring_fails(live):
     assert r.returncode == 1 and modes["undo"] == "fork" and "is up at" in r.stdout and '"role":"main"' not in r.stderr, r.stdout + r.stderr
 
 
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "tigris"}], indirect=True)
+@pytest.mark.parametrize("leaky,had_one", [(False, False), (False, True), (True, False)])
+def test_the_safety_proof(live, leaky, had_one):
+    b, tmp = live; b.scan(1); url = b.go("/api/review/create", {})["url"] if had_one else None; before = len(b.go("/api/state")["family"])
+    r, got, log = smoke(live, archive="tigris", leaky=leaky, script="prove.sh"); s = b.go("/api/state")
+    assert r.returncode == int(leaky) and got["passed"] is not leaky and ("FAIL" in log) is leaky, r.stdout + r.stderr
+    assert (s["review"] or {}).get("url") == url and len(s["family"]) == before                              # her own copy is left alone, and one made for the test is gone
+    assert got["gemini"] == got["tigris"] == {"main": 200, "copy": 200 if leaky else 403} and f"gemini: the main Sprite {'got' if leaky else 'gets'} 200" in log
+    for private in ("local-bucket", "/r/", "Finished", "Raw captures", "sprite.internal", "c1"): assert private not in log
+
+
+def test_turning_the_weekly_check_on(tmp_path):
+    bin = tmp_path / "bin"; bin.mkdir(); log = tmp_path / "log"
+    (bin / "fly").write_text("#!/bin/sh\nexit 0\n"); (bin / "curl").write_text(f'#!/bin/sh\ncat >> {log}.in\necho "$@" >> {log}\nprintf \'{{"data":{{"next_run_at":"2027-01-03T06:17:00Z","last_error":null}}}}\\n%s\' "$CODE"\n')
+    for f in bin.iterdir(): f.chmod(0o755)
+    run = lambda *a, code="200", **env: subprocess.run(["bash", str(ROOT / "scripts/weekly.sh"), *a], capture_output=True, text=True, timeout=30, env={**os.environ, "PATH": f"{bin}:{os.environ['PATH']}", "CODE": code, "SPRITES_TOKEN": "tok-secret", "SHOEBOX_MAIN": "shoebox-main", **env})
+    r = run(); assert r.returncode == 0 and "Next run: 2027-01-03T06:17:00Z" in r.stdout, r.stdout + r.stderr
+    said = log.read_text(); body = json.loads(said[said.index('{"when"'):said.index("} -w") + 1]); assert body["when"] == {"type": "cron", "expression": "17 9 * * SUN", "timezone": "Africa/Addis_Ababa"} and body["action"]["argv"][2].endswith("-m shoebox weekly")
+    assert "/v1/sprites/shoebox-main/automations/weekly-questions" in said and "tok-secret" not in said + r.stdout and "tok-secret" in (tmp_path / "log.in").read_text()
+    assert run("off", code="204").returncode == 0 and "no weekly check" in run("status", code="404").stdout and run(code="401").returncode == 1 and run(SHOEBOX_WHEN='"; rm').returncode == 1
+
+
 def test_nothing_secret_is_tracked():
     names = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
     assert not [n for n in names if n.startswith("data") or n.endswith((".env", ".key", "secret"))]
@@ -129,7 +155,7 @@ def deploy(tmp_path):
 def test_deploy_uses_the_real_address_and_remembers_the_bucket(deploy):
     r, c, log = deploy(SHOEBOX_BUCKET="ada-shoebox-1")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert c["org"] == "ada-lovelace" and c["tigris_bucket"] == "ada-shoebox-1" and c["owner_hash"]
+    assert c["org"] == "ada-lovelace" and c["tigris_bucket"] == "ada-shoebox-1" and c["owner_hash"] and c["spend"] == "3.50"
     assert "https://http--shoebox-main--default--ada-lovelace.sprites.app/api/health" in log and "--default--personal" not in log and "create -o ada" not in log
     r, again, _ = deploy(); assert r.returncode == 0 and again == c                                    # nothing to type the second time
 

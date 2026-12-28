@@ -2,19 +2,14 @@
 # Prove on real Sprites what the local tests can't: save itself, make a public copy that the archive refuses, rewind itself.
 # What it learns is written to data/platform.json on the Sprite, so Shoebox uses a fallback for anything that failed.
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-real_org; U=$(url "$MAIN"); OUT=smoke-output; mkdir -p "$OUT"; JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT; FAILED=0; REVIEW_MODE=fork; UNDO_MODE=restore; EMPTY='{}'
+real_org; U=$(url "$MAIN"); OUT=smoke-output; mkdir -p "$OUT"; JAR=$(mktemp); trap 'rm -f "$JAR"' EXIT; FAILED=0; REVIEW_MODE=fork; UNDO_MODE=restore
 [ "$MAIN" = "$BASE" ] && OTHER=$BASE-b || OTHER=$BASE
 [ -f demo/table/"$(ls demo/table | head -n1)" ] || die "There is no sample photo to scan."
 SAMPLE=demo/table/$(ls demo/table | head -n1)
-get()  { curl -sS -m 90 -b "$JAR" -c "$JAR" "$U$1" || true; }
-post() { curl -sS -m 170 -b "$JAR" -c "$JAR" -H 'X-Shoebox: 1' -H 'Content-Type: application/json' -d "${2-$EMPTY}" "$U$1" || true; }
 need() { if [[ $1 == *$2* ]]; then ok "$3"; else bad "$3"; echo "        got: ${1:0:300}"; FAILED=1; return 1; fi; }
 
 say "0. Sign in"
-CODE="${SHOEBOX_PASSCODE:-}"; [ -n "$CODE" ] || { read -rsp "  Owner passcode from deploy.sh: " CODE; echo; }
-[[ $(get /api/health) == *main* ]] || die "Shoebox is not answering at $U. Run scripts/deploy.sh first."
-[[ $(printf '{"passcode":"%s"}' "$CODE" | curl -sS -b "$JAR" -c "$JAR" -H 'X-Shoebox: 1' -H 'Content-Type: application/json' -d @- "$U/api/login") == *true* ]] || die "That passcode was not accepted."
-ok "signed in"
+sign_in
 S=$(get /api/state); [[ $S == *'"open":true'* ]] && die "A scanning batch is open. Press 'Finish it' on the page first, so this test can't undo your work."
 save_modes() { on "$MAIN" bash -c "cd $APP/data && printf '{\"undo\":\"$UNDO_MODE\",\"review\":\"$REVIEW_MODE\"}' > platform.json"; }
 save_modes

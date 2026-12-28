@@ -48,6 +48,7 @@ class Config:
     tigris_max_calls: int = 8000              # writes and lists a month. The free tier is 10,000
     local_archive: str = "box"                # local runs only: "box", "tigris" or "none"
     guest_hours: int = 24                     # guest scans are cleared off the Sprite after this
+    spend: str = ""                           # dollars a month, written by deploy.sh once Fly.io has taken the limit
     platform: dict = field(default_factory=dict)
 
     @property
@@ -79,7 +80,7 @@ def load() -> Config:
     f = c.data / "config.json"
     if f.exists():
         for k, v in json.loads(f.read_text()).items():
-            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket") or k.startswith(("guest_", "owner_ai")):
+            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket", "spend") or k.startswith(("guest_", "owner_ai")):
                 setattr(c, k, v)
     for k in ("backend", "local_name", "local_archive", "base_url", "host"):
         if os.environ.get("SHOEBOX_" + k.upper()): setattr(c, k, os.environ["SHOEBOX_" + k.upper()])

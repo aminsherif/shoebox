@@ -9,6 +9,7 @@ import json
 import re
 import secrets
 
+from . import rules
 from .archive import Refused, stamp
 from .db import now
 from .gateway import ServiceError, request
@@ -38,6 +39,7 @@ class Review:
                 f = self.cfg.data / "config.json"
                 if f.exists(): f.write_text(json.dumps({**json.loads(f.read_text()), "owner_hash": ""}))
                 self.cfg.owner_hash = ""
+                self.archive.sweep(0)                               # visitors' scans and drafts came along with the disk, and have no business here
             return True
         if name in (self.cfg.main_name, self.cfg.fallback_name): return False
         raise Refused("This copy is still being set up. Try again in a moment.", 503)
@@ -50,9 +52,8 @@ class Review:
         token = secrets.token_urlsafe(18); self.cfg.load_platform()
         r = {"token": token, "at": now(), "mode": self.cfg.review_mode()}
         if r["mode"] == "fork":
-            with self.undo.lock:
+            with self.undo.lock, self.sprite.held():
                 try:
-                    self.sprite.awake(5)
                     self.sprite.destroy(self.cfg.review_name)          # at most one copy, and the old one goes first
                     with self.db.lock:
                         try:
@@ -66,7 +67,21 @@ class Review:
                     r["mode"] = "readonly"; r["why"] = "The separate copy could not be made, so this is a page for looking only."
         if r["mode"] == "readonly": r["url"] = f"/r/{token}"
         self.db.set("review", r)
+        if r["mode"] == "fork" and (q := self.db.get("questions")):      # they went along with the copy, so next week asks something else
+            asked = self.db.get("asked", {})
+            for i in q["items"]: asked.setdefault(i["id"], []).append(i["question"])
+            self.db.set("asked", asked); self.db.set("questions", {**q, "items": [], "sent": len(q["items"])})
         return r
+
+    def prepare(self, by):
+        """Choose up to three questions for Grandma, from what is already known. No Gemini request is made."""
+        facts, asked, found = self.archive.facts(), self.db.get("asked", {}), []
+        for p in self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null and id not in (select photo_id from fixes where status='new')"):
+            lo, hi = self.archive._years(p); own = json.loads(p["guess"] or "{}").get("question")
+            for rank, q in enumerate([own, *rules.question(facts, lo, hi), "Do you remember when this was, or who is in it?"]):
+                if q and q not in asked.get(p["id"], []): found.append((rank > 0 and not rules.question(facts, lo, hi), lo - hi, p["id"], q)); break
+        items = [{"id": id, "question": q} for *_, id, q in sorted(found)[:3]]
+        out = {"at": now(), "by": by, "items": items}; self.db.set("questions", out); return out
 
     def close(self):
         r = self.db.get("review")
@@ -109,18 +124,25 @@ class Review:
     def fixes(self, status="new"):
         out = []
         for f in self.db.all("select f.* from fixes f join photos p on p.id=f.photo_id where f.status=? order by f.id", status):
-            p = self.archive.card(self.archive.photo(f["photo_id"])); f["people"] = json.loads(f["people"]); f["photo"] = p; f["changed"] = [k for k in ("date_from", "date_to", "caption", "people") if f[k] != p[k]]
+            p = self.archive.card(self.archive.photo(f["photo_id"])); f["people"] = json.loads(f["people"])
+            if f["review_id"] == "again":                          # only the years are a suggestion, and only while the photo is unsure
+                if not p["date_to"]: continue
+                f["caption"], f["people"] = p["caption"], p["people"]
+            f["photo"] = p; f["changed"] = [k for k in ("date_from", "date_to", "caption", "people") if f[k] != p[k]]
             out.append(f)
         return out
 
     def decide(self, ids, accept):
-        n = 0
+        """How many were decided, and how the photos a relative fixed looked before."""
+        n, before = 0, []
         for id in ids[:200]:
             f = self.db.one("select * from fixes where id=? and status='new'", id)
             if not f: continue
-            if accept: self.archive.edit(f["photo_id"], f["date_from"], f["date_to"], f["caption"], json.loads(f["people"]), why=f"Fixed by {f['who'] or 'a relative'}")
+            again = f["review_id"] == "again"; p = self.archive.photo(f["photo_id"])
+            if accept and again and p["date_to"]: self.archive.edit(p["id"], f["date_from"], f["date_to"], p["caption"], json.loads(p["people"]), why="Looked at again")
+            elif accept and not again: before.append(p); self.archive.edit(p["id"], f["date_from"], f["date_to"], f["caption"], json.loads(f["people"]), why=f"Fixed by {f['who'] or 'a relative'}")
             self.db.update("fixes", id, status="accepted" if accept else "dismissed"); n += 1
-        return n
+        return n, before
 
     # ---- on the copy ----------------------------------------------------------------------------------------------
 
@@ -131,8 +153,10 @@ class Review:
 
     def show(self):
         fixes = {f["photo_id"]: {**f, "people": json.loads(f["people"])} for f in self.db.all("select * from fixes where review_id='copy'")}
-        asked = {p["id"]: json.loads(p["guess"]).get("question", "") for p in self.db.all("select id, guess from photos where scope='family' and guess is not null and date_to is not null")}      # only while the year is still open
-        return [{**{k: c[k] for k in ("id", "date_from", "date_to", "date", "decade", "caption", "people", "thumb", "view")}, "fix": fixes.get(c["id"]), "question": asked.get(c["id"], "")} for c in self.archive.cards("family")]
+        asked = {p["id"]: json.loads(p["guess"] or "{}").get("question", "") for p in self.db.all("select id, guess from photos where scope='family' and date_to is not null")}      # only while the year is still open
+        ready = [q for q in (self.db.get("questions") or {}).get("items", []) if q["id"] in asked]; first = [q["id"] for q in ready]      # the ones prepared for her come first
+        asked.update({q["id"]: q["question"] for q in ready})
+        return [{**{k: c[k] for k in ("id", "date_from", "date_to", "date", "decade", "caption", "people", "thumb", "view")}, "fix": fixes.get(c["id"]), "question": asked.get(c["id"], "")} for c in sorted(self.archive.cards("family"), key=lambda c: first.index(c["id"]) if c["id"] in first else len(first))]
 
     def fix(self, f):
         v = self._fix(f)

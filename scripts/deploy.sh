@@ -15,7 +15,8 @@ else
 fi
 real_org; remember
 # It sleeps after 30 seconds with nobody on the page. This stops it for the month before the free $5 runs out.
-sp spend-limit set -o "$ORG" "$MAIN" "${SHOEBOX_SPEND:-3.50}" && ok "spend limit set to \$${SHOEBOX_SPEND:-3.50}" || bad "could not set a spend limit. Set one on the Sprite's page in the dashboard before you share the link"
+SPEND=
+sp spend-limit set -o "$ORG" "$MAIN" "${SHOEBOX_SPEND:-3.50}" && SPEND=${SHOEBOX_SPEND:-3.50} && ok "spend limit set to \$$SPEND" || bad "could not set a spend limit. Set one on the Sprite's page in the dashboard before you share the link"
 
 say "2. What it may do to itself and its copies"
 grant() { # name, service, then the source label
@@ -36,13 +37,13 @@ rm -rf shoebox demo; mv $APP.new/shoebox $APP.new/demo $APP.new/requirements.txt
 
 say "4. Settings"
 # The passcode is made on the Sprite, which keeps only a scrypt hash. It is printed once.
-on "$MAIN" bash -lc "cd $APP && .venv/bin/python - '$SITE_ORG' '$BASE' '$REVIEW' '${SHOEBOX_NEW_PASSCODE:-}' '$BUCKET' <<'PY'
+on "$MAIN" bash -lc "cd $APP && .venv/bin/python - '$SITE_ORG' '$BASE' '$REVIEW' '${SHOEBOX_NEW_PASSCODE:-}' '$BUCKET' '$SPEND' <<'PY'
 import json, pathlib, secrets, sys
 from shoebox.server import hash_passcode
-org, main, review, new, bucket = sys.argv[1:6]
+org, main, review, new, bucket, spend = sys.argv[1:7]
 f = pathlib.Path('data/config.json'); f.parent.mkdir(exist_ok=True)
 c = json.loads(f.read_text()) if f.exists() else {}
-c.update(backend='sprite', org=org, main_name=main, review_name=review)
+c.update(backend='sprite', org=org, main_name=main, review_name=review, spend=spend)
 if bucket: c['tigris_bucket'] = bucket
 if new or not c.get('owner_hash'):
     code = '-'.join(secrets.token_hex(2) for _ in range(5)); c['owner_hash'] = hash_passcode(code)

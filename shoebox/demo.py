@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from .archive import Refused
+from .archive import Refused, told
 from .metadata import in_words, taken_at
 
 
@@ -15,6 +15,12 @@ class Demo:
     def get(self, id):
         if id not in self.items: raise Refused("I can't find that sample.", 404)
         return self.items[id]
+
+    def proof(self):
+        """The result of scripts/prove.sh on the real Sprites, or None until it has been run and everything was refused."""
+        try: p = json.loads((self.root / "safety-proof.json").read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError): return None
+        return p if p.get("passed") is True else None
 
     def table(self, id): return (self.root / "table" / f"{self.get(id)['id']}.jpg").read_bytes()
 
@@ -33,5 +39,5 @@ class Demo:
         for i in self.items.values():
             when = taken_at(i["date_from"], i.get("date_to"))
             out.append({"id": i["id"], "date_from": i["date_from"], "date_to": i.get("date_to"), "date": in_words(i["date_from"], i.get("date_to")), "taken_at": when, "decade": f"{int(when[:4]) // 10 * 10}s",
-                        "caption": i["caption"], "people": i.get("people", []), "thumb": f"/demo/thumb/{i['id']}.jpg", "view": f"/demo/photo/{i['id']}.jpg", "table": f"/demo/table/{i['id']}.jpg", "scope": "demo", "credit": i["credit"], "source": i["source"], "pick": i.get("pick")})
+                        "caption": i["caption"], "people": i.get("people", []), "thumb": f"/demo/thumb/{i['id']}.jpg", "view": f"/demo/photo/{i['id']}.jpg", "table": f"/demo/table/{i['id']}.jpg", "scope": "demo", "credit": i["credit"], "source": i["source"], "pick": i.get("pick"), "record": [told(i["guess"], i["guess_by"])]})
         return sorted(out, key=lambda c: c["taken_at"])

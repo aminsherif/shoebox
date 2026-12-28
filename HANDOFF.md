@@ -1,6 +1,6 @@
 # Handoff
 
-Written December 27, 2026. Shoebox is due **Saturday January 2, 2027, 10:59 AM in Addis Ababa** (midnight Friday in
+Written December 27, 2026, updated December 28. Shoebox is due **Saturday January 2, 2027, 10:59 AM in Addis Ababa** (midnight Friday in
 California). Aim to submit on Friday.
 
 ## Where things stand
@@ -14,7 +14,24 @@ Shoebox is live at https://http--shoebox-main--default--amin-mohammed-sherif.spr
 - Gemini works through the gateway, for `shoebox-main` only. The 12 sample photos now show **real Gemini answers**.
 - You scanned a real family photo on your phone, and Gemini dated it right.
 
-### New since then, and not on Fly.io yet
+### New on December 28, and not on Fly.io yet
+
+- **The front page says what it runs on:** its own Sprite, asleep when idle, the spend limit, which services are connected, and that
+  their keys are never on it. The limit shows once `deploy.sh` has set it.
+- **Family years.** Enter births and weddings. Fixed rules check every date against them and against the type of print. Part of a range
+  that can't be right is left out, and the page says why. A wedding year is only offered, since it may be another wedding.
+- **Looking again.** After you accept Grandma's fix, up to three similar unsure photos get a suggested range, for you to accept or
+  dismiss. That is a plain rule and free. If you tick the box, Gemini does it in one request, with words and no pictures.
+- **Questions for Grandma.** Up to three, picked without Gemini, first on her next link. **Run it now** works at once. The weekly run
+  needs step 8 below.
+- **What Shoebox remembers,** and under each photo how it got its date.
+- **Link previews,** with a picture of the page and a public domain photo.
+- **Long jobs hold the Sprite awake until they end.** Before, they asked for 5 or 10 minutes once, so a slow copy to Box, or a fork with
+  many retries, could have outlasted it.
+- **Grandma's copy now deletes visitors' photos and drafts** when it first wakes. They used to come along unseen. Unfinished files from
+  a broken scan are swept up too.
+
+### Added just before that, and not on Fly.io yet
 
 Run `bash scripts/deploy.sh` once more to put these live. Batches from before that deploy can no longer be undone.
 
@@ -48,11 +65,14 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
 | Gemini's steps | Written from Google's published API definition. It has now been tried with the real Gemini on Fly.io, and the real one did not refuse a step | If the steps are refused, it asks one plain question, as before |
 | Copying from Tigris to Box later | Needs a working Box account | The files stay in Tigris, and the page offers to try again |
 | Box uploads, folders and moves | Written from Box's API docs | Photos wait on the Sprite |
+| `prove.sh` | Tested here only against a pretend Fly.io | It says what failed. Paste me the log |
+| The weekly schedule | Written from Fly.io's published JavaScript library. I could not open their docs from here | The button still works |
+| Looking again with Gemini | The one-request answer has only been tried with a stand-in | It uses the plain rule |
 | Your webcam | Tested with a pretend camera | Drag the corners, or upload a phone photo |
 
 ### Works, and tested here
 
-187 automatic tests pass on Linux, all with stand-ins:
+209 automatic tests pass on Linux, all with stand-ins:
 
 - Finding, straightening and cleaning a print, and dragging the corners.
 - Dates and captions written with ExifTool and read back from the file.
@@ -61,7 +81,8 @@ Run `bash scripts/deploy.sh` once more to put these live. Batches from before th
   half way, when an answer gets lost, and after an Undo.
 - The public demo with its 12 real sample photos, with the archive and Gemini both down.
 - Undo with a real program restart, and Grandma's copy as a separate program.
-- `deploy.sh` and `smoke.sh`, against a pretend `fly`, with Box, with Tigris and with neither.
+- `deploy.sh`, `smoke.sh`, `prove.sh` and `weekly.sh`, against a pretend `fly`.
+- The fixed rules, looking again, the weekly questions, and that a copy refuses to run them.
 
 I also clicked through it in a real browser: saving to Tigris, making an album, downloading a photo and the move to Box; the
 visitor demo at laptop and phone size; and the owner's side at laptop size (scan, date, Grandma's link on a phone-size page,
@@ -84,7 +105,7 @@ misbehaves, run it in WSL.
 fly version upgrade          # needs 0.5.39 or later
 fly auth login
 git clone https://github.com/aminsherif/shoebox && cd shoebox
-git checkout claude/shoebox-photo-archive-o9sfqr
+git checkout claude/shoebox-sprite-safety-g0cvvw
 ```
 
 **2. Set up Tigris** (once, about ten minutes)
@@ -150,10 +171,43 @@ Photos you scanned while nothing was connected are still waiting. Sign in and pr
 stamp, one with writing on the back, one with neither. Then make Grandma's link, fix a date on your phone, fetch the fix
 and accept it. Scan another and press Undo.
 
+**7. Keep the safety proof.** Run it after deploying. It uses Grandma's copy if there is one and leaves it alone, or makes one and
+removes it. It asks for your passcode and changes no photo.
+
+```bash
+bash scripts/prove.sh
+git add demo/safety-proof.log demo/safety-proof.json && git commit -m "Safety proof from the live site" && git push
+bash scripts/deploy.sh       # shows the result on the sample of Grandma's page
+```
+
+The log leaves out your bucket's name, stored files, connector IDs and her private link. It is saved also when something fails, but the page
+only shows a pass. Then check each connector's settings by eye once more, as in step 2, point 10, for **Gemini** as well as Tigris.
+
+**8. The weekly check** (optional). It needs a Sprites API token with full rights, since Fly.io refuses restricted ones here. The
+script asks for it, uses it from your computer and forgets it. Don't put it on the Sprite.
+
+```bash
+bash scripts/weekly.sh            # Sundays at 9:17 in Addis Ababa. SHOEBOX_WHEN and SHOEBOX_ZONE change that
+bash scripts/weekly.sh status     # and "off" to remove it
+```
+
+Fly.io may copy a schedule along with a Sprite. On Grandma's copy the command stops at once, and the copy's server refuses it too, but the
+copy would still wake for a moment each week. End her link when she is done.
+
+## Left out, and why
+
+- **A public copy that visitors can use.** Shoebox can only copy its whole disk, so a "sample-only checkpoint" of this Sprite would still
+  hold your photos and the passcode's hash. A copy also has the label that lets it delete Shoebox's Sprites, it would compete with
+  Grandma's copy, and the spend limit doesn't cover it. The log from `prove.sh` on the sample page is the proof instead.
+- **The main Sprite blocking the internet on Grandma's copy.** Sprites 2 has such a block, but it can only be set from outside with an
+  account token, and one kept on the Sprite would be worse than the problem. You can set it by hand from your computer: see
+  `fly sprites network-policy set --help`. The rule that blocks everything is `{"rules": [{"domain": "*", "action": "deny"}]}`. I have not
+  tried whether her page still answers with it, so open her link afterwards. A new copy would need it again.
+
 ## Submitting
 
-The README has a marked spot for the demo video link near the top. Once Gemini's steps have worked for real, change the last line of
-"What has really been tested" too. Judges see the `main` branch first, and it still holds only a two-line README, so bring this
+The README has a marked spot for the demo video link near the top. If `prove.sh` passes, add its date to the table
+"What backs each claim" too. Judges see the `main` branch first, and it still holds only a two-line README, so bring this
 branch into `main` before you share the code.
 
 From the [official page](https://fly.io/hackmas), read December 27:

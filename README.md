@@ -36,19 +36,75 @@ and press **Watch an Undo** on the live site. That clip was recorded on a practi
    range of years and says what it saw. You confirm or correct it.
 3. **Writes it down.** The date, caption and names go into the photo file itself, so Windows and Google Photos put it under the
    right year, not under today.
-4. **Remembers.** Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
+4. **Checks and remembers.** Fixed rules, with no AI, compare each date with the type of print and with birth and wedding years the
+   owner entered. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
+   better years. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
    clean-up only changes colour and contrast, so no face is ever redrawn.
 5. **Keeps it safe.** The untouched capture and the finished copy go to a private archive, in a folder for each decade.
 
 The Sprite sleeps when nobody is on the page. Gemini and the archive are reached through Sprites connectors, so their keys are
 never on the machine.
 
-## What has really been tested
+## How good are the dates?
 
-- **On Fly.io:** scanning, dating with Gemini, filing in Tigris, Grandma's copy, and Undo.
-- **Archive:** the live site uses a private **Tigris** bucket. **Box** support is written and tested against a stand-in, but it has
-  not been tried on a real Box account yet.
-- **Gemini's steps:** choosing its own steps has now been tried with the real Gemini on Fly.io.
+These are the answers saved with the 12 public domain samples, misses included. `python scripts/accuracy.py` prints this table from
+[demo/photos.json](demo/photos.json), and a test fails if the two differ.
+
+| Sample | Known year | Without AI | Gemini | Closer looks | Gemini right? |
+|---|---|---|---|---|---|
+| Gainesville studio | 1895 to 1905 | 1920 to 1970 (wrong) | 1902 to 1912 | 0 | **partly** |
+| Temple yard | 1896 to 1898 | 1900 to 1945 (wrong) | 1895 to 1905 | not recorded | yes |
+| Warren brothers | 1905 | 1880 to 1940 | 1895 to 1910 | not recorded | yes |
+| Long beach | 1915 to 1920 | 1920 to 1970 (partly right) | 1920 to 1929 | 1 | **partly** |
+| Crystal radio | 1922 | 1920 to 1970 | 1920 to 1925 | 1 | yes |
+| Logging camp | 1926 | 1920 to 1970 | 1920 to 1939 | 1 | yes |
+| Lee county wagon | 1935 | 1920 to 1970 | 1930 to 1940 | 1 | yes |
+| Proctor family | 1940 | 1920 to 1970 | 1930 to 1945 | 1 | yes |
+| Whinery family | 1940 | 1965 to 1995 (wrong) | 1940, read off the print | 1 | yes |
+| Pie town singing | 1940 | 1972 to 2005 (wrong) | 1935 to 1945 | not recorded | yes |
+| Florida trailer | 1966 | 1920 to 1970 | 1965 to 1975 | 1 | yes |
+| Brooklyn street | 1973 | 1965 to 1995 | 1973, read off the print | 0 | yes |
+
+Of 12, Gemini got 10 right, 2 partly and 0 wrong, with ranges 9 years wide on average. The guess without AI got 7 right, 1 partly and 4 wrong, and its ranges are 46 years wide.
+
+"Partly" means the source only gives a few years, and the range covers some of them. "Closer looks" counts how often Gemini chose to
+enlarge a part. Three answers are from an earlier run that kept no steps. The "MAY 1973" on the Brooklyn print was added by us to show
+stamp reading, and a calendar in the Whinery photo shows its year. Twelve well-known photos are a demonstration, not a benchmark:
+Gemini may have seen some of them before.
+
+## What backs each claim
+
+The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run against the real ones.
+
+| Claim | Automatic test | On the real Sprites |
+|---|---|---|
+| Grandma's copy can't open the archive | `test_smoke_with_tigris` | `scripts/smoke.sh`, passed December 27, 2026 |
+| Her copy is refused by both Gemini and Tigris | `test_the_safety_proof` | `scripts/prove.sh` saves `demo/safety-proof.log`. If that file isn't here, it has not been run yet |
+| Nothing changes at home until the owner accepts | `test_ask_grandma` | tests only |
+| Undo rewinds the whole computer | `test_rewind_restarts_and_reconnects` | `scripts/smoke.sh`, passed December 27, 2026 |
+| The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |
+| The clean-up never redraws a face | `tests/test_imaging.py` | not needed: each pixel changes only by its own old value |
+| Visitors never see or send family details | `test_guests_never_send_or_see_family_details` | tests only |
+| The rules narrow or flag a guess, and family years stay out of what Gemini gets | `tests/test_memory.py` | not yet |
+| The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | not yet |
+| Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |
+
+The December 27 runs were done by hand, and their logs were not kept in this repository.
+
+## Known limits
+
+- **Visitors' uploads are opened on the main Sprite,** the one that holds the family's catalog and photos. Size and type are checked
+  first, but a flaw in the image library could be used against it. They are not opened on a separate throwaway Sprite.
+- **Grandma's copy holds the family's photos, captions, names and family years.** It shows photos only to someone with the private link.
+  It carries the same label as the main Sprite, so the platform would let it checkpoint, copy or delete Shoebox's Sprites. The program
+  never does that there.
+- **The copy can reach the ordinary internet.** Fly.io lets only an account token block that, and Shoebox keeps no token.
+- **The spend limit covers the main Sprite only,** not a copy.
+- **Box is written but not live.** It has only been tested against a stand-in.
+- **The dates are guesses.** The rules use whole years, and need names to be typed the same way each time. A tinted print or a later
+  reprint can fool them.
+- **Undo goes back for everyone,** can't cross a program update, and never deletes files from the archive.
+- **Google may use what is sent to Gemini,** since this uses the free tier. Nothing is sent unless someone ticks the box.
 
 [HANDOFF.md](HANDOFF.md) has the details.
 
@@ -65,6 +121,20 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 
     bash scripts/deploy.sh      # makes the Sprite, copies the code, prints your passcode once
     bash scripts/smoke.sh       # proves checkpoint, public copy, archive refusal and rewind on the real thing
+    bash scripts/prove.sh       # saves a log showing that Gemini and Tigris answer the main Sprite and refuse the copy
+    bash scripts/weekly.sh      # optional: turns on the weekly questions for Grandma
+
+**Connectors.** Add these once in the Fly.io dashboard, under Sprites, Connectors. The keys go there and nowhere else.
+
+| Connector | What you need | Status |
+|---|---|---|
+| Gemini | a free key from [Google AI Studio](https://aistudio.google.com/apikey) | live |
+| Tigris | a **private** bucket, and an access key for only that bucket. Deploy once with `SHOEBOX_BUCKET=its-name` in front | live |
+| Box | a Box account | written, but not live |
+
+In each connector's access settings, set **Name Prefix** to exactly `shoebox-main`, leave **Sprite Labels** empty and turn **Allow all
+sprites** off. Grandma's copy is called `grandma-review` and has the same label as the main Sprite, so a label there would let it in.
+HANDOFF.md has the Tigris steps one by one.
 
 ## Where things are
 
@@ -72,6 +142,7 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 |---|---|
 | `shoebox/imaging.py` | finding, straightening and gently cleaning a print |
 | `shoebox/dating.py` | the Gemini agent and its tools, its stand-in, and the guess without AI |
+| `shoebox/rules.py`, `weekly.py` | the fixed rules, and the weekly questions |
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |
 | `shoebox/archive.py` | the catalog of photos |
 | `shoebox/shelf.py`, `box.py` | choosing Tigris or Box, remembering which one has each file, and copying from Tigris to Box |

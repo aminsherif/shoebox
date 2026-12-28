@@ -22,7 +22,7 @@ S=$(get /api/state); [[ $S == *'"open":true'* ]] && die "A scanning batch is ope
 note "Shoebox safety proof, $AT"
 
 say "An Undo and the originals in Box"
-note "An Undo, and an untouched original in Box"
+note "An Undo of an empty batch, and an untouched original in Box"
 SAME=false; TWICE=0; WAS=$(post /api/archive/original)
 if [[ $WAS != *'"whole":true'* ]]; then fail "there is no whole original in Box to look at. Connect Box, scan and save one photo, and run this again"
 else
@@ -33,10 +33,10 @@ else
   if [[ $BATCH == *'"changes":0,'* && $BATCH == *'"open":true'* ]]; then TICKET=$(post /api/undo | field ticket); fi
   W=$([ -z "$TICKET" ] || watch_rewind "$B")
   if [[ $W == back* ]]; then
-    pass "the main Sprite saved a checkpoint, rewound itself and came back"
+    pass "the main Sprite saved a checkpoint, undid an empty batch by rewinding itself, and came back"
     post /api/undo/finish "{\"ticket\":\"$TICKET\"}" >/dev/null
     NOW=$(post /api/archive/original)
-    if [ "$NOW" = "$WAS" ]; then SAME=true; pass "the original in Box is unchanged: same fingerprint, same version, same time"; else fail "the original in Box is not the same as before the Undo"; fi
+    if [ "$NOW" = "$WAS" ]; then SAME=true; pass "the original in Box is unchanged after undoing the empty batch: same fingerprint, same version, same time"; else fail "the original in Box is not the same as before the Undo"; fi
   else fail "the Undo did not finish (${W:-it did not start})"; fi
 fi
 CODES=", \"undo\": {\"original_unchanged\": $SAME}, \"duplicate\": ${TWICE:-0}"

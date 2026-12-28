@@ -53,3 +53,16 @@ def test_anyone_can_try_grandmas_page_and_nothing_is_kept(kit):
     assert len(photos) == 3 and all(p["question"] and p["date_to"] and p["view"].startswith("/demo/") for p in photos) and got.json["sample"] and b"Private" not in got.data
     assert b"review.js" in kit.guest.get("/try/grandma").data and kit.guest.get("/static/undo.mp4").mimetype == "video/mp4"
     assert kit.post(kit.guest, "/api/review/fix", photo_id=photos[0]["id"], date_from="1950").status_code == 403 and kit.post(kit.guest, "/api/try/grandma").status_code == 405
+
+
+def test_every_sample_can_be_tried_and_uses_up_no_scans(kit):
+    kit.cfg.guest_scans_per_visitor = 1; kit.cfg.guest_samples_per_visitor = len(IDS) + 1
+    for id in [*IDS, IDS[0]]: assert kit.post(kit.guest, f"/api/scan/sample/{id}").status_code == 200
+    assert "tomorrow" in kit.post(kit.guest, f"/api/scan/sample/{IDS[0]}").json["error"]                   # still a limit, only a higher one
+    assert kit.scan(kit.guest).status_code == 200 and kit.scan(kit.guest).status_code == 429 and not kit.ai.calls
+    assert config.Config().guest_samples_per_visitor >= 5 * len(IDS) and (config.Config().guest_ai_per_visitor, config.Config().guest_ai_per_day) == (3, 40)
+
+
+def test_the_front_page_says_what_shoebox_is(kit):
+    page = kit.guest.get("/").get_data(as_text=True); assert "personal AI agent" in page.split("<main")[0] and 'id="try"' in page
+    assert "personal AI agent" in page.split("<noscript>")[1] and all(w in page for w in ("To date", "Family timeline.md", "public shelf"))

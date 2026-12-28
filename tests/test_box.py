@@ -166,19 +166,26 @@ def clock(monkeypatch): t = {"now": time.time()}; monkeypatch.setattr(samples.ti
 
 def test_the_public_shelf(kit, clock):
     get = lambda: kit.guest.get("/api/samples?folder=0&id=1").json; want = samples.expected(kit.k["archive"].demo); assert len(want) == 12
-    r = get(); assert r["from"] is None and len(r["ids"]) == 12                                          # nothing there yet, so the copies here
+    r = get(); assert r["from"] is None and r["answered"] and len(r["ids"]) == 12                        # Box answered, but nothing there matches, so the copies here
     d = top(kit) / "Public samples"; d.mkdir(parents=True)
     for n in want: (d / n).write_bytes((ROOT / "demo/photo" / n).read_bytes())
     (d / "secret.jpg").write_bytes(b"x"); (d / "long-beach.jpg").write_bytes((d / "logging-camp.jpg").read_bytes())
     n = len(kit.box.log); assert get()["from"] is None and len(kit.box.log) == n; clock["now"] += 599; get(); assert len(kit.box.log) == n      # at most once in ten minutes
     clock["now"] += 2; r = get(); assert r["from"] == "Box" and len(r["ids"]) == 11 and "long-beach" not in r["ids"] and "secret" not in str(r) and r["read_at"]
     n = len(kit.box.log); kit.db.close(); kit.boot(); assert get()["from"] == "Box" and len(kit.box.log) == n                               # also after a restart
-    kit.box.broken = True; clock["now"] += 601; was = r["read_at"]; r = get(); assert r["from"] is None and len(r["ids"]) == 12 and r["read_at"] == was
+    kit.box.broken = True; clock["now"] += 601; was = r["read_at"]; r = get(); assert r["from"] is None and not r["answered"] and len(r["ids"]) == 12 and r["read_at"] == was
     kit.box.broken = False; get(); assert len(kit.box.log) == n; clock["now"] += 601; assert get()["from"] == "Box"
 
 
 def test_one_visitor_asks_and_the_others_do_not_wait(kit):
     s = samples.Samples(kit.k["archive"].demo, kit.db, kit.k["box"]); s.lock.acquire(); assert len(s.show()["ids"]) == 12 and "list" not in kit.box.log
+
+
+def test_others_see_the_last_result_while_box_is_read_again(kit, clock, monkeypatch):
+    s = samples.Samples(kit.k["archive"].demo, kit.db, kit.k["box"]); d = top(kit) / "Public samples"; d.mkdir(parents=True)
+    (d / "long-beach.jpg").write_bytes((ROOT / "demo/photo/long-beach.jpg").read_bytes()); assert s.show()["from"] == "Box"
+    clock["now"] += 601; during = []; files = kit.box.files; monkeypatch.setattr(kit.box, "files", lambda *a, **k: (during.append(s.show()), files(*a, **k))[1])
+    assert s.show()["from"] == "Box" and [x["ids"] for x in during] == [["long-beach"]] and during[0]["answered"]
 
 
 def test_the_samples_are_uploaded_once(tmp_path):

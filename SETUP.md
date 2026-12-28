@@ -84,7 +84,8 @@ The script makes the Sprite if it isn't there, copies the code, sets a spend lim
 owner's passcode once, so save it. Step 6 of its output should say "Box is connected, so Shoebox will use Box". Later deploys
 keep the same passcode. For a new one: `SHOEBOX_NEW_PASSCODE=1 bash scripts/deploy.sh`
 
-After a deploy that changes the program, batches from before it can no longer be undone.
+After a deploy that changes the program, its pages, the samples or the saved proof, batches from before it can no longer be undone.
+Otherwise Undo would take the deploy back too.
 
 ## 6. Smoke test
 
@@ -165,7 +166,7 @@ too, but the copy would still wake for a moment each week. End her link when she
 
 ## Money
 
-Deploy sets a spend limit of $3.50 a month on the main Sprite, since going over $5 bills the whole month. That limit does not
+Deploy sets a spend limit of $4.50 a month on the main Sprite, since going over $5 bills the whole month. That limit does not
 cover Grandma's copy, so press **End the link** when she is done. Both sleep when nobody is on the page. If the main Sprite
 stops because of its limit, the demo goes down with it, so look now and then:
 
@@ -173,7 +174,7 @@ stops because of its limit, the demo goes down with it, so look now and then:
 fly sprites spend-limit shoebox-main
 ```
 
-To raise it: `SHOEBOX_SPEND=4.50 bash scripts/deploy.sh`
+To set another: `SHOEBOX_SPEND=3.50 bash scripts/deploy.sh`. Each deploy goes back to $4.50 unless you say so.
 
 ## Staying in the Tigris free tier
 

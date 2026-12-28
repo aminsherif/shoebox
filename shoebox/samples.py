@@ -25,16 +25,17 @@ class Samples:
     def __init__(self, demo, db, shelf): self.demo, self.db, self.shelf = demo, db, shelf; self.lock = threading.Lock()
 
     def show(self):
-        """Which samples to show, and where that comes from. Without Box it is all of them, from the copies here."""
+        """Which samples to show, and where that comes from. Without Box, or if none there match, it is all of
+        them, from the copies here. `answered` tells those two apart."""
         kept = self.db.get("samples") or {}
         if not 0 <= time.time() - kept.get("tried", 0) < EVERY and self.lock.acquire(blocking=False):      # one visitor asks Box, and nobody else waits
             try: kept = self._read(kept)
             finally: self.lock.release()
         live = bool(kept.get("ok") and kept["ids"])
-        return {"from": "Box" if live else None, "ids": kept["ids"] if live else list(self.demo.items), "read_at": kept.get("read_at"), "of": len(self.demo.items)}
+        return {"from": "Box" if live else None, "answered": bool(kept.get("ok")), "ids": kept["ids"] if live else list(self.demo.items), "read_at": kept.get("read_at"), "of": len(self.demo.items)}
 
     def _read(self, kept):
-        kept = {**kept, "tried": time.time(), "ok": False}; self.db.set("samples", kept)      # a failure counts as a try too
+        kept = {**kept, "tried": time.time()}; self.db.set("samples", kept); kept["ok"] = False      # a failure counts as a try too. Until it is over, others see the last result
         try:
             if self.shelf.current() == "box":
                 want = expected(self.demo); there = self.shelf.box.files([SAMPLES], timeout=10)

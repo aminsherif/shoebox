@@ -18,7 +18,7 @@ async function fromBox() {                                  // once per visit. A
 }
 
 function draw() {
-  $('#kept').hidden = !inBox();
+  $('#kept').hidden = !inBox(); $('#try').hidden = S.owner || !firstSample();
   const all = (S.owner ? S.family : [...S.demo.filter(p => !shown || shown.ids.includes(p.id)), ...S.mine]).slice().sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   const ys = all.map(p => +p.taken_at.slice(0, 4));
   $('#span').textContent = ys.length ? (ys[0] === ys.at(-1) ? ys[0] : `${ys[0]}–${ys.at(-1)}`) : 'Empty'; $('#many').textContent = all.length;
@@ -29,7 +29,7 @@ function draw() {
   fill($('#box'), 
     h('h2', {}, S.owner ? 'In the box' : 'The sample box'),
     !S.owner && h('p.soft', { style: 'margin-top:6px' }, 'Public domain photos to look through and try. Anything you scan joins them on this device only, and leaves Shoebox after a day.', ' ', h('a', { href: '/demo/album.pdf' }, 'See them as a printed album (PDF)'), '.'),
-    !S.owner && shown && h('p.soft', { style: 'margin-top:6px' }, shown.from ? `Checked against a public shelf in Box on ${clock(shown.read_at)}. ${shown.ids.length < shown.of ? `${shown.of - shown.ids.length} of ${shown.of} didn’t match Shoebox’s own copy exactly, so ${shown.of - shown.ids.length === 1 ? 'it isn’t' : 'they aren’t'} shown.` : `All ${shown.of} match Shoebox’s own copies exactly.`}` : `The shelf in Box can’t be read right now, so these are Shoebox’s own copies.${shown.read_at ? ` Box was last read on ${clock(shown.read_at)}.` : ''}`),
+    !S.owner && shown && h('p.soft', { style: 'margin-top:6px' }, shown.from ? `Checked against a public shelf in Box on ${clock(shown.read_at)}. ${shown.ids.length < shown.of ? `${shown.of - shown.ids.length} of ${shown.of} didn’t match Shoebox’s own copy exactly, so ${shown.of - shown.ids.length === 1 ? 'it isn’t' : 'they aren’t'} shown.` : `All ${shown.of} match Shoebox’s own copies exactly.`}` : shown.answered ? `Box answered on ${clock(shown.read_at)}, but no sample on its public shelf matched, so these are Shoebox’s own copies.` : `The shelf in Box can’t be read right now, so these are Shoebox’s own copies.${shown.read_at ? ` Box was last read on ${clock(shown.read_at)}.` : ''}`),
     !all.length && h('div.empty', { style: 'margin-top:20px' }, 'Nothing here yet. Scan your first print above, and its decade will appear here.'),
     ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
   );
@@ -60,6 +60,8 @@ function look(p) {
 
 // ---- scanning ----------------------------------------------------------------------------------------------------
 
+const firstSample = () => S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick)[0];
+$('#try').onclick = () => { stopCamera(); sample(firstSample().id); };
 function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
 function start() {
   stopCamera();
@@ -176,7 +178,7 @@ function done(p) {
   const [y, m, d] = p.date_from.split('-'), film = p.date_to ? p.date_from.slice(0, 4) + '-' + p.date_to.slice(2, 4) : m && d ? `${y.slice(2)} ${+m} ${+d}` : y, now = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   const where = p.scope === 'family' ? (p.in_box ? `Filed in ${p.archive} under ${p.decade}. The untouched capture is there too.` : S.archive.name ? `It’s safe here, and waiting to go to ${S.archive.name}.` : 'It’s safe here. No archive is connected yet, so it waits.') : 'Yours to download. Shoebox doesn’t file visitors’ photos anywhere, and clears this one after a day.';
   const next = p.scope === 'family' && waiting?.items?.find(f => !f.why);
-  put(top('It’s in the box'), h('div.two', {}, h('div', {}, h('div.stamped', {}, h('img', { src: p.view, alt: p.caption || 'The finished photo' }), h('span.stamp', { ariaHidden: 'true' }, film))),
+  put(top(p.scope === 'family' ? 'It’s in the box' : 'Your photo is ready'), h('div.two', {}, h('div', {}, h('div.stamped', {}, h('img', { src: p.view, alt: p.caption || 'The finished photo' }), h('span.stamp', { ariaHidden: 'true' }, film))),
     h('div.stack', {}, h('div.was', {}, h('div', {}, h('span', {}, 'A scanning app says'), h('s', {}, now)), h('div.found', {}, cap(p.date))), h('p', {}, 'That date and your caption are now inside the file, where Windows and Google Photos look for them. The stamp is only drawn on this page.'), h('p.soft', {}, where), record(p),
       h('div.row', {}, p.scope !== 'family' && h('a.btn.main', { href: `/photo/${p.id}/download` }, 'Download your photo'), next && h('button.main', { onclick: () => pickUp(next) }, 'Next one from Box'), h(p.scope === 'family' && !next ? 'button.main' : 'button', { onclick: start }, 'Scan another'), p.scope === 'family' && h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'))))); jump();
 }
@@ -219,7 +221,7 @@ function toDate() {                                         // photos the owner 
   if (!inBox()) return false;
   const w = waiting, b = h('button', { onclick: () => busy(b, async () => { waiting = await api('/api/to-date', {}); draw(); }, 'Looking in Box') }, 'Look again');
   return h('div', {}, h('h3', {}, 'To date'), h('p', {}, 'Put photos in the folder Shoebox/To date in Box, and date them here one at a time. The originals stay in that folder, unchanged.'),
-    !w ? h('p.soft', {}, 'Looking in Box.') : w.error ? h('p.say.warn', {}, w.error) : h('p', {}, h('b', {}, w.waiting ? `${w.waiting} photo${w.waiting === 1 ? ' is' : 's are'} waiting.` : 'Nothing is waiting.'), w.waiting + w.others > w.items.length && ` Here are the first ${w.items.length}.`),
+    !w ? h('p.soft', {}, 'Looking in Box.') : w.error ? h('p.say.warn', {}, w.error) : h('p', {}, h('b', {}, w.waiting ? `${w.waiting} photo${w.waiting === 1 ? ' is' : 's are'} waiting.` : 'Nothing is waiting.'), w.waiting + w.others > w.items.length && (w.items.length ? ` Here are the first ${w.items.length}.` : ' Press Look again to see the next ones.')),
     w?.items?.length > 0 && h('ul.clues.files', {}, w.items.map(f => h('li', {}, f.why ? [f.name, ' ', h('span.soft', {}, f.why)] : h('button.quiet', { ariaLabel: `Date ${f.name}`, onclick: () => pickUp(f) }, f.name)))), h('div.row', {}, b));
 }
 function weekly() {

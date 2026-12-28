@@ -187,6 +187,19 @@ def test_no_checkpoint_means_no_scan(kit):
     r = kit.scan(kit.owner); assert r.status_code == 503 and "Nothing was changed" in r.json["error"] and kit.db.all("select * from photos") == [] == kit.db.all("select * from sessions")
 
 
+def test_the_version_covers_the_pages_and_the_samples(tmp_path):
+    app, demo = tmp_path / "shoebox", tmp_path / "demo"; get = lambda: config.code_version((app, demo)); seen = set()
+    for f in (app / "a.py", app / "static/app.js", demo / "safety-proof.json", demo / "photo/new.jpg"):
+        f.parent.mkdir(parents=True, exist_ok=True); f.write_text("one"); seen.add(get()); f.write_text("two"); seen.add(get())
+    assert len(seen) == 8; was = get(); (app / "__pycache__").mkdir(); (app / "__pycache__/a.pyc").write_text("x"); assert get() == was
+
+
+def test_undo_never_crosses_a_deploy_of_the_pages(kit, monkeypatch):
+    kit.add(kit.owner); assert kit.owner.get("/api/state").json["batch"]["possible"]
+    monkeypatch.setattr("shoebox.undo.code_version", lambda: "newer"); assert not kit.owner.get("/api/state").json["batch"]["possible"]
+    assert "updated after that batch" in kit.post(kit.owner, "/api/undo").json["error"] and "restore" not in kit.machine.log
+
+
 def test_undo_refused_after_an_update(kit):
     kit.add(kit.owner); kit.db.run("update sessions set code='older'")
     assert "updated after that batch" in kit.post(kit.owner, "/api/undo").json["error"]

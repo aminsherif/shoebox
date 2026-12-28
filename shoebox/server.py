@@ -231,8 +231,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     def new_scan(data, back=None, demo_id=None):
         if g.owner and not demo_id: return archive.scan(data, "family", session=undo.ensure()["id"], back=back)
-        full = db.take([("scan-day", "", cfg.guest_scans_per_day)] + [("scan-visitor", w, cfg.guest_scans_per_visitor) for w in (g.visitor, address()) if w])
-        if full: raise Refused("You've reached today's scan limit for visitors. Please come back tomorrow." if full == "scan-visitor" else "Visitors have used up today's scans. The sample album is still open.", 429)
+        kind, day, each = ("sample", cfg.guest_samples_per_day, cfg.guest_samples_per_visitor) if demo_id else ("scan", cfg.guest_scans_per_day, cfg.guest_scans_per_visitor)
+        full = db.take([(f"{kind}-day", "", day)] + [(f"{kind}-visitor", w, each) for w in (g.visitor, address()) if w])
+        if full: raise Refused({"scan-visitor": "You've reached today's scan limit for visitors. The samples still work.", "scan-day": "Visitors have used up today's scans. The samples still work."}.get(full, "The samples have been tried a great many times today. Please come back tomorrow."), 429)
         return archive.scan(data, "guest", visitor=g.visitor, back=back, demo_id=demo_id)
 
     @app.post("/api/scan")

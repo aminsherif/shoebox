@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shoebox: when was this photo taken?</title>
-<meta name="description" content="Hold an old family print up to your webcam. Shoebox straightens it, works out when it was taken, and writes that date into the file.">
+<meta name="description" content="A personal AI agent for old family prints. Hold one up to your webcam, and Shoebox works out when it was taken and writes that date into the file.">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Shoebox"><meta property="og:url" content="{{site}}/">
 <meta property="og:title" content="Shoebox: when was this photo taken?">
 <meta property="og:description" content="Hold an old family print up to your webcam. Shoebox works out the year, shows what gave it away, and writes the date into the file.">
@@ -16,8 +16,9 @@
 <header class="lid"><div class="wrap">
   <div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
   <div><p class="pitch" id="pitch">When was this photo taken?</p>
-  <p class="sub" id="sub">Hold up an old family print. Shoebox works out the year, shows you what gave it away, and writes the date into the file, so Windows and Google Photos stop calling it today.</p>
-  <p class="sub" id="kept" hidden>The family’s photos are kept in Box, in a folder for each decade.</p></div>
+  <p class="sub" id="sub">A personal AI agent for old family prints. It looks closer, checks its work against your family’s years, and asks Grandma when it isn’t sure. Then it writes the date into the photo file.</p>
+  <p class="sub"><button type="button" id="try" hidden>Try a sample photo</button></p>
+  <p class="sub" id="kept" hidden>Box keeps the untouched originals, the finished photos by decade, a “To date” folder for new ones, and a Family timeline.md the owner can edit. Shoebox applies those edits only after a yes. The samples below are checked against a public shelf there.</p></div>
   <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
   <div class="peek" id="peek" hidden aria-hidden="true"></div>
 </div></header>
@@ -29,6 +30,6 @@
 </main>
 <footer><div class="wrap" id="foot"></div></footer>
 <dialog id="look"></dialog>
-<noscript><p class="wrap">Shoebox needs JavaScript to use your camera.</p></noscript>
+<noscript><p class="wrap">Shoebox is a personal AI agent that works out when an old family photo was taken and writes the date into the file. This page needs JavaScript.</p></noscript>
 </body>
 </html>

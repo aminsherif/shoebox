@@ -116,7 +116,7 @@ def test_the_safety_proof(live, leaky, had_one):
     assert (s["review"] or {}).get("url") == url and s["family"] == had and s["batch"]["changes"] == 1      # her own copy is left alone, one made for the test is gone, and the last batch can still be undone
     want = {"main": 200, "copy": 200 if leaky else 403}; assert got["gemini"] == got["box"] == want and f"box: the main Sprite {'got' if leaky else 'gets'} 200" in log
     assert got["tigris"] == (want if had_one else {"main": 404, "copy": 404 if leaky else 403})            # with no old file there, the bucket's own "no such file" is enough
-    assert got["undo"] == {"original_unchanged": True} and got["duplicate"] == 409 and "the original in Box is unchanged" in log and "refuses a second file" in log
+    assert got["undo"] == {"original_unchanged": True} and got["duplicate"] == 409 and "the original in Box is unchanged" in log and "undid an empty batch" in log and "refuses a second file" in log
     for private in ("local-bucket", "/r/", "Finished", "Raw captures", "sprite.internal", "c1"): assert private not in log
 
 
@@ -174,7 +174,7 @@ def deploy(tmp_path):
 def test_deploy_uses_the_real_address_and_remembers_the_bucket(deploy):
     r, c, log = deploy(SHOEBOX_BUCKET="ada-shoebox-1")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert c["org"] == "ada-lovelace" and c["tigris_bucket"] == "ada-shoebox-1" and c["owner_hash"] and c["spend"] == "3.50"
+    assert c["org"] == "ada-lovelace" and c["tigris_bucket"] == "ada-shoebox-1" and c["owner_hash"] and c["spend"] == "4.50"
     assert "https://http--shoebox-main--default--ada-lovelace.sprites.app/api/health" in log and "--default--personal" not in log and "create -o ada" not in log
     r, again, _ = deploy(); assert r.returncode == 0 and again == c                                    # nothing to type the second time
 

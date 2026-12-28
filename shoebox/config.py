@@ -2,6 +2,7 @@
 
 No key for Fly.io, Box, Tigris or Gemini is ever read here: on a Sprite the connector gateway adds them outside the machine.
 """
+import functools
 import hashlib
 import json
 import os
@@ -13,11 +14,17 @@ ROOT = HERE.parent
 MB = 1024 * 1024
 
 
-def code_version() -> str:
-    """Changes whenever the program changes. An Undo point from an older program is refused, not restored."""
+def code_version(roots=(HERE, ROOT / "demo")) -> str:
+    """Changes whenever anything a deploy replaces does: the program, its pages or the samples. An Undo point from an older one is
+    refused, since going back would undo the deploy too. The files are read again only when one of them looks different."""
+    found = sorted((p.relative_to(r.parent).as_posix(), p) for r in roots for p in r.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    return _version(tuple((name, p, (s := p.stat()).st_size, s.st_mtime_ns, s.st_ino) for name, p in found))
+
+
+@functools.lru_cache(maxsize=2)
+def _version(files):
     h = hashlib.sha256()
-    for p in sorted(HERE.rglob("*.py")):
-        h.update(p.name.encode() + p.read_bytes())
+    for name, p, *_ in files: b = p.read_bytes(); h.update(f"{name}\0{len(b)}\0".encode() + b)
     return h.hexdigest()[:12]
 
 
@@ -42,6 +49,8 @@ class Config:
     owner_ai_per_day: int = 200
     guest_scans_per_visitor: int = 12
     guest_scans_per_day: int = 150
+    guest_samples_per_visitor: int = 100      # the samples use no Gemini, so they have their own, higher limits
+    guest_samples_per_day: int = 1500
     tigris_bucket: str = ""                   # the private bucket used when Box isn't connected. deploy.sh sets it
     tigris_max_bytes: int = 4_000_000_000     # the free tier is 5 GB
     tigris_max_calls: int = 8000              # writes and lists a month. The free tier is 10,000

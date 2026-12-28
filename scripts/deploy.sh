@@ -16,7 +16,7 @@ fi
 real_org; remember
 # It sleeps after 30 seconds with nobody on the page. This stops it for the month before the free $5 runs out.
 SPEND=
-sp spend-limit set -o "$ORG" "$MAIN" "${SHOEBOX_SPEND:-3.50}" && SPEND=${SHOEBOX_SPEND:-3.50} && ok "spend limit set to \$$SPEND" || bad "could not set a spend limit. Set one on the Sprite's page in the dashboard before you share the link"
+sp spend-limit set -o "$ORG" "$MAIN" "${SHOEBOX_SPEND:-4.50}" && SPEND=${SHOEBOX_SPEND:-4.50} && ok "spend limit set to \$$SPEND" || bad "could not set a spend limit. Set one on the Sprite's page in the dashboard before you share the link"
 
 say "2. What it may do to itself and its copies"
 grant() { # name, service, then the source label

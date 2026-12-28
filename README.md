@@ -147,7 +147,7 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | Live runs on the samples have their own small daily limit, then show the saved answer | `test_live_runs_have_a_small_limit_and_then_the_saved_answer` | not run there yet |
 | Box gets the real date from 1970 on, and an upload counts only if Box's SHA-1 is ours | `test_box_gets_the_real_date_but_never_one_before_1970`, `test_a_file_that_did_not_arrive_whole_is_not_called_filed` | not run there yet |
 | Notes someone writes in Needs Grandma.md or Archive Index.md are never written over | `test_what_someone_wrote_there_is_never_written_over` | not run there yet |
-| The catalog can be rebuilt from Box alone, with no AI | `test_the_catalog_can_be_rebuilt_from_box_alone` | not run there yet |
+| The catalog can be rebuilt from Box alone, with no AI | `test_the_catalog_can_be_rebuilt_from_box_alone` | by hand, passed December 28, 2026: after **Sync from Box** wrote `Archive Index.md`, `sync --from-box --check` on the main Sprite rebuilt 2 of 2 photos with 0 AI calls, and the index came out the same, letter for letter |
 | With two Sprites, the front door has no catalog and no signing key, and refuses every owner route | `tests/test_web.py` | not set up yet. `scripts/deploy-split.sh` checks it there |
 | The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | **Run it now** passed on the main Sprite, December 28, 2026, with the schedule off. The refusal on a copy: tests only |
 | Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |

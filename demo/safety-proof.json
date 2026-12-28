@@ -1,1 +1,1 @@
-{"at": "2026-12-28T09:21:34Z", "passed": true, "copy": "grandma-review", "gemini": {"main": 200, "copy": 403}, "tigris": {"main": 200, "copy": 403}}
+{"at": "2026-12-28T12:41:32Z", "passed": true, "copy": "grandma-review", "undo": {"original_unchanged": true}, "duplicate": 409, "gemini": {"main": 200, "copy": 403}, "tigris": {"main": 200, "copy": 403}, "box": {"main": 200, "copy": 403}}

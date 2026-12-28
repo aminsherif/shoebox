@@ -1,4 +1,9 @@
-Shoebox safety proof, 2026-12-28T09:21:34Z
+Shoebox safety proof, 2026-12-28T12:41:32Z
+An Undo, and an untouched original in Box
+  ok    Box refuses a second file with the same name (409), so an original is never written over by an upload
+  ok    the main Sprite saved a checkpoint, rewound itself and came back
+  ok    the original in Box is unchanged: same fingerprint, same version, same time
+The two computers
   ok    Grandma's copy is called grandma-review, which does not start with shoebox-main
   ok    the copy is awake and knows that it is a copy
   ok    without the private link the copy shows nothing (404)
@@ -7,6 +12,8 @@ The same request from both, through the connector gateway
   ok    gemini: the main Sprite gets 200, the copy gets 403
   ok    tigris: the copy is told it may not use it
   ok    tigris: the main Sprite gets 200, the copy gets 403
+  ok    box: the copy is told it may not use it
+  ok    box: the main Sprite gets 200, the copy gets 403
         Both Sprites carry the label "shoebox", so a connector that let that label in would have let the copy in too.
   note  the copy can still reach the ordinary internet. Fly.io lets only an account token change that, and Shoebox keeps none
 Result: passed

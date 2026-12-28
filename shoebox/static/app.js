@@ -48,7 +48,7 @@ const cap = t => t[0].toUpperCase() + t.slice(1);
 function look(p) {
   const d = $('#look'), x = () => d.close();
   const inside = h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, cap(p.date)), h('button', { onclick: x }, 'Close')), h('img.big', { src: p.view, alt: p.caption || '' }));
-  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), record(p), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself')));
+  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), record(p), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself'), h('button', { onclick: () => { x(); sample(p.id, true); } }, 'Run live')));
   else {
     const when = dateFields(p), who = nameFields(p.people, S.names || []), words = captionField({ value: p.caption }).el, past = h('div');
     const save = h('button.main', { onclick: () => busy(save, async () => { await api(`/api/photo/${p.id}/edit`, { ...when.get(), caption: words.value, people: who.get() }); x(); toast('Saved as a new copy. The old one is kept.'); await load(); }, 'Writing the file') }, 'Save the correction');
@@ -106,7 +106,14 @@ async function send(file) {
   wait(S.owner && !S.batch?.open ? 'Saving a checkpoint first, then finding the edges' : 'Finding the edges');
   try { const f = new FormData(); f.append('front', await shrink(file), 'front.jpg'); corners(await api('/api/scan', f)); } catch (e) { toast(e.message); start(); }
 }
-async function sample(id) { wait('Finding the edges'); try { corners({ ...await api(`/api/scan/sample/${id}`, {}), sent: `/demo/photo/${id}.jpg` }); } catch (e) { toast(e.message); start(); } }
+async function sample(id, live) {                             // with live, straight on to Gemini when the edges are clear
+  wait('Finding the edges');
+  try {
+    const scan = { ...await api(`/api/scan/sample/${id}`, {}), sent: `/demo/photo/${id}.jpg`, known: S.demo.find(p => p.id === id)?.date };
+    if (!live || !scan.sure) return corners(scan);
+    await api(`/api/scan/${scan.id}/crop`, { corners: scan.corners, turn: 0, clean: true }); details(scan, scan.corners, true);
+  } catch (e) { toast(e.message); start(); }
+}
 
 async function pickUp(f) { wait('Getting it from Box, then finding the edges'); try { corners({ ...await api('/api/to-date/open', { id: f.id }), box: f.id }); } catch (e) { toast(e.message); start(); } }
 
@@ -127,7 +134,7 @@ function corners(scan) {
     h('div.stack', {}, scan.sure ? h('p', {}, 'If a corner is off, drag it to the corner of the print.') : h('p.say.warn', {}, 'I’m not sure where this print ends. Please drag the four dots to its corners.'), h('div.row', {}, next)))); jump();
 }
 
-function details(scan, pts) {
+function details(scan, pts, now) {
   let turn = 0, clean = true, v = 0, guess = null, asked = 0;
   const pic = h('img', { alt: 'The straightened print' }), show = () => pic.src = `/photo/${scan.id}/${clean ? 'clean' : 'plain'}.jpg?v=${++v}`; show();
   const recrop = () => api(`/api/scan/${scan.id}/crop`, { corners: pts, turn, clean }).then(show);
@@ -142,11 +149,11 @@ function details(scan, pts) {
   when.el.addEventListener('change', recheck); words.addEventListener('change', recheck);
   const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why), s.place && closer(s, scan.sent || `/photo/${scan.id}/${s.side === 'back' ? 'back-view' : 'plain'}.jpg?s=${asked}`));
   const follow = l => { for (const s of l.slice(did.children.length)) did.append(step(s)); };          // each step shows up as Gemini takes it
-  const ask = async ai => {
+  const ask = async (ai, live) => {
     asked++;
-    let going = ai && !scan.sample; if (going) { rough.disabled = true; did.replaceChildren(); fill(answer, did); }
+    let going = ai && (!scan.sample || live); if (going) { rough.disabled = gem.disabled = run.disabled = true; did.replaceChildren(); fill(answer, live && h('p.soft', {}, 'Gemini is looking at it now. Each step shows up here as it happens.'), did); }
     const watch = async () => { while (going) { await new Promise(r => setTimeout(r, 600)); if (going) await api(`/api/scan/${scan.id}/steps`).then(r => going && follow(r.steps)).catch(() => { }); } }; watch();
-    try { guess = await api(`/api/scan/${scan.id}/date`, { ai }); } finally { going = false; rough.disabled = false; }
+    try { guess = await api(`/api/scan/${scan.id}/date`, { ai, live }); } finally { going = false; rough.disabled = false; if (scan.sample) gem.disabled = run.disabled = false; else gem.disabled = !ok.checked; }
     did.replaceChildren(); follow(guess.steps || []); const back = guess.need_back && !scan.sample && !scan.has_back;
     if (guess.caption && !words.value) setWords(guess.caption);
     const less = !guess.exact && guess.check.narrow;                                 // what the rules leave of the range
@@ -154,18 +161,19 @@ function details(scan, pts) {
     if (guess.how !== 'rough') rough.hidden = true;                                  // a rough guess has nothing to add to a real answer
     const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
     const why = less && h('p', {}, `Rule check: ${guess.check.lines.filter(l => l.kind === 'narrow').map(l => l.text).join(' ')} So I put in ${less[0] === less[1] ? less[0] : `${less[0]} to ${less[1]}`}.`);
-    fill(answer, [guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
+    fill(answer, [guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), guess.live && h('p.good', {}, `Live, just now. The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),
         guess.question && h('p', {}, `Worth asking your family: ${guess.question}`), guess.question && S.owner && h('p.soft', {}, 'Save a range of years and Grandma will see this on her page.'))]);
     rest.hidden = false; save.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   const ok = h('input', { type: 'checkbox', onchange: () => gem.disabled = !ok.checked });
   const gem = h('button.main', { disabled: !scan.sample, onclick: () => busy(gem, () => ask(true), 'Working it out') }, scan.sample ? 'When was it taken?' : 'Ask Gemini'), rough = h('button', { onclick: () => busy(rough, () => ask(false)) }, 'Guess without AI'), known = h('button.quiet', { onclick: () => { rest.hidden = false; when.el.querySelector('input').focus(); } }, 'I know the date');
-  const consent = scan.sample ? h('p.soft', {}, 'This sample’s answer was saved earlier, so nothing is sent anywhere.') : h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send this photo to Google’s Gemini to date it${S.owner ? ', with the family names, captions and dates saved here' : ''}. It uses the free tier, and Google may use what is sent to improve its products.`));
+  const consent = scan.sample ? h('p.soft', {}, '“When was it taken?” shows an answer saved earlier, and nothing is sent anywhere. “Run live” sends this public photo to Google’s Gemini now. There are only a few live runs a day, and when they are used up you get the saved answer.') : h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send this photo to Google’s Gemini to date it${S.owner ? ', with the family names, captions and dates saved here' : ''}. It uses the free tier, and Google may use what is sent to improve its products.`));
+  const run = h('button', { onclick: () => busy(run, () => ask(true, true), 'Asking Gemini') }, 'Run live');
   const save = h('button.main', { onclick: () => busy(save, async () => { const p = await api(`/api/scan/${scan.id}/save`, { ...when.get(), caption: words.value, people: who.get() }); if (scan.box && waiting?.items) { waiting.waiting--; waiting.items = waiting.items.filter(f => f.id !== scan.box); } done(p); load().catch(() => { }); }, 'Writing the date into the file') }, 'Put it in the box');
   rest.append(years, when.el, rule, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save));
   put(top('When was this?', over()), h('div.two', {}, h('div.stack', {}, h('div.view', {}, pic), h('div.row', {}, rot, h('label.row', { style: 'font-weight:400' }, fade, 'Lift faded colours')), h('p.soft', {}, 'This changes colour and contrast only. It never redraws a face.')),
-    h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, rough, known), answer, rest))); jump();
+    h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, scan.sample && run, rough, known), answer, rest))); jump(); if (now) run.click();
 }
 
 const PLACES = { 'top left': [0, 0], 'top right': [1, 0], 'bottom left': [0, 1], 'bottom right': [1, 1], middle: [.5, .5] };
@@ -274,7 +282,7 @@ function familyYears() {
   const box = inBox() && h('div.stack', { style: 'gap:10px' }, edits ? h('div.say.stack', { style: 'gap:8px' }, h('b', {}, 'Changed in Box'), h('ul.clues', {}, edits.changes.map(c => h('li', {}, born(c), c.was && h('del', {}, c.was), c.was && ' ', c.now ? h('b', {}, c.now) : 'taken out'))), h('div.row', {}, yes, h('button', { onclick: () => { edits = null; draw(); } }, 'Not now')))
     : file.timeline === 'changed' ? h('p.say.warn', {}, 'Family timeline.md was changed in Box. Shoebox won’t write over it. Sync first.') : file.timeline === 'filed' ? h('p.soft', {}, 'Also in Box as Family timeline.md, where you can edit it.') : h('p.soft', {}, 'Not in Box yet. Sync puts them there.'),
     file.timeline && !file.record && h('p.soft', {}, 'Family record.md in Box isn’t up to date. Sync tries again.'), h('div.row', {}, sync));
-  return h('div', {}, h('h3', {}, 'Family years'), h('p', {}, 'Shoebox checks every date against these. They are never sent to Gemini.'), S.memory.facts.length > 0 && h('ul.clues', {}, S.memory.facts.map(f => h('li', {}, `${f.who}, ${f.kind === 'birth' ? 'born' : 'wedding'} ${f.year} `, h('button.quiet', { style: 'min-height:0;padding-block:0;margin-left:0', ariaLabel: `Remove ${f.who}, ${f.year}`, onclick: () => change(`/api/facts/${f.id}/remove`, {}) }, 'Remove')))),
+  return h('div', {}, h('h3', {}, 'Family years'), h('p', {}, 'Shoebox checks every date against these. The years are never sent to Gemini. If its first answer breaks one, it hears only “too early” or “too late” and tries once more.'), S.memory.facts.length > 0 && h('ul.clues', {}, S.memory.facts.map(f => h('li', {}, `${f.who}, ${f.kind === 'birth' ? 'born' : 'wedding'} ${f.year} `, h('button.quiet', { style: 'min-height:0;padding-block:0;margin-left:0', ariaLabel: `Remove ${f.who}, ${f.year}`, onclick: () => change(`/api/facts/${f.id}/remove`, {}) }, 'Remove')))),
     h('form.stack', { onsubmit: e => { e.preventDefault(); change('/api/facts', { kind: kind.value, who: who.value, year: year.value }); } }, kind, h('label', {}, 'Name ', h('span.hint', {}, '(for a wedding: Sara and Abebe)'), who), h('label', {}, 'Year', year), h('div.row', {}, h('button', {}, 'Add it'))), box);
 }
 function remembers() {

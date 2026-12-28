@@ -224,7 +224,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def state():
         if time.time() - db.get("swept", 0) > 3600: archive.sweep()
         out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(),
-               "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", "")))}}
+               "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", ""))),
+                      "live": max(0, min(cfg.guest_live_per_visitor - db.used("live-visitor", g.visitor), cfg.guest_live_per_day - db.used("live-day", ""))) if "Gemini" in running_on()["connected"] else 0}}
         if g.owner:
             cfg.load_platform()
             r = db.get("review")
@@ -277,7 +278,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.post("/api/scan/<id>/date")
     def date(id):
-        mine(id); return jsonify(archive.date(id, body().get("ai") is True, None if g.owner else (g.visitor, address())))
+        mine(id); b = body(); return jsonify(archive.date(id, b.get("ai") is True, None if g.owner else (g.visitor, address()), live=b.get("live") is True))
 
     @app.post("/api/scan/<id>/check")
     def check(id):

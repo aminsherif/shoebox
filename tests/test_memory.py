@@ -6,10 +6,12 @@ import sys
 import time
 
 import pytest
+from conftest import fake_print, on_table
 from test_app import H, Kit, fork_of, kit  # noqa: F401  (kit is a fixture)
 
 from shoebox import config, dating, gateway, imaging, rules, sprite
 from shoebox.config import ROOT
+from shoebox.gateway import ServiceError
 
 F = [dict(kind="birth", who="Abebe", year=1950), dict(kind="wedding", who="Sara and Tesfaye", year=1962)]
 kinds = lambda c: [x["kind"] for x in c["lines"]]
@@ -190,3 +192,38 @@ def test_the_readme_table_is_the_saved_results():
     sys.path.insert(0, str(ROOT / "scripts"))
     import accuracy
     assert accuracy.table() in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+# ---- one more try when the rules reject an answer ----------------------------------------------------------------
+
+def back_of(kit, n, answer, second, **more):
+    """The owner's photo with a name on its back, dated by a stand-in that says `answer` and then `second`."""
+    import io
+    from shoebox.imaging import to_jpeg
+    base = {"caption": "A girl", "clues": ["Her dress"], "back_text": "Almaz at home", **more}
+    kit.ai.answer, kit.ai.second = ({**base, "year_from": a, "year_to": b} for a, b in (answer, second)); kit.ai.calls.clear()
+    s = kit.scan(kit.owner, n, back=to_jpeg(on_table(fake_print(seed=9))[0])).json; return kit.post(kit.owner, f"/api/scan/{s['id']}/date", ai=True).json
+
+
+def test_a_rejected_answer_gets_one_more_try_and_only_hears_the_side(kit):
+    kit.post(kit.owner, "/api/facts", kind="birth", who="Almaz", year=1951); kit.db.remember_people(["Almaz"])
+    g = back_of(kit, 1, (1940, 1945), (1955, 1960)); one, two = kit.ai.calls
+    assert (g["from"], g["to"]) == (1955, 1960) and [x["kind"] for x in g["check"]["lines"]] == ["ok"]
+    assert two["context"]["hint"] == {"from": 1940, "to": 1945, "side": "early"} and "You answered 1940 to 1945 for this print before. That is too early." in two["prompt"]
+    new = two["prompt"].replace(one["prompt"], ""); assert "1951" not in one["prompt"] + two["prompt"] and "born" not in new and "Almaz" not in new      # never the year, nor whose it is
+    assert [s["did"] for s in g["steps"]][-2:] == ["Said 1940 to 1945, and the fixed rules said too early", "Tried once more, and the rules agreed"] and kit.db.used("ai-owner", "") == 2
+    kit.post(kit.owner, "/api/facts", kind="wedding", who="Almaz and Abebe", year=1972)
+    g = back_of(kit, 2, (1980, 1984), (1970, 1974), caption="The bride"); assert g["from"] == 1970 and "That is too late." in kit.ai.calls[1]["prompt"] and "1972" not in kit.ai.calls[1]["prompt"]
+
+
+def test_there_is_only_one_more_try_and_the_first_answer_stays(kit, monkeypatch):
+    kit.post(kit.owner, "/api/facts", kind="birth", who="Almaz", year=1951); kit.db.remember_people(["Almaz"])
+    g = back_of(kit, 1, (1940, 1945), (1946, 1948)); assert (g["from"], len(kit.ai.calls)) == (1940, 2) and "still didn't agree" in g["steps"][-1]["did"] and g["check"]["lines"][0]["kind"] == "clash"
+    ask = kit.ai.ask
+    def once(front, back, context, **k):
+        if context.get("hint"): raise ServiceError("Gemini did not answer")
+        return ask(front, back, context, **k)
+    with monkeypatch.context() as m: m.setattr(kit.ai, "ask", once); g = back_of(kit, 2, (1940, 1945), (1955, 1960)); assert g["from"] == 1940 and g["note"] is None
+    kit.cfg.owner_ai_per_day = kit.db.used("ai-owner", "") + 1; g = back_of(kit, 3, (1940, 1945), (1955, 1960)); assert g["from"] == 1940 and len(kit.ai.calls) == 1      # the second request counts too
+    g = back_of(kit, 4, (1960, 1965), (1, 2)); assert len(kit.ai.calls) <= 1                                 # nothing to correct, so nothing more is asked
+    assert rules.rejected({"lines": [{"kind": "clash", "side": "early"}, {"kind": "clash", "side": "late"}]}) is None

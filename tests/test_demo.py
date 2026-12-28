@@ -78,3 +78,39 @@ def test_the_judges_strip_and_link_cards_need_no_script(kit):
     for tag in ("og:title", "og:description", "og:image", "twitter:card", "twitter:image"): assert page.count(f'="{tag}"') == 1
     assert 'content="http://main/static/share.jpg"' in page and Image.open(config.HERE / "static/share.jpg").size == (1200, 630)
     log = kit.guest.get("/demo/safety-proof.log").get_data(as_text=True); assert log.count("\n  ok ") == 17 and "deny *" in log and "network_policy_read_only" in log and "ordinary internet. Fly.io" not in log and "Result: passed" in log
+
+
+# ---- a live run on a sample --------------------------------------------------------------------------------------
+
+def sample(kit, id="pie-town-singing", c=None):
+    c = c or kit.guest; s = kit.post(c, f"/api/scan/sample/{id}").json; kit.post(c, f"/api/scan/{s['id']}/crop", corners=s["corners"]); return s["id"]
+
+
+def live(kit, id, c=None, **b): return kit.post(c or kit.guest, f"/api/scan/{id}/date", ai=True, live=True, **b).json
+
+
+def test_a_sample_can_be_run_live_and_shows_its_steps(kit, monkeypatch):
+    id = sample(kit); seen = []; ask = kit.ai.ask
+    def slow(*a, step, **k): step({"did": "Looked", "why": "", "place": "middle"}); seen.append(kit.guest.get(f"/api/scan/{id}/steps").json["steps"]); return ask(*a, step=step, **k)
+    monkeypatch.setattr(kit.ai, "ask", slow)
+    kit.guest.post(f"/api/scan/{id}/back", data={"front": (io.BytesIO(b""), "x"), "back": (io.BytesIO((config.ROOT / "demo/photo/long-beach.jpg").read_bytes()), "b.jpg")}, headers={"X-Shoebox": "1"})
+    g = live(kit, id); assert g["live"] and (g["from"], g["to"]) == (1976, 1984) and g["note"] is None and g["by"] == "a stand-in for Gemini"
+    assert seen == [[{"did": "Looked", "why": "", "place": "middle"}]] and len(g["steps"]) == 2 and kit.guest.get(f"/api/scan/{id}/steps").json["steps"] == []      # while it runs, and gone afterwards
+    c, = kit.ai.calls; assert c["back"] is None and c["context"] == {}                                    # the public print alone, whatever else a visitor added
+    st = kit.guest.get("/api/state").json["ai"]; assert (st["live"], st["left"]) == (1, 3)                 # it isn't taken from the visitor's own three
+    g = kit.post(kit.guest, f"/api/scan/{id}/date", ai=True).json; assert "live" not in g and g["by"] == "Gemini, saved earlier" and len(kit.ai.calls) == 1
+
+
+def test_live_runs_have_a_small_limit_and_then_the_saved_answer(kit):
+    kit.cfg.guest_live_per_day = 3; saved = next(i for i in ITEMS if i["id"] == "pie-town-singing")["guess"]; id = sample(kit)
+    assert live(kit, id)["live"] and live(kit, id)["live"]; g = live(kit, id)
+    assert "live" not in g and "You have used today's live runs" in g["note"] and "saved earlier" in g["note"] and (g["from"], g["to"], g["steps"] if "steps" in g else None) == (saved["from"], saved["to"], saved.get("steps"))
+    a, b = kit.app.test_client(), kit.app.test_client(); assert live(kit, sample(kit, c=a), a)["live"]; g = live(kit, sample(kit, c=b), b)
+    assert "Today's live runs on the samples are used up" in g["note"] and g["from"] == saved["from"] and len(kit.ai.calls) == 3 and b.get("/api/state").json["ai"] ["live"] == 0
+    assert kit.db.used("ai-day", "") == 0 and config.Config().guest_live_per_day <= 12                     # and nothing was taken from the visitors' own photos
+
+
+def test_a_live_run_that_fails_shows_the_saved_answer(kit):
+    id = sample(kit); kit.ai.fail = "Gemini did not answer"; g = live(kit, id)
+    assert "live" not in g and g["note"] == "Gemini did not answer. This is the answer saved earlier." and g["by"] == "Gemini, saved earlier"
+    kit.k["cfg"].guest_ai_per_day = 0; s = kit.scan(kit.guest).json; assert kit.post(kit.guest, f"/api/scan/{s['id']}/date", ai=True, live=True).json["how"] == "rough"      # "live" on someone's own photo is no way around its limit

@@ -101,7 +101,7 @@ def test_unsure_corners_wait_for_the_owner_and_gemini_is_not_asked(kit, monkeypa
 
 def test_grandma_is_asked_when_the_range_is_wide_or_breaks_a_rule(kit, monkeypatch):
     for n in (1, 2, 3): drop(kit, f"{n}.jpg", jpeg(n))
-    answers(kit, monkeypatch, {**NARROW, "year_from": 1950, "question": "Whose car?"}, {**NARROW, "year_from": 1930, "year_to": 1936}, NARROW); f = go(kit)
+    answers(kit, monkeypatch, {**NARROW, "year_from": 1950, "question": "Whose car?"}, *[{**NARROW, "year_from": 1930, "year_to": 1936}] * 2, NARROW); f = go(kit)      # the second photo's answer breaks a rule twice
     a, b, c = f["items"]; assert (a["state"], a["question"], a["clash"], c["state"]) == ("ask", "Whose car?", False, "ready") and (b["state"], b["clash"]) == ("ask", True) and "colour print" in b["why"]
     f = go(kit, "accept"); assert states(f) == ["saved", "ask", "saved"]                                   # a date that breaks a rule is never filed by the lot
 

@@ -13,31 +13,37 @@ def check(facts, look, lo, hi, people=(), caption=""):
     """What the rules say about the years lo to hi. `narrow` is the part of the range they leave, or None if they change nothing.
 
     Each line is "clash" (can't be right as it stands), "narrow" (part of the range is ruled out), "maybe" (one year to
-    consider, never applied by itself) or "ok"."""
+    consider, never applied by itself) or "ok". A clash also says on which "side" the years are: "early" or "late"."""
     lines, low, names, used = [], lo, {p.casefold() for p in people}, 0
     say = lambda kind, text, **more: lines.append({"kind": kind, "text": text, **more})
     tone = (look or {}).get("tone", "")
     if "colour" in tone:
-        if hi < COLOUR: say("clash", f"This looks like a colour print, and those were rare before {COLOUR}. It may be a later reprint, or tinted by hand.")
+        if hi < COLOUR: say("clash", f"This looks like a colour print, and those were rare before {COLOUR}. It may be a later reprint, or tinted by hand.", side="early")
         elif lo < COLOUR: low = COLOUR; say("narrow", f"This looks like a colour print, and those were rare before {COLOUR}, so it is probably not earlier.")
-    elif tone == "sepia" and lo > 1960: say("clash", "Brown-toned prints like this are unusual after 1960.")
-    elif tone == "black and white" and lo > 1995: say("clash", "Black and white prints are unusual this late.")
+    elif tone == "sepia" and lo > 1960: say("clash", "Brown-toned prints like this are unusual after 1960.", side="late")
+    elif tone == "black and white" and lo > 1995: say("clash", "Black and white prints are unusual this late.", side="late")
     for f in facts:
         who, year = f["who"], f["year"]
         if f["kind"] == "birth" and who.casefold() in names:
             used += 1
-            if hi < year: say("clash", f"{who} is in it, but was born in {year}.")
+            if hi < year: say("clash", f"{who} is in it, but was born in {year}.", side="early")
             elif lo < year: low = max(low, year); say("narrow", f"{who} is in it, and was born in {year}, so it can't be earlier.")
     if WEDDING.search(caption or ""):
         weddings = [f for f in facts if f["kind"] == "wedding"]; named = [f for f in weddings if couple(f["who"]) & names]
         for f in named:
             used += 1
-            if not lo <= f["year"] <= hi: say("clash", f"If this is the wedding of {f['who']}, that was in {f['year']}.")
+            if not lo <= f["year"] <= hi: say("clash", f"If this is the wedding of {f['who']}, that was in {f['year']}.", side="early" if hi < f["year"] else "late")
             elif lo != hi: say("maybe", f"If this is the wedding of {f['who']}, that was in {f['year']}.", year=f["year"])
         inside = [f for f in weddings if lo <= f["year"] <= hi]
         if not named and len(inside) == 1 and lo != hi: say("maybe", f"The wedding of {inside[0]['who']} was in {inside[0]['year']}. Could this be it?", year=inside[0]["year"])
     if not lines: say("ok", "Fits the type of print" + (" and the family years you entered." if used else "."))
     return {"lines": lines, "narrow": [low, hi] if low != lo else None}
+
+
+def rejected(check):
+    """"early" or "late" if the rules reject a guess, or None if they don't, or if they disagree on the side."""
+    sides = {x["side"] for x in check["lines"] if x["kind"] == "clash"}
+    return sides.pop() if len(sides) == 1 else None
 
 
 def question(facts, lo, hi):

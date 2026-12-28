@@ -29,12 +29,17 @@ UNREADABLE = "Gemini gave an answer I couldn't read"
 def _picture(jpeg): return {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(jpeg).decode()}}
 
 
+# All that Gemini ever hears from the fixed rules: its own first answer, and on which side it is. Never a year, a name or a reason.
+HINT = "You answered {from} to {to} for this print before. That is too {side}. Look at everything again and give a new answer."
+
+
 def build_prompt(context: dict, back: bool) -> str:
     text = PROMPT.format(back=" The second image is the back of the same print." if back else "")
     if context.get("names"): text += "\n\nNames in this family, to help you read handwriting. Do not match them to faces: " + ", ".join(context["names"])
     if context.get("corrections"):
         text += "\n\nThe family corrected these earlier guesses. Learn from them:\n" + "\n".join(
             f"- {c['look']}{', ' + c['clue'] if c['clue'] else ''}: guessed {c['guess_from']} to {c['guess_to']}, really {c['real_from']}" + (f" to {c['real_to']}" if c['real_to'] != c['real_from'] else "") for c in context["corrections"])
+    if context.get("hint"): text += "\n\n" + HINT.format(**context["hint"])
     return text
 
 
@@ -189,7 +194,7 @@ class PretendGemini:
     """Stand-in for local runs and tests. It does not look at the picture and says so."""
     label = "a stand-in for Gemini"
 
-    def __init__(self): self.calls, self.fail, self.answer, self.later = [], None, None, []
+    def __init__(self): self.calls, self.fail, self.answer, self.later, self.second = [], None, None, [], None
     def ready(self): return self.fail is None
 
     def again(self, fixed, photos):
@@ -202,7 +207,7 @@ class PretendGemini:
         if self.fail: raise ServiceError(self.fail)
         if closer: closer("front", "bottom right"); step({"did": "Looked closer at the bottom right", "why": "only pretending, for a local run", "place": "bottom right"})
         if box: box(1970, 1990); step({"did": "Checked the family box from 1970 to 1990", "why": "only pretending, for a local run"})
-        return tidy_answer(self.answer or {"year_from": 1976, "year_to": 1984, "caption": "A made-up caption from the local stand-in", "clues": ["This is a stand-in answer, not a real look at your photo"],
+        return tidy_answer((self.second if context.get("hint") else None) or self.answer or {"year_from": 1976, "year_to": 1984, "caption": "A made-up caption from the local stand-in", "clues": ["This is a stand-in answer, not a real look at your photo"],
                                            **({"back_text": "Summer 1984", "back_date": "1984"} if back else {"need_back": True, "question": "Whose house is this?"})}, bool(back))
 
 

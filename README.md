@@ -11,7 +11,7 @@ Undo rewinds the entire Sprite to before the batch.
 
 ## Try in 60 seconds
 
-The strip at the top of the page has the same five steps.
+The strip at the top of the page has the same six steps.
 
 1. **[Run it live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini dates a photo of the Whinery family while you watch, zooms and all. A few live runs
    a day; after that you get the saved answer, and the page says so.
@@ -19,8 +19,12 @@ The strip at the top of the page has the same five steps.
 3. **[Ask Grandma](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).** A sample of the page she gets on her fork.
 4. **[Safety proof](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** The log from the real Sprites: main is allowed, the fork is refused (403).
 5. **[Inside Box](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** New prints, decade folders and the two readable files, marked "Live from Box" or "Saved copy".
+6. **[Find similar photos](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** Pinecone finds samples that are like the Whinery family's, live. Or type "a family with their horse".
+   This step shows only while Pinecone answers.
 
-**Connectors:** Gemini (looks at the photo), Box (the family archive) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
+**Connectors:** Gemini (looks at the photo), Box (the family archive), Tigris (the fallback when Box isn't connected) and Pinecone (the search). No API key is on the Sprite.
+
+**Find photos like this one:** every photo has a button for it, and a search box takes plain words like "wedding at the beach in the 70s".
 
 ![Shoebox dating an old family photo. Gemini chose to look closer at the calendar on the wall, read "Greetings 1940" on it, and gave 1940 as the date.](docs/shoebox.jpg)
 
@@ -162,6 +166,8 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The catalog can be rebuilt from Box alone, with no AI | `test_the_catalog_can_be_rebuilt_from_box_alone` | by hand, passed December 28, 2026: after **Sync from Box** wrote `Archive Index.md`, `sync --from-box --check` on the main Sprite rebuilt 2 of 2 photos with 0 AI calls, and the index came out the same, letter for letter |
 | With two Sprites, the front door has no catalog and no signing key, and refuses every owner route | `tests/test_web.py` | not set up yet. `scripts/deploy-split.sh` checks it there |
 | The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | **Run it now** passed on the main Sprite, December 28, 2026, with the schedule off. The refusal on a copy: tests only |
+| Similar photos and the search: the index is made once, visitors search only the samples, a visitor's photo is never sent, and it hides when Pinecone doesn't answer | `tests/test_similar.py` | not run there yet. `scripts/pinecone.sh` tries it there |
+| Pinecone refuses Grandma's copy | `test_the_safety_proof_with_pinecone` | not in the saved log yet. `scripts/prove.sh` now asks it too |
 | Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |
 
 Only the safety proof has its log in this repository. The December 27 runs, and those marked "by hand", left none here.
@@ -188,13 +194,17 @@ Only the safety proof has its log in this repository. The December 27 runs, and 
 - **The dates are guesses.** The rules use whole years, and need names to be typed the same way each time. A tinted print or a later
   reprint can fool them.
 - **Undo goes back for everyone,** can't cross an update of Shoebox, and never deletes files from the archive.
+- **Pinecone holds words about the family's photos, never a picture.** For each finished family photo, its caption, names, date, clues and Box path go to
+  the owner's own Pinecone project, in a namespace that visitors' searches never ask. Family years aren't sent. After an Undo the description
+  stays in the index, but Shoebox shows only photos that are in its catalog. To remove it all, delete the index in Pinecone's console. Don't connect Pinecone if
+  you don't want this: everything else works without it. What someone types in the search box goes to Pinecone too.
 - **Google may use what is sent to Gemini,** since this uses the free tier. Nothing is sent unless someone ticks the box.
 
 [SETUP.md](SETUP.md) has the setup and operations guide.
 
 ## Run it on your own computer
 
-You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris, Gemini and Sprites are replaced by stand-ins.
+You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris, Gemini, Pinecone and Sprites are replaced by stand-ins.
 
     python -m venv .venv
     .venv/bin/pip install -r requirements-dev.txt        # Windows: .venv\Scripts\pip
@@ -205,8 +215,9 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 
     bash scripts/deploy.sh      # makes the Sprite, copies the code, prints your passcode once
     bash scripts/smoke.sh       # proves checkpoint, public copy, archive refusal and rewind on the real thing
+    bash scripts/pinecone.sh    # once: makes the Pinecone index, fills it and tries one search
     bash scripts/samples.sh     # once: puts the public samples on their shelf in Box
-    bash scripts/prove.sh       # saves a log: Gemini, Tigris and Box refuse the copy, and an Undo leaves originals in Box alone
+    bash scripts/prove.sh       # saves a log: Gemini, Tigris, Box and Pinecone refuse the copy, and an Undo leaves originals in Box alone
     bash scripts/weekly.sh      # optional: turns on the weekly questions for Grandma
 
 ### Two Sprites (optional)
@@ -227,6 +238,7 @@ again with `close`.
 | Connector | What you need | Status |
 |---|---|---|
 | Gemini | a free key from [Google AI Studio](https://aistudio.google.com/apikey) | live |
+| Pinecone | a free key, optional. [SETUP.md](SETUP.md#set-up-pinecone-optional) | not run there yet |
 | Tigris | a **private** bucket, and an access key for only that bucket. Deploy once with `SHOEBOX_BUCKET=its-name` in front | live |
 | Box | a Box account with nothing else in it. The free one is enough | live |
 
@@ -239,6 +251,7 @@ sprites** off. Grandma's copy is called `grandma-review` and has the same label 
 | | |
 |---|---|
 | `shoebox/imaging.py` | finding, straightening and gently cleaning a print |
+| `shoebox/similar.py` | similar photos and the search, with Pinecone, and its stand-in |
 | `shoebox/dating.py` | the Gemini agent and its tools, its stand-in, and the guess without AI |
 | `shoebox/rules.py`, `weekly.py` | the fixed rules, and the weekly questions |
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |

@@ -18,6 +18,7 @@ from pathlib import Path
 from . import box as bx
 from . import config, imaging, metadata, papers
 from . import shelf as sh
+from . import similar
 from .archive import Archive, Refused
 from .db import Db, now
 from .demo import Demo
@@ -128,6 +129,12 @@ def run(args) -> int:
         finally: db.close()
     print(f"  {r['years']} family years and {r['photos']} of {r['of']} photos were rebuilt from Box alone{', in a temporary folder that is gone again' if check else ''}. 0 AI calls.")
     if r["had"]: print(f"  {r['had']} photos were here already and were left as they are.")
+    if not check:
+        db = Db(cfg.db)
+        try: n = similar.Similar(cfg, db, Demo(cfg.demo), similar.make(cfg)).update()
+        except similar.ODD as e: print("  The search index in Pinecone will catch up later:", e)
+        else: print("  Pinecone isn't connected, so there is no search index." if n is None else f"  {n} descriptions were sent to the search index in Pinecone.")
+        finally: db.close()
     for w in r["wrong"]: print("  NOT REBUILT ", w)
     print(f"  {papers.INDEX}, written again from the rebuilt catalog, is {'the same, letter for letter' if r['same'] else 'different from the one in Box'}.")
     return int(bool(r["wrong"]))

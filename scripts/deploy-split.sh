@@ -23,7 +23,7 @@ check() { # everything the split promises, asked for real
   [[ $(curl -s -m 60 "$W/api/health" || true) == *main* ]] && ok "it reaches shoebox-main through the service grant" || no "it can't reach $VAULT"
   C=$(code "$W/api/archive"); [ "$C" = 404 ] && ok "the owner's routes are refused at the front door ($C)" || no "/api/archive got $C at the front door, not 404"
   C=$(on "$WEB" curl -s -m 30 -o /dev/null -w '%{http_code}' "$VAULT/api/archive" 2>/dev/null | tr -dc 0-9 || true); [ "$C" = 404 ] && ok "and shoebox-main refuses them on that port too ($C)" || no "shoebox-main answered ${C:-nothing} to an owner's route on its internal port, not 404"
-  for K in box gemini tigris; do
+  for K in box gemini tigris pinecone; do
     R=$(on "$WEB" sprite-env connectors find $K 2>&1 || true)
     if [[ $R == *'"match"'* && ! $R =~ \"match\":\ *\"connected\" ]]; then ok "the front door is told it may not use $K"; else no "the front door may be able to use $K. In the connector, set Name Prefix to $BASE, leave Sprite Labels empty and turn \"Allow all sprites\" off"; fi
   done

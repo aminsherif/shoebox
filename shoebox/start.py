@@ -53,7 +53,9 @@ def main():
     def load():
         try:
             if cfg.role == "web": from . import web; door.open(web.create(cfg)); boot = "none"
-            else: from . import server; door.open(server.create(cfg)); boot = server.BOOT
+            else:
+                from . import server; app = server.create(cfg); door.open(app); boot = server.BOOT
+                if not any((cfg.data / n).exists() for n in ("review.json", "retired.json")): app.shoebox["similar"].soon(family=False)      # once after a deploy: the samples go into the search index
             print(f"Shoebox is ready on port {cfg.port} ({cfg.role or 'one computer'}, {cfg.backend}, boot {boot}, pid {os.getpid()})", flush=True)
         except BaseException: traceback.print_exc(); os._exit(1)      # so that the service starts it again, as when it fails without the door
 

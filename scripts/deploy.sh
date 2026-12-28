@@ -71,6 +71,7 @@ Connectors, once, in the Fly.io dashboard. For each one, set Name Prefix to exac
   Box:     connect your account. Shoebox uses it whenever it is there
   Tigris:  the archive when Box isn't there. SETUP.md, "Set up Tigris", has the steps
   Gemini:  a free key from Google AI Studio
+  Pinecone: optional, for the search. A free key. Then run scripts/pinecone.sh
   Leave Sprite Labels empty and "Allow all sprites" off. Grandma's copy shares the label, but not the name.
 
 Next:  bash scripts/smoke.sh

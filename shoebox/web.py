@@ -25,8 +25,8 @@ from .archive import Refused
 from .imaging import BadImage
 
 ID = r"[0-9a-f]{16}"
-MAY = {"GET": re.compile(rf"/api/(health|state|samples|inside)|/api/scan/{ID}/steps|/photo/{ID}/((table|plain|clean|view|thumb|back-view)\.jpg|download)"),
-       "POST": re.compile(rf"/api/scan|/api/scan/sample/[a-z0-9-]{{1,60}}|/api/scan/{ID}/(back|crop|date|check|save)")}
+MAY = {"GET": re.compile(rf"/api/(health|state|samples|inside)|/api/similar/[a-z0-9-]{{1,60}}|/api/scan/{ID}/steps|/photo/{ID}/((table|plain|clean|view|thumb|back-view)\.jpg|download)"),
+       "POST": re.compile(rf"/api/scan|/api/search|/api/scan/sample/[a-z0-9-]{{1,60}}|/api/scan/{ID}/(back|crop|date|check|save)")}
 ADDRESS = "X-Shoebox-Visitor-Address"            # the visitor's address, for the daily counts. The vault believes it only on its internal port
 KEEP = ("Content-Type", "Content-Disposition", "Cache-Control")
 MOST, WAIT = 40_000_000, 175                     # bytes in an answer, and seconds for one

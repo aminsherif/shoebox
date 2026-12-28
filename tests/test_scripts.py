@@ -118,8 +118,15 @@ def test_the_safety_proof(live, leaky, had_one):
     assert (s["review"] or {}).get("url") == url and s["family"] == had and s["batch"]["changes"] == 1      # her own copy is left alone, one made for the test is gone, and the last batch can still be undone
     want = {"main": 200, "copy": 200 if leaky else 403}; assert got["gemini"] == got["box"] == want and f"box: the main Sprite {'got' if leaky else 'gets'} 200" in log
     assert got["tigris"] == (want if had_one else {"main": 404, "copy": 404 if leaky else 403})            # with no old file there, the bucket's own "no such file" is enough
+    assert "pinecone" not in got and "pinecone is not connected to the main Sprite" in log
     assert got["undo"] == {"original_unchanged": True} and got["duplicate"] == 409 and "the original in Box is unchanged" in log and "undid an empty batch" in log and "refuses a second file" in log
     for private in ("local-bucket", "/r/", "Finished", "Raw captures", "sprite.internal", "c1"): assert private not in log
+
+
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "box"}], indirect=True)
+def test_the_safety_proof_with_pinecone(live):
+    b, _ = live; b.scan(1); b.go("/api/session/end", {}); r, got, log = smoke(live, archive="tigris box pinecone", script="prove.sh")
+    assert r.returncode == 0 and got["pinecone"] == {"main": 200, "copy": 403} and "pinecone: the main Sprite gets 200, the copy gets 403" in log, r.stdout + r.stderr
 
 
 def test_the_proof_never_undoes_the_familys_own_batch(live, monkeypatch):

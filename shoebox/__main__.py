@@ -12,6 +12,10 @@ if sys.argv[1:2] == ["sync"]:
     from .rebuild import run
     sys.exit(run(sys.argv[2:]))
 
+if sys.argv[1:2] == ["index"]:
+    from .similar import run
+    sys.exit(run(sys.argv[2:]))
+
 from .start import main
 
 main()

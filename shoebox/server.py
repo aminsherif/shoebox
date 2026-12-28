@@ -14,7 +14,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import album, config
 from . import box as bx
-from . import dating, pages, shelf, shell, sprite, web
+from . import dating, metadata, pages, shelf, shell, sprite, web
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
@@ -26,6 +26,8 @@ from .pages import body
 from .papers import Papers
 from .review import Review
 from .samples import Samples
+from .similar import FAMILY, PUBLIC, Similar
+from .similar import make as make_pinecone
 from .todate import ToDate
 from .undo import Undo
 
@@ -44,7 +46,7 @@ def check_passcode(code: str, kept: str) -> bool:
     return hmac.compare_digest(hashlib.scrypt(code.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex(), want)
 
 
-def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
+def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None) -> Flask:
     cfg = cfg or config.load()
     cfg.photos.mkdir(parents=True, exist_ok=True)
     key = cfg.data / "secret"
@@ -55,6 +57,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     archive = Archive(cfg, db, box, ai, demo)
     undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
     papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); inside = Inside(demo, db, box); folder = Folder(db, archive, todate, undo, papers, machine)
+    similar = Similar(cfg, db, demo, pinecone or make_pinecone(cfg)); archive.finished = similar.soon
     if not review.mark(): undo.boot(); folder.boot()
     owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
     jobs = {"album": (db.get("album") if (cfg.data / "album.pdf").exists() else None) or {"state": "none"}}      # the last album is still there after a restart
@@ -63,7 +66,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     app.config["MAX_CONTENT_LENGTH"] = 2 * cfg.max_upload + 200_000
     app.config["MAX_FORM_MEMORY_SIZE"] = 200_000
     app.json.ensure_ascii = False
-    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs, folder=folder, demo=demo)
+    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs, folder=folder, demo=demo, similar=similar)
 
     # ---- who is asking, and which computer is this ----------------------------------------------------------------
 
@@ -134,8 +137,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def running_on():
         """For the quiet line on the front page. Whether Gemini is connected may be half a minute old, as it is for the archive."""
         if time.monotonic() > seen["until"]:
-            with ThreadPoolExecutor(1) as pool: archive_too = pool.submit(box.name); seen.update(ai=ai.ready(), until=time.monotonic() + 30); archive_too.result()      # both at once, since a computer that just woke up is slow to answer
-        return {"own": cfg.backend == "sprite", "connected": (["Gemini"] if seen["ai"] else []) + ([box.name()] if box.name() else []), "spend": cfg.spend}
+            with ThreadPoolExecutor(2) as pool: archive_too = pool.submit(box.name); pool.submit(similar.on); seen.update(ai=ai.ready(), until=time.monotonic() + 30); archive_too.result()      # both at once, since a computer that just woke up is slow to answer
+        return {"own": cfg.backend == "sprite", "connected": (["Gemini"] if seen["ai"] else []) + ([box.name()] if box.name() else []) + (["Pinecone"] if similar.on() else []), "spend": cfg.spend}
 
     def address():
         """Best effort. It only adds a second count beside the cookie; the daily total is what really holds."""
@@ -162,6 +165,30 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.get("/api/inside")
     def inside_box(): return jsonify(**inside.show())
+
+    # ---- finding photos that are alike. Visitors only ever search the samples -------------------------------------
+
+    def searching():
+        if not similar.on(): raise Refused("The search isn't available right now. Everything else still works.", 503)
+        full = db.take([("search-owner", "", cfg.owner_searches_per_day)] if g.owner else [("search-day", "", cfg.guest_searches_per_day)] + [("search-visitor", w, cfg.guest_searches_per_visitor) for w in (g.visitor, address()) if w])
+        if full: raise Refused("That's all the searching for today. Please come back tomorrow.", 429)
+
+    def found(look):
+        try: return jsonify(look())
+        except ServiceError: raise Refused("Pinecone isn't answering right now. Everything else still works.", 503) from None
+
+    @app.get("/api/similar/<id>")
+    def alike(id):
+        if id in demo.items: searching(); return found(lambda: similar.like(id, PUBLIC))
+        p = mine(id)
+        if p["scope"] != "family" or p["status"] != "saved": raise Refused("Only the family's own finished photos can be compared. Yours isn't sent anywhere.", 404)
+        searching(); return found(lambda: similar.like(id, FAMILY))
+
+    @app.post("/api/search")
+    def search():
+        text = metadata.clean(body().get("text"), 200)
+        if len(text) < 2: raise Refused("Please type a few words.", 400)
+        searching(); return found(lambda: similar.search(text, FAMILY if g.owner else PUBLIC))
 
     @app.get("/photo/<id>/<which>.jpg")
     def picture(id, which):
@@ -191,7 +218,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     @app.get("/api/state")
     def state():
         if time.time() - db.get("swept", 0) > 3600: archive.sweep()
-        out = {"owner": g.owner, "front": g.web, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(),
+        out = {"owner": g.owner, "front": g.web, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(), "search": similar.on(),
                "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", ""))),
                       "live": max(0, min(cfg.guest_live_per_visitor - db.used("live-visitor", g.visitor), cfg.guest_live_per_day - db.used("live-day", ""))) if "Gemini" in running_on()["connected"] else 0}}
         if g.owner:
@@ -395,7 +422,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.post("/api/timeline/sync")
     @owner_only
-    def timeline_sync(): r = papers.sync(); papers.record(); return jsonify(r)
+    def timeline_sync(): r = papers.sync(); papers.record(); similar.soon(); return jsonify(r)
 
     @app.post("/api/timeline/apply")
     @owner_only

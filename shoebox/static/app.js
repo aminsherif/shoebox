@@ -36,10 +36,10 @@ function draw() {
     ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
   );
   if (all.length) $('#box').querySelectorAll('.divider').forEach((e, i) => e.style.marginTop = i ? '62px' : '70px');
-  const on = S.sprite, both = on.connected.join(' and ');
+  const on = S.sprite, both = on.connected.join(', ').replace(/, ([^,]*)$/, ' and $1');
   $('#sprite').hidden = !on.own; if (on.own) $('#sprite').textContent = `This page runs on its own Sprite, a small Fly.io computer that sleeps when nobody is here${on.spend ? ` and stops at $${on.spend} a month` : ''}. ${both ? `Connected: ${both}. Their keys are kept outside the Sprite, never on it.` : 'No service is connected right now. Keys are kept outside the Sprite, never on it.'}`;
   if (S.front) { $('#sprite').hidden = false; $('#sprite').textContent = `You are at the front door, a small Fly.io computer of its own. It holds no family photos and has no connectors. It passes your scan on to Shoebox’s main Sprite through one internal service.${both ? ` Only that one may use ${both}.` : ''}`; }
-  document.querySelectorAll('.guest, .judge').forEach(e => e.hidden = S.owner); folder(); things(); foot();
+  document.querySelectorAll('.guest, .judge').forEach(e => e.hidden = S.owner); finder(); folder(); things(); foot();
 }
 
 const print = (p, i) => h('button.print', { style: `--tilt:${[-.9, .6, -.3, 1][i % 4]}deg`, onclick: () => look(p) },
@@ -51,15 +51,39 @@ const cap = t => t[0].toUpperCase() + t.slice(1);
 function look(p) {
   const d = $('#look'), x = () => d.close();
   const inside = h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, cap(p.date)), h('button', { onclick: x }, 'Close')), h('img.big', { src: p.view, alt: p.caption || '' }));
-  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), record(p), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself'), h('button', { onclick: () => { x(); sample(p.id, true); } }, 'Run live')));
+  if (p.scope === 'demo') inside.append(h('p', { style: 'font:400 1.3rem/1.4 var(--hand)' }, p.caption), record(p), h('p.soft', {}, p.credit, ' ', h('a', { href: p.source, target: '_blank', rel: 'noopener' }, 'Where it comes from')), h('div.row', {}, h('button.main', { onclick: () => { x(); sample(p.id); } }, 'Scan this one yourself'), h('button', { onclick: () => { x(); sample(p.id, true); } }, 'Run live'), alikeButton(p, x)));
   else {
     const when = dateFields(p), who = nameFields(p.people, S.names || []), words = captionField({ value: p.caption }).el, past = h('div');
     const save = h('button.main', { onclick: () => busy(save, async () => { await api(`/api/photo/${p.id}/edit`, { ...when.get(), caption: words.value, people: who.get() }); x(); toast('Saved as a new copy. The old one is kept.'); await load(); }, 'Writing the file') }, 'Save the correction');
-    inside.append(record(p), when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save, h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'), p.box_link && h('a.btn', { href: p.box_link, target: '_blank', rel: 'noopener' }, 'Open in Box'),
+    inside.append(record(p), when.el, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save, h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'), p.box_link && h('a.btn', { href: p.box_link, target: '_blank', rel: 'noopener' }, 'Open in Box'), p.scope === 'family' && alikeButton(p, x),
       h('button.quiet', { onclick: async () => { const l = await api(`/api/photo/${p.id}/history`); fill(past, h('ul', {}, l.map(v => h('li', {}, `${v.why} on ${new Date(v.at).toLocaleString()}: ${v.date}. ${v.caption}`)))); } }, 'Show its history')), past);
   }
   d.replaceChildren(inside); d.showModal();
 }
+
+// ---- photos that are alike, by Pinecone --------------------------------------------------------------------------
+
+const alikeButton = (p, close) => S.search && h('button', { onclick: () => { close(); alike(p); } }, 'Find photos like this');
+const TRY = ['A day at the beach', 'Children at school', 'A family with their horse', 'The city in the 70s'];
+function finder() {
+  $('#similar').hidden = !S.search; $('#step-similar').hidden = !S.search || S.owner; if (!S.search) return;
+  $('#similar-note').textContent = S.owner ? 'This searches your own photos. Their captions, names, dates and clues are kept in your Pinecone index, apart from the public samples.' : 'Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.';
+  fill($('#similar-chips'), !S.owner && TRY.map(t => h('button', { type: 'button', onclick: () => { $('#similar-text').value = t; find(t); } }, t)));
+}
+let looking = 0;
+async function results(title, get) {
+  const mine = ++looking, el = $('#similar-found'); fill(el, h('p', {}, h('span.busy', { style: 'display:inline-flex' }), ' Asking Pinecone'));
+  try {
+    const r = await get(); if (mine !== looking) return; const all = S.owner && r.searched === 'family' ? S.family : S.demo;
+    fill(el, h('h3', {}, title), h('p.soft', {}, h('span.badge.live', {}, S.stand_ins ? 'Live, with a stand-in for Pinecone' : 'Live from Pinecone'), ` ${r.hits.length} found in ${r.ms} ms.`),
+      r.hits.length ? h('div.shots', {}, r.hits.map(p => { const c = all.find(q => q.id === p.id); return h('button.hit', { disabled: !c, onclick: () => look(c) }, h('img', { src: p.thumb, alt: '' }), h('b', {}, cap(p.date)), h('span', {}, p.caption || 'No caption yet'), h('span.soft', {}, p.reason)); })) : h('p', {}, 'Nothing yet. New photos take a few seconds to show up.'));
+  } catch (e) { if (mine !== looking) return; fill(el); toast(e.message); if (e.status === 503) { S.search = false; finder(); } }
+}
+const find = text => results(`“${text}”`, () => api('/api/search', { text }));
+function alike(p) { $('#similar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return results(`Photos like “${p.caption || cap(p.date)}”`, () => api(`/api/similar/${p.id}`)); }
+$('#similar-form').addEventListener('submit', e => { e.preventDefault(); const t = $('#similar-text').value.trim(); if (t) find(t); });
+const showAlike = async () => { await loaded; if (S.search && !S.owner) alike(S.demo.find(p => p.id === LIVE)); };      // the step for judges
+$('#step-similar').addEventListener('click', e => { e.preventDefault(); showAlike(); });
 
 // ---- scanning ----------------------------------------------------------------------------------------------------
 
@@ -352,7 +376,7 @@ async function comeBack() {                                 // hand the ticket b
 const loaded = load();
 (async () => {
   try {
-    await loaded; if (!busyLive) start(); if (location.hash === '#live') runLive(); const k = kept(); fromBox();
+    await loaded; if (!busyLive) start(); if (location.hash === '#live') runLive(); if (location.hash === '#similar') showAlike(); const k = kept(); fromBox();
     if (k && S.owner && S.boot === k.boot) await watch(k); else await comeBack();
     if (location.hash.startsWith('#undo=') && !S.owner) toast('Sign in at the bottom of the page to finish the Undo.');
   } catch (e) { put(h('p', {}, e.message), h('button', { onclick: () => location.reload() }, 'Try again')); }

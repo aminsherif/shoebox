@@ -49,6 +49,9 @@ class Config:
     guest_live_per_visitor: int = 2           # live runs on the samples have their own small count, apart from the one for visitors' photos
     guest_live_per_day: int = 12
     owner_ai_per_day: int = 200
+    guest_searches_per_visitor: int = 40      # each search is one small request to Pinecone's free plan
+    guest_searches_per_day: int = 800
+    owner_searches_per_day: int = 500
     guest_scans_per_visitor: int = 12
     guest_scans_per_day: int = 150
     guest_samples_per_visitor: int = 100      # the samples use no Gemini, so they have their own, higher limits

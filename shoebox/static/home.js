@@ -84,6 +84,9 @@ async function proof() {
   const r = await fetch('/demo/safety-proof.log'); if (!r.ok) throw new Error('There is no saved proof to show right now.');
   const lines = (await r.text()).trimEnd().split('\n'), ok = lines.filter(l => /^  ok /.test(l)).length;
   $('#proof-count').textContent = `${count(ok, 'check', 'checks')} passed`;
+  document.querySelectorAll('#keys li').forEach(li => {      // only what this log really shows
+    const right = lines.some(l => l.startsWith(`  ok    ${li.dataset.key}: the main Sprite gets`)); li.append(h('span', { className: right ? 'good' : 'soft' }, right ? ' ✓ in this proof' : ' (connected later, not in this proof yet)'));
+  });
   fill($('#proof-log'), h('div.log', {}, lines.map(l => /^  ok /.test(l) ? h('p.good', {}, `✓ ok  ${l.slice(4).trim()}`) : h('p', { className: /^\S/.test(l) ? 'head' : 'soft' }, l.trim()))));
 }
 proof().catch(e => fill($('#proof-log'), h('p.say.warn', {}, e.message)));

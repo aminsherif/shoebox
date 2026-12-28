@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prove on the live site that Grandma's copy can't use Gemini, Tigris or Box, that an Undo leaves the originals in Box alone,
+# Prove on the live site that Grandma's copy can't use Gemini, Tigris, Box or Pinecone, that an Undo leaves the originals in Box alone,
 # and that Fly.io's deny-all network policy keeps both Sprites off the outside internet.
 # Keeps the log.
 #   bash scripts/prove.sh
@@ -58,8 +58,9 @@ N=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$C/" || true); [ "$N" = 404 ] 
 
 note "The same request from both, through the connector gateway"
 A=$(get /api/archive); FILE=$(echo "$A" | field sample); BUCKET_USED=$(echo "$A" | field bucket)
-for K in gemini tigris box; do
+for K in gemini tigris box pinecone; do
   M=$(on "$MAIN" sprite-env connectors find $K 2>/dev/null || true); GW=$(echo "$M" | field gateway_base_url)
+  if [[ $K = pinecone && $M == *'"match"'* && ! $M =~ \"match\":\ *\"connected\" ]]; then note "        pinecone is not connected to the main Sprite. The search is optional, so it is left out here"; continue; fi
   if [[ ! $M =~ \"match\":\ *\"connected\" || -z $GW ]]; then fail "$K is not connected to the main Sprite, so this proves nothing about it"; continue; fi
   F=$(on "$REVIEW" sprite-env connectors find $K 2>&1 || true)
   if [[ $F == *'"match"'* && ! $F =~ \"match\":\ *\"connected\" ]]; then pass "$K: the copy is told it may not use it"; else fail "$K: the copy was not clearly refused. In the connector, set Name Prefix to $BASE, leave Sprite Labels empty and turn \"Allow all sprites\" off"; fi
@@ -67,6 +68,7 @@ for K in gemini tigris box; do
   case $K in
     gemini) WHAT=v1beta/models ;;
     box)    WHAT=2.0/folders/0/items ;;
+    pinecone) WHAT=indexes ;;                              # only a list, which uses none of the free quota
     tigris) WHAT=$FILE                                     # a file from before Box. If there never was one, the bucket itself saying "no such file" (404) shows the way in is open
             [[ $WHAT == */* ]] || { WHAT=$BUCKET_USED/no-such-file; WANT=404; note "        no file was ever filed in Tigris, so this asks for one that isn't there: 404 is the bucket itself answering"; }
             [[ -n $BUCKET_USED && $BUCKET_USED != null ]] || { fail "$K: Shoebox knows no bucket. Deploy with SHOEBOX_BUCKET"; continue; } ;;

@@ -17,7 +17,7 @@
 </head>
 <body>
 <nav class="judge" aria-label="For judges"><div class="wrap"><b>Judge mode</b>
-  <a href="#live">1. Run it live</a><a href="#ripple">2. Edit Box timeline (0 AI)</a><a href="/try/grandma">3. Ask Grandma fork</a><a href="#proof">4. Safety proof</a><a href="#inside">5. Inside Box</a>{{box}}
+  <a href="#live">1. Run it live</a><a href="#ripple">2. Edit Box timeline (0 AI)</a><a href="/try/grandma">3. Ask Grandma fork</a><a href="#proof">4. Safety proof</a><a href="#inside">5. Inside Box</a><a href="#similar" id="step-similar" hidden>6. Find similar (Pinecone)</a>{{box}}
   <span>{{here}}</span><button type="button" id="judge-off" aria-label="Hide this strip">×</button></div></nav>
 <header class="lid"><div class="wrap">
   <div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
@@ -38,6 +38,14 @@
     <p style="margin-bottom:18px">Box is where the family’s photos live, in plain folders anyone can read without Shoebox. This is the real flow, shown with the 12 public samples only. The family’s own files are never shown here.</p>
     <div id="inside-box"><p class="soft">Opening the folder.</p></div>
   </div></section>
+  <section id="similar" hidden><div class="table">
+    <div class="top"><h2>Find photos like this one</h2></div>
+    <p id="similar-what">Type what you remember, or open any photo below and press “Find photos like this”. Pinecone compares short descriptions by meaning, not just by word. It never gets a picture.</p>
+    <form class="row" id="similar-form" role="search"><input id="similar-text" maxlength="200" autocomplete="off" aria-label="What are you looking for?" placeholder="Wedding at the beach in the 70s"><button class="main">Search the box</button></form>
+    <div class="chips" id="similar-chips"></div>
+    <div id="similar-found" class="stack" role="status"></div>
+    <p class="soft" id="similar-note"></p>
+  </div></section>
   <section id="ripple" class="guest"><div class="table">
     <h2>Change one line in a file, and a photo gets a better date</h2>
     <p style="margin:10px 0 18px">The owner keeps birth and wedding years in Family timeline.md, a plain file in Box. This is a sample copy just for you: it never touches the owner’s file, and it’s gone when you close the page. The people’s years are made up, and one of them is wrong on purpose. The photos, their real dates and the rules are real.</p>
@@ -46,7 +54,10 @@
   <section id="things" hidden></section>
   <section id="proof" class="guest"><div class="table"><details>
     <summary><h2>Safety proof</h2> <span class="good" id="proof-count"></span></summary>
-    <p style="margin:12px 0">Recorded on the live Sprites: the main computer may use Box, Gemini and Tigris, and a real copy made for Grandma is refused by all three. <a href="/demo/safety-proof.log">Open the raw log</a></p>
+    <p style="margin:12px 0">Recorded on the live Sprites: the main computer may use its connectors, and a real copy made for Grandma is refused by every one that was tested. <a href="/demo/safety-proof.log">Open the raw log</a></p>
+    <ul class="keys" id="keys">
+      <li data-key="gemini"><b>Gemini</b> looks at the photo</li><li data-key="box"><b>Box</b> is the family archive</li><li data-key="tigris"><b>Tigris</b> stands in when Box isn’t connected</li><li data-key="pinecone"><b>Pinecone</b> finds photos that are alike</li></ul>
+    <p style="margin-bottom:12px">Fly.io keeps all four keys and adds them outside the Sprite. None is ever on it.</p>
     <div id="proof-log"><p class="soft">Opening the log.</p></div>
   </details></div></section>
   <section id="box"></section>

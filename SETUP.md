@@ -71,6 +71,26 @@ Visitors' old scans are not copied.
 
 If Box is connected but not answering, photos wait for Box. They don't go to Tigris instead.
 
+## Set up Pinecone (optional)
+
+It adds "Find photos like this" and the search box. It sends the captions, names, dates and clues of the family's finished photos, in words, to
+your own Pinecone project. No picture and no family year goes there.
+
+1. Make a free account at [Pinecone](https://www.pinecone.io) and an API key in it. Don't make an index: Shoebox does that.
+2. In the Fly.io dashboard choose your organization, then **Sprites**, **Connectors**, **Add connector**, **Pinecone**, and paste the key there.
+   It doesn't go in this repo, on the Sprite, in a command or in chat.
+3. Open the connector's access settings. Turn **Allow all sprites** off, set **Name Prefix** to exactly `shoebox-main`, leave
+   **Sprite Labels** empty, and save.
+4. After deploying (next section), run `bash scripts/pinecone.sh`. It makes the index `shoebox-photos` (free plan, AWS us-east-1), sends the
+   descriptions and tries one search.
+
+The network policy stays deny-all. An index has an address of its own at Pinecone, but the Sprite never needs it: the gateway takes
+`/indexes/shoebox-photos/...` and [finds that address itself](https://fly.io/sprites/ecosystem/). Pinecone makes the vectors too, with its
+hosted model `llama-text-embed-v2`.
+
+If the script says that making the index is refused, make it in Pinecone's console: name `shoebox-photos`, the model `llama-text-embed-v2`, field map
+`text`, AWS us-east-1. Then run the script again. The connector can't delete an index. That is done in the console too.
+
 ## 5. Deploy
 
 The bucket's name is not a secret. The script remembers it, so later a plain `bash scripts/deploy.sh` is enough.
@@ -174,10 +194,10 @@ git add demo/safety-proof.log demo/safety-proof.json && git commit -m "Safety pr
 bash scripts/deploy.sh       # shows the result on the sample of Grandma's page
 ```
 
-It shows that Gemini, Tigris and Box refuse her copy, that an untouched original in Box is the same after an Undo, and that Box refuses a
+It shows that Gemini, Tigris, Box and, if it is connected, Pinecone refuse her copy, that an untouched original in Box is the same after an Undo, and that Box refuses a
 second file with the same name (409). The log leaves out the bucket's name, stored files, connector IDs and her private link. It is saved also when something fails,
 but the page only shows a pass. Then check each connector's settings by eye once more, as in "Set up Tigris", point 10, for
-Gemini and Box as well as Tigris.
+Gemini, Box and Pinecone as well as Tigris.
 
 ## 9. The weekly check (optional)
 

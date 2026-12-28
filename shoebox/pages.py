@@ -41,6 +41,8 @@ def public(app, cfg, site, here, demo=None):
         for k in ("box", "gemini", "tigris"):
             got = p.get(k) or {}
             page = page.replace(f"{{{{{k}-main}}}}", "Allowed (200)" if got.get("main") == 200 else "Allowed").replace(f"{{{{{k}}}}}", "Refused (403)" if got.get("copy") == 403 else "Not allowed")
+        got = p.get("pinecone") or {}      # connected later than the others, so an older proof says nothing about it
+        page = page.replace("{{pinecone-main}}", "Allowed (200)" if got.get("main") == 200 else "Not in the proof yet").replace("{{pinecone}}", "Refused (403)" if got.get("copy") == 403 else "Not in the proof yet")
         return Response(page, mimetype="text/html")
 
     @app.get("/api/try/grandma")

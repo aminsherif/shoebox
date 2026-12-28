@@ -39,6 +39,9 @@ class Archive:
         self.steps = {}                                            # what the agent has done so far, while the page waits
         if db.get("looks") != LOOKS: self._look_again()
 
+    @staticmethod
+    def finished(): """Called after a photo was saved, corrected or filed. server.py puts the search index here."""
+
     def _look_again(self):
         """The names for tones and shapes changed. Look at the saved photos again, so that past corrections still match new prints."""
         for p in self.db.all("select id, look from photos where look is not null"):
@@ -358,6 +361,10 @@ class Archive:
     # ---- filing ----------------------------------------------------------------------------------------------------
 
     def file(self, id):
+        try: self._file(id)
+        finally: self.finished()
+
+    def _file(self, id):
         """Put this photo's files in the archive if they aren't there. A failure is kept and tried again later, and never loses the photo.
         Only the family's own photos go. A visitor's photo is theirs to download, and isn't kept."""
         p = self.photo(id)

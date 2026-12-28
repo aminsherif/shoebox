@@ -51,6 +51,9 @@ def test_the_table_has_the_best_samples():
 def test_anyone_can_try_grandmas_page_and_nothing_is_kept(kit):
     kit.add(kit.owner, 1, caption="Private"); got = kit.guest.get("/api/try/grandma"); photos = got.json["photos"]
     assert len(photos) == 3 and all(p["question"] and p["date_to"] and p["view"].startswith("/demo/") for p in photos) and got.json["sample"] and b"Private" not in got.data
+    page = kit.guest.get("/try/grandma").get_data(as_text=True); assert "This page is a sample, and no Sprite was copied" in page and "{{" not in page      # there before any script runs
+    assert page.count("Refused (403)") == 3 and page.count("Allowed (200)") == 3 and "when the owner ends the link" in page
+    kit.k["demo"].root = kit.cfg.data; page = kit.guest.get("/try/grandma").get_data(as_text=True); assert "403" not in page and page.count("Not allowed") == 3; kit.k["demo"].root = kit.cfg.demo      # no numbers without a proof
     assert b"review.js" in kit.guest.get("/try/grandma").data and kit.guest.get("/static/undo.mp4").mimetype == "video/mp4"
     assert kit.post(kit.guest, "/api/review/fix", photo_id=photos[0]["id"], date_from="1950").status_code == 403 and kit.post(kit.guest, "/api/try/grandma").status_code == 405
 
@@ -66,3 +69,12 @@ def test_every_sample_can_be_tried_and_uses_up_no_scans(kit):
 def test_the_front_page_says_what_shoebox_is(kit):
     page = kit.guest.get("/").get_data(as_text=True); assert "personal AI agent" in page.split("<main")[0] and 'id="try"' in page
     assert "personal AI agent" in page.split("<noscript>")[1] and all(w in page for w in ("To date", "Family timeline.md", "public shelf"))
+
+
+def test_the_judges_strip_and_link_cards_need_no_script(kit):
+    page = kit.guest.get("/").get_data(as_text=True); strip = page.split('<nav class="judge"')[1].split("</nav>")[0]
+    assert all(w in strip for w in ('href="#ripple">1. Edit Box timeline (0 AI)', 'href="/try/grandma">2. Ask Grandma fork', 'href="#proof">3. Safety proof', "Practice run on one computer")) and "{{" not in page
+    assert 'id="ripple"' in page and 'id="proof"' in page and "/demo/safety-proof.log" in page
+    for tag in ("og:title", "og:description", "og:image", "twitter:card", "twitter:image"): assert page.count(f'="{tag}"') == 1
+    assert 'content="http://main/static/share.jpg"' in page and Image.open(config.HERE / "static/share.jpg").size == (1200, 630)
+    log = kit.guest.get("/demo/safety-proof.log").get_data(as_text=True); assert log.count("\n  ok ") == 12 and "Result: passed" in log

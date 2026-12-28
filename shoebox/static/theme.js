@@ -4,6 +4,7 @@
   const saved = () => { try { return localStorage.getItem(KEY) === 'dark'; } catch { return false; } };
   const show = dark => { root.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('.theme')?.setAttribute('aria-checked', dark); };
   show(saved());
+  try { if (localStorage.getItem('shoebox-judge') === 'off') root.dataset.judge = 'off'; } catch { }      // the judges' strip was closed here before
   addEventListener('DOMContentLoaded', () => {
     show(root.dataset.theme === 'dark');
     document.querySelector('.theme').addEventListener('click', () => { const dark = root.dataset.theme !== 'dark'; show(dark); try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch { } });

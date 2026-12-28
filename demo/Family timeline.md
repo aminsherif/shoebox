@@ -1,8 +1,8 @@
 # Family timeline
 
-A sample. The baby's year is made up, to show what one line does.
+A sample. The years are made up, to show what one line does.
 
 ## Births
-- The baby: 1939
+- The girl in the wagon: 1938
 
 ## Weddings

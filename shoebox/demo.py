@@ -1,9 +1,7 @@
 """The sample photos: public domain, with answers saved ahead of time so the demo works with no AI at all."""
-import functools
 import json
 from pathlib import Path
 
-from . import imaging, papers, rules
 from .archive import Refused, told
 from .metadata import in_words, taken_at
 
@@ -35,16 +33,6 @@ class Demo:
                 a, b = str(g["from"]), str(g["to"])
                 out.append({"id": i["id"], "date_from": a, "date_to": b, "date": in_words(a, b), "caption": g["caption"], "people": [], "view": f"/demo/photo/{i['id']}.jpg", "question": g["question"], "fix": None})
         return out[:3]
-
-    @functools.cached_property
-    def timeline(self):
-        """A small made-up timeline, and what one more line in it does to a sample's date, worked out by the real rules."""
-        f = self.root / "Family timeline.md"
-        if not f.exists() or "proctor-family" not in self.items: return None
-        text = f.read_text(encoding="utf-8"); facts = list(papers.read(text).values()); i = self.items["proctor-family"]; g = i["guess"]
-        look = imaging.look_of(imaging.open_image((self.root / "photo" / "proctor-family.jpg").read_bytes(), 1 << 30, 1 << 30))
-        c = rules.check(facts, look, g["from"], g["to"], [facts[0]["who"]]); a, b = c["narrow"]
-        return {"text": text, "line": f"- {facts[0]['who']}: {facts[0]['year']}", "id": i["id"], "caption": i["caption"], "before": f"{g['from']} to {g['to']}", "after": f"{a} to {b}", "why": c["lines"][0]["text"]}
 
     def cards(self):
         out = []

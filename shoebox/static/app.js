@@ -12,7 +12,7 @@ const jump = () => table.scrollIntoView({ behavior: matchMedia('(prefers-reduced
 const shelf = () => S.archive.name || 'the archive';               // Box or Tigris, whichever is really in use
 let shown = null, waiting = null, edits = null;                     // the public shelf, the photos waiting in Box, and changes read from the family timeline
 const inBox = () => S.archive.name === 'Box';
-async function load() { S = await api('/api/state'); draw(); }
+async function load() { S = await api('/api/state'); draw(); if (S.folder?.running) follow(); }
 async function fromBox() {                                  // once per visit. After that, only when a button is pressed
   if (S.owner ? inBox() && !waiting : !shown) { S.owner ? waiting = await api('/api/to-date', {}).catch(e => ({ error: e.message })) : shown = await api('/api/samples').catch(() => null); draw(); }
 }
@@ -36,7 +36,7 @@ function draw() {
   if (all.length) $('#box').querySelectorAll('.divider').forEach((e, i) => e.style.marginTop = i ? '62px' : '70px');
   const on = S.sprite, both = on.connected.join(' and ');
   $('#sprite').hidden = !on.own; if (on.own) $('#sprite').textContent = `This page runs on its own Sprite, a small Fly.io computer that sleeps when nobody is here${on.spend ? ` and stops at $${on.spend} a month` : ''}. ${both ? `Connected: ${both}. Their keys are kept outside the Sprite, never on it.` : 'No service is connected right now. Keys are kept outside the Sprite, never on it.'}`;
-  things(); foot();
+  document.querySelectorAll('.guest, .judge').forEach(e => e.hidden = S.owner); folder(); things(); foot();
 }
 
 const print = (p, i) => h('button.print', { style: `--tilt:${[-.9, .6, -.3, 1][i % 4]}deg`, onclick: () => look(p) },
@@ -186,23 +186,22 @@ function done(p) {
 // ---- the owner's things ------------------------------------------------------------------------------------------
 
 function visitors(el) {
-  fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div', { className: shown?.timeline ? 'owner' : 'owner pair' },
-    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try her page'))),
-    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch an Undo'))), sampleTimeline()));
-}
-function sampleTimeline() {                                 // the numbers come from the real rules, on a sample that is on the page
-  const t = shown?.timeline; if (!t) return false;
-  return h('div', {}, h('h3', {}, 'One line in a file'), h('p', {}, 'The owner keeps birth and wedding years in a plain file in Box. A new line there can narrow a date. This year is made up:'), h('pre.link', {}, t.line),
-    h('p', {}, `${t.caption}. Gemini gave a range, and the new line narrows it.`), h('div.was', {}, h('div', {}, h('span', {}, 'Before'), h('s', {}, t.before)), h('div', {}, h('span', {}, 'After'), h('b.found', {}, t.after))), h('p.soft', {}, t.why), h('details', {}, h('summary', {}, 'See the whole sample file'), h('pre.link', {}, t.text)));
+  fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div.owner.pair', {},
+    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees. Only the owner’s button copies a real Sprite. Her page here is a sample.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try a sample of her page'))),
+    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch an Undo')))));
 }
 function undoClip() {
   const d = $('#look'), v = h('video', { src: '/static/undo.mp4', controls: true, muted: true, autoplay: true, playsInline: true, ariaLabel: 'A recording of an Undo' }); d.addEventListener('close', () => v.pause(), { once: true });
   d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'An Undo'), h('button', { onclick: () => d.close() }, 'Close')), v, h('p.soft', {}, 'Recorded on a practice run on one computer. On the live site, the same button rewinds the whole Sprite. Only the owner can press it, because it goes back for everyone.'))); d.showModal();
 }
+const undoButton = () => {
+  const b = S.batch, undo = h('button.danger', { disabled: !b?.changes || !b.possible || S.folder?.running, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');
+  return undo;
+};
 function things() {
   const el = $('#things'); el.hidden = false; if (!S.owner) return visitors(el);
   const b = S.batch, r = S.review, a = S.album;
-  const undo = h('button.danger', { disabled: !b?.changes || !b.possible, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');
+  const undo = undoButton();
   const grandma = h('button.main', { onclick: () => { if (!r || confirm('This ends the old link and removes that copy. Fixes you haven’t fetched will be lost. Carry on?')) busy(grandma, async () => { await api('/api/review/create', {}); await load(); }, 'Copying the computer'); } }, r ? 'Make a new link' : 'Make a link to send');
   const pull = h('button.main', { onclick: () => busy(pull, async () => { const f = await api('/api/review/pull', {}); toast(f.new ? `${f.new} new fix${f.new === 1 ? '' : 'es'}.` : 'Nothing new yet.'); await load(); }, 'Asking the copy') }, 'Fetch the fixes');
   const title = h('input', { value: 'Our family album', maxLength: 60 }), alb = h('button.main', { disabled: !S.family.length, onclick: () => busy(alb, async () => { let j = await api('/api/album', { title: title.value }); while (j.state === 'working') { await new Promise(k => setTimeout(k, 1200)); j = await api('/api/album'); } if (j.state === 'failed') throw new Error('The album didn’t work. Please try again.'); await load(); }, 'Sticking photos in') }, 'Make the album');
@@ -217,10 +216,46 @@ function things() {
     S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), S.fixes.some(f => !['again', 'timeline'].includes(f.review_id)) && h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, h('input', { type: 'checkbox', checked: again, onchange: e => again = e.target.checked }), h('span', {}, 'After I accept, let Gemini look again at up to three similar photos. One request, with their dates, names and captions, and no pictures. Google may use what is sent.')), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
 }
 let copied = false, again = false;
+
+// ---- date the whole folder: one yes to Gemini, one checkpoint, one list to accept ----------------------------------
+
+const GROUPS = [['ready', 'Ready'], ['corners', 'Needs your corners'], ['ask', 'Ask Grandma'], ['working', 'Working on it'], ['waiting', 'Still waiting in Box'], ['failed', 'Couldn’t date these'], ['saved', 'In the box']];
+const many = n => `${n} photo${n === 1 ? '' : 's'}`;
+let following = false, drawn = '';
+async function follow() {                                   // only while it works, so an open page doesn't keep the Sprite awake
+  if (following) return; following = true;
+  try {
+    let missed = 0;
+    while (S.folder?.running) { await new Promise(r => setTimeout(r, 900)); try { S.folder = await api('/api/folder'); missed = 0; } catch (e) { if (++missed > 5) throw e; } folder(); }
+    waiting = null; await load(); await fromBox();
+  } catch (e) { toast(e.message); } finally { following = false; }
+}
+function folder() {
+  const el = $('#folder'), f = S.owner && inBox() ? S.folder : null, left = S.owner && inBox() && waiting?.waiting || 0, held = f?.held || 0, now = JSON.stringify([f, left, S.batch, S.owner]);
+  el.hidden = !f && !left; if (el.hidden) { drawn = ''; return el.replaceChildren(); } if (now === drawn) return; drawn = now;      // redrawn only when something changed, so pictures don't flicker
+  const go = async (what, b, body, words) => busy(b, async () => { S.folder = await api(`/api/folder/${what}`, body); if (S.folder?.running) { folder(); follow(); } else { waiting = null; await load(); fromBox(); } }, words);
+  const done = f?.items.filter(i => i.state === 'saved').length || 0, tried = f?.items.filter(i => !['waiting', 'working'].includes(i.state)).length || 0, rest = Math.max(0, left - held), fresh = !f || f.state !== 'working' && f.state !== 'filing';
+  const ok = h('input', { type: 'checkbox', onchange: () => run.disabled = !ok.checked }), run = h('button.main', { disabled: true, onclick: () => go('start', run, { ai: ok.checked }, 'Saving a checkpoint first') }, held ? 'Carry on with the rest' : 'Date the whole folder');
+  const yes = h('button.main', { disabled: !f?.can_accept, onclick: () => go('accept', yes, {}, 'Filing them') }, `Accept all${f?.can_accept ? ` (${f.can_accept})` : ''}`), back = h('button.quiet', { onclick: () => { if (!held || confirm('Throw these results away? The photos stay in Box and wait again.')) go('put-back', back, {}); } }, held ? 'Put them back' : 'Close this list');
+  const line = !f ? `${many(left)} waiting in Box. Shoebox saves one checkpoint, works through up to 10 of them, and shows you one list.` : f.running ? (f.state === 'filing' ? 'Writing the dates into the files and filing them in Box.' : `Photo ${Math.min(tried + 1, f.items.length)} of ${f.items.length}. Nothing is filed until you accept.`)
+    : held ? `Nothing here has been filed yet. ${f.can_accept ? `Accept all puts ${many(f.can_accept)} in Box${held > f.can_accept ? ', and leaves the ones that need you' : ''}.` : 'These need you first.'}` : done ? `${many(done)} filed in Box.` : 'Nothing is left to accept.';
+  fill(el, h('div.table', {}, h('div.top', {}, h('h2', {}, 'Date the whole folder'), h('div.row', {}, f && !f.running && back, held > 0 && !f.running && yes)), h('p', { role: 'status', className: f?.running ? 'row busy' : '' }, line),
+    f?.note && h('p.say.warn', { style: 'margin-top:12px' }, f.note),
+    f && GROUPS.map(([k, name]) => { const l = f.items.filter(i => i.state === k); return l.length > 0 && h('div.group', {}, h('h3', {}, `${name} (${l.length})`), l.map(folderRow)); }),
+    done > 0 && !f.running && S.batch?.id === f.session && h('div.say.stack', { style: 'margin-top:18px;gap:10px' }, h('p', {}, 'Undo rewinds Shoebox to just before this batch, and these photos wait to be dated again. Box doesn’t rewind: your originals there are untouched, and the finished copies stay in Box until you delete them there.'), h('div.row', {}, undoButton())),
+    fresh && rest > 0 && held < 10 && h('div.stack', { style: 'margin-top:18px' }, h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send ${held || rest > 10 ? `up to ${10 - held} of these photos` : rest === 1 ? 'this photo' : `these ${rest} photos`} to Google’s Gemini to date them, with the family names, captions and dates saved here. It uses the free tier, and Google may use what is sent to improve its products.`)), h('div.row', {}, run))));
+}
+function folderRow(i) {
+  const held = ['ready', 'corners', 'ask'].includes(i.state), open = () => corners({ id: i.id, corners: i.corners, sure: i.state !== 'corners', box: i.box_id });
+  return h('div.fix', {}, i.thumb ? h('img', { src: i.thumb, alt: i.caption || i.name }) : h('div.blank'), h('div', {}, i.when && i.state !== 'waiting' ? h('div.found', {}, cap(i.when)) : h('b', {}, i.name), i.when && i.state !== 'waiting' && h('p', { style: 'font-family:var(--hand)' }, i.caption),
+    i.state === 'working' && h('p.soft', {}, i.steps?.length ? i.steps.at(-1) : i.thumb ? 'Looking at it' : 'Getting it from Box'), i.why && i.state !== 'saved' && h('p', { className: i.clash ? 'bad' : 'soft' }, i.why), i.did?.length > 0 && held && h('p.soft', {}, `${i.did.join('. ')}.`),
+    i.state === 'ask' && i.question && h('p', {}, `Worth asking her: ${i.question}`), i.state === 'ask' && !i.clash && h('p.soft', {}, 'Accept it as a range, and Grandma will see it on her page when you make her link.')),
+    h('div.row', {}, held && h('button', { onclick: open }, i.state === 'corners' ? 'Set the corners' : 'Open it')));
+}
 function toDate() {                                         // photos the owner dropped in Shoebox/To date. They stay there, and Shoebox remembers which are done
   if (!inBox()) return false;
   const w = waiting, b = h('button', { onclick: () => busy(b, async () => { waiting = await api('/api/to-date', {}); draw(); }, 'Looking in Box') }, 'Look again');
-  return h('div', {}, h('h3', {}, 'To date'), h('p', {}, 'Put photos in the folder Shoebox/To date in Box, and date them here one at a time. The originals stay in that folder, unchanged.'),
+  return h('div', {}, h('h3', {}, 'To date'), h('p', {}, 'Put photos in the folder Shoebox/To date in Box. Date them all together above, or press one here to do it yourself. The originals stay in that folder, unchanged.'),
     !w ? h('p.soft', {}, 'Looking in Box.') : w.error ? h('p.say.warn', {}, w.error) : h('p', {}, h('b', {}, w.waiting ? `${w.waiting} photo${w.waiting === 1 ? ' is' : 's are'} waiting.` : 'Nothing is waiting.'), w.waiting + w.others > w.items.length && (w.items.length ? ` Here are the first ${w.items.length}.` : ' Press Look again to see the next ones.')),
     w?.items?.length > 0 && h('ul.clues.files', {}, w.items.map(f => h('li', {}, f.why ? [f.name, ' ', h('span.soft', {}, f.why)] : h('button.quiet', { ariaLabel: `Date ${f.name}`, onclick: () => pickUp(f) }, f.name)))), h('div.row', {}, b));
 }

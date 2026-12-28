@@ -14,7 +14,6 @@ from shoebox import gateway, imaging, papers, rules, samples, server, sprite
 from shoebox.archive import Refused
 from shoebox.config import ROOT
 from shoebox.dating import PretendGemini
-from shoebox.demo import Demo
 
 jpeg = lambda n=1: imaging.to_jpeg(on_table(fake_print(seed=n))[0])
 
@@ -199,8 +198,24 @@ def test_the_samples_are_uploaded_once(tmp_path):
 
 
 def test_the_sample_timeline_is_worked_out_by_the_rules(kit):
-    t = kit.guest.get("/api/samples").json["timeline"]; i = Demo(ROOT / "demo").items["proctor-family"]
-    assert (t["before"], t["after"]) == ("1930 to 1945", "1939 to 1945") and t["line"] in t["text"] and "made up" in t["text"] and 1939 <= int(i["date_from"]) <= 1945
+    s = kit.guest.get("/api/ripple").json; t = s["text"]; run = lambda text, **b: kit.post(kit.guest, "/api/ripple", was=t, text=text, **b)
+    assert "made up" in t and s["of"] == 12 and [(p["id"], p["before"], p["held"]) for p in s["photos"]] == [("proctor-family", "1930 to 1945", True), ("lee-county-wagon", "1938 to 1940", False), ("logging-camp", "1920 to 1939", True)]
+    baby = t.replace("## Births\n", "## Births\n- The baby: 1939\n"); r = run(baby).json
+    assert r["changes"] == [{"who": "The baby", "kind": "birth", "was": None, "now": 1939}] and "+- The baby: 1939" in r["diff"] and "photos" not in r      # looking changes nothing
+    r = run(baby, approve=True).json; p, = r["photos"]; assert (r["narrowed"], r["checked"], r["ai_calls"]) == (1, 12, 0) and r["ms"] >= 0
+    assert (p["id"], p["before"], p["after"], p["holds"], p["change"]) == ("proctor-family", "1930 to 1945", "1939 to 1945", True, "narrowed") and "born in 1939" in p["why"]
+    p, = run(t.replace("1938", "1931"), approve=True).json["photos"]; assert (p["after"], p["held"], p["holds"], p["change"]) == ("1931 to 1940", False, True, "widened")      # a wrong year put right
+    p, = run(t.replace("1938", "1945"), approve=True).json["photos"]; assert p["change"] == "clash" and "after" not in p
+    assert run(t, approve=True).json["photos"] == [] and "can't read line" in run(t.replace("1938", "19x8")).json["error"]
+
+
+def test_the_sample_timeline_keeps_nothing(kit, tmp_path):
+    kit.post(kit.owner, "/api/facts", kind="birth", who="Almaz", year="1950"); was, log, mine = facts(kit), len(kit.box.log), tl(kit).read_bytes()
+    s = kit.guest.get("/api/ripple").json; t = s["text"]
+    for text in (t.replace("1938", "1931"), "## Births\n- Almaz: 1999\n"): assert kit.post(kit.guest, "/api/ripple", was=t, text=text, approve=True).status_code == 200
+    assert facts(kit) == was and len(kit.box.log) == log and tl(kit).read_bytes() == mine and not kit.ai.calls and kit.guest.get("/api/ripple").json == s
+    for b in ({"was": t, "text": "x" * 4001}, {"was": t}, {"was": 1, "text": t}): assert kit.post(kit.guest, "/api/ripple", **b).status_code == 400
+    assert "Almaz" not in json.dumps(s)
 
 
 # ---- Grandma's copy, and the proof --------------------------------------------------------------------------------

@@ -121,8 +121,15 @@ class Archive:
             return [{"date": metadata.in_words(r["date_from"], r["date_to"]), "caption": r["caption"], "print": ", ".join(json.loads(r["look"]).values()) if r["look"] else ""} for r in rows]
         return find
 
-    def date(self, id, use_ai, who):
-        """A guess to show the person. `who` is (visitor, address) for guests and None for the owner."""
+    def discard(self, id):
+        """Throw a draft away. A photo that is in the box is never touched."""
+        if self.photo(id)["status"] != "draft": return
+        shutil.rmtree(self.folder(id), ignore_errors=True)
+        with self.db.tx(): self.db.run("delete from photos where id=?", id); self.db.run("delete from picked where photo_id=?", id)
+
+    def date(self, id, use_ai, who, strict=False):
+        """A guess to show the person. `who` is (visitor, address) for guests and None for the owner. With `strict` it is Gemini's
+        answer or a ServiceError, and never a rough guess instead."""
         p = self.photo(id); d = self.folder(id); family = p["scope"] == "family"
         look = json.loads(p["look"]); kind = f"{look['tone']}, {look['shape']}"
         past = self.corrections(kind) if family else []
@@ -140,6 +147,7 @@ class Archive:
             else:
                 if family: full = self.db.take([("ai-owner", "", self.cfg.owner_ai_per_day)])
                 else: full = self.db.take([("ai-day", "", self.cfg.guest_ai_per_day)] + [("ai-visitor", w, self.cfg.guest_ai_per_visitor) for w in who if w])
+                if full and strict: raise ServiceError("Today's AI limit is reached", 429)
                 if full: note = {"ai-visitor": "You have used today's live AI guesses. The sample photos still work.", "ai-day": "Today's live AI guesses are used up. The sample photos still work."}.get(full, "Today's AI limit is reached.") + " Here is a rough guess instead."
                 else:
                     steps = self.steps[id] = []
@@ -148,7 +156,9 @@ class Archive:
                         g = {**self.ai.ask(front, back, {"names": self.names(30), "corrections": past} if family else {},
                                          closer=self._closer(p), box=self._dated(id) if family else None, step=steps.append), "by": self.ai.label, "steps": steps}
                         if not family: self.db.run("insert or replace into ai_cache values(?,?,?)", key, json.dumps(g), now())
-                    except ServiceError as e: note = f"{e}. Here is a rough guess instead."
+                    except ServiceError as e:
+                        if strict: raise
+                        note = f"{e}. Here is a rough guess instead."
                     finally: self.steps.pop(id, None)
         if g is None and had: g = had; note = note and note.replace("Here is a rough guess instead.", "The earlier answer is still here.")
         if g is None: g = {**dating.rough_guess(look, past), "by": "a rough guess, without AI"}

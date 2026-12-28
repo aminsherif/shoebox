@@ -8,11 +8,15 @@
 <meta property="og:title" content="Shoebox: when was this photo taken?">
 <meta property="og:description" content="Hold an old family print up to your webcam. Shoebox works out the year, shows what gave it away, and writes the date into the file.">
 <meta property="og:image" content="{{site}}/static/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A public domain family photo from 1940 with a calendar on the wall, dated by Shoebox">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Shoebox: when was this photo taken?">
+<meta name="twitter:description" content="A personal AI agent on a Fly.io Sprite that dates old family prints and keeps them in Box."><meta name="twitter:image" content="{{site}}/static/share.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231f4a3d' d='M2 8h28v6H2z'/><path fill='%23c9a26f' d='M4 14h24v13H4z'/><path fill='%23fff' d='M10 17h12v6H10z'/></svg>">
-<script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/app.js"></script>
+<script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script>
 </head>
 <body>
+<nav class="judge" aria-label="For judges"><div class="wrap"><b>Judge mode</b>
+  <a href="#ripple">1. Edit Box timeline (0 AI)</a><a href="/try/grandma">2. Ask Grandma fork</a><a href="#proof">3. Safety proof</a>
+  <span>{{here}}</span><button type="button" id="judge-off" aria-label="Hide this strip">×</button></div></nav>
 <header class="lid"><div class="wrap">
   <div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
   <div><p class="pitch" id="pitch">When was this photo taken?</p>
@@ -25,7 +29,18 @@
 <main class="wrap">
   <section id="scan" aria-live="polite"></section>
   <p class="soft" id="sprite" style="margin-top:14px;max-width:none" hidden></p>
+  <section id="folder" hidden></section>
+  <section id="ripple" class="guest"><div class="table">
+    <h2>Change one line in a file, and a photo gets a better date</h2>
+    <p style="margin:10px 0 18px">The owner keeps birth and wedding years in Family timeline.md, a plain file in Box. This is a sample copy just for you: it never touches the owner’s file, and it’s gone when you close the page. The people’s years are made up, and one of them is wrong on purpose. The photos, their real dates and the rules are real.</p>
+    <div id="ripple-try"><p class="soft">Opening the file.</p></div>
+  </div></section>
   <section id="things" hidden></section>
+  <section id="proof" class="guest"><div class="table"><details>
+    <summary><h2>Safety proof</h2> <span class="good" id="proof-count"></span></summary>
+    <p style="margin:12px 0">Recorded on the live Sprites: the main computer may use Box, Gemini and Tigris, and a real copy made for Grandma is refused by all three. <a href="/demo/safety-proof.log">Open the raw log</a></p>
+    <div id="proof-log"><p class="soft">Opening the log.</p></div>
+  </details></div></section>
   <section id="box"></section>
 </main>
 <footer><div class="wrap" id="foot"></div></footer>

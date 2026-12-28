@@ -16,9 +16,10 @@ the answer is a real one, saved earlier.</sub>
 
 | | |
 |---|---|
-| **Try it** | [The live site](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app), no sign-in. Press **Try a sample photo** |
+| **Try it** | [The live site](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app), no sign-in. Press **Try a sample photo**, or use the three links in the strip at the top |
+| **See Box and the rules work** | Change a line in a sample `Family timeline.md` on the front page. The real rules date the samples again, with no AI call |
 | **Runs on** | Sprites 2.0: a checkpoint before each batch, a rewind for Undo, and a fork for Grandma |
-| **Connectors** | Gemini, Box and Tigris. No key is on the Sprite |
+| **Connectors** | Gemini and Box, with Tigris as the store when Box isn't connected. No API key is on the Sprite |
 | **Safety proof** | [demo/safety-proof.log](demo/safety-proof.log), from the live Sprites on December 28, 2026: all three connectors answer the main Sprite and refuse Grandma's copy (403) |
 | **Accuracy** | Of 12 samples, Gemini got 9 right, 2 partly and 1 wrong. [The table](#how-good-are-the-dates) shows every answer |
 | **Every claim** | [Its test and its live run](#what-backs-each-claim), and the [known limits](#known-limits) |
@@ -36,7 +37,8 @@ of it would be hard to build anywhere else:
   whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
 
 Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
-and press **Watch an Undo** on the live site. That clip was recorded on a practice run on one computer.
+and press **Watch an Undo** on the live site. Her page there is only a sample and copies nothing: just the owner's
+**Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. The Undo clip was recorded on a practice run on one computer.
 
 ## Why Box
 
@@ -44,7 +46,9 @@ The family's photos shouldn't be locked inside Shoebox. They are kept in the own
 folders that anyone in the family can be shown without this program:
 
 - **Untouched originals, and finished photos** with a folder for each decade.
-- **A "To date" folder.** Drop photos in it from any device, and date them in Shoebox one at a time. The originals stay as they are.
+- **A "To date" folder.** Drop photos in it from any device, then press **Date the whole folder**. After one yes to Gemini and one
+  checkpoint, the agent works through up to ten photos and brings back one list: ready, needs your corners, or ask Grandma. Nothing is
+  filed before **Accept all**. If Gemini's limit is reached halfway, it stops and the rest keep waiting. The originals stay as they are.
 - **Family timeline.md,** agent memory you can edit. It is a plain file with birth and wedding years. Change it in Box, press **Sync from
   Box**, and Shoebox shows the difference for review. Only after a yes does it check every photo against the new years and suggest better dates,
   without asking Gemini.
@@ -68,8 +72,8 @@ Visitors' photos never go to Box. They download theirs, and Shoebox clears it af
    owner entered. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
    better years. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
    clean-up only changes colour and contrast, so no face is ever redrawn.
-5. **Keeps it safe.** The untouched capture and the finished copy go to the owner's Box, in a folder for each decade. Without Box, a
-   private Tigris bucket takes its place.
+5. **Keeps it safe.** The untouched capture and the finished copy go to the owner's Box, in a folder for each decade. A private
+   Tigris bucket is the fallback, used only when Box isn't connected. It is not a second copy.
 
 The Sprite sleeps when nobody is on the page. Gemini and the archive are reached through Sprites connectors, so their keys are
 never on the machine.
@@ -96,7 +100,7 @@ These are the answers saved with the 12 public domain samples, misses included. 
 
 Of 12, Gemini got 9 right, 2 partly and 1 wrong, with ranges 9 years wide on average. The guess without AI got 7 right, 1 partly and 4 wrong, and its ranges are 46 years wide.
 
-"Partly" means the source only gives a few years, and the range covers some of them. "Closer looks" counts how often Gemini chose to
+Gemini took one closer look at 9 of the 12 and none at the other 3. "Partly" means the source only gives a few years, and the range covers some of them. "Closer looks" counts how often Gemini chose to
 enlarge a part. The "MAY 1973" on the Brooklyn print was added by us to show
 stamp reading, and a calendar in the Whinery photo shows its year. Twelve well-known photos are a demonstration, not a benchmark:
 Gemini may have seen some of them before.
@@ -113,6 +117,9 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | An untouched original in Box is the same after an Undo of an empty batch, and a second file with its name is refused (409) | `test_the_original_for_the_proof` | `scripts/prove.sh`, passed December 28, 2026, in `demo/safety-proof.log` |
 | The Box connector lists, adds, reads and replaces files, and refuses to move or rename them | `test_box`, `test_box_reads_and_replaces` | checked by hand |
 | Photos wait in "To date" and stay unchanged there | `test_photos_wait_in_box_and_are_dated_one_at_a_time` | by hand, passed December 28, 2026: uploaded, dated, original untouched, a second copy refused (409) |
+| A whole folder is dated as drafts with one checkpoint, stops cleanly at a limit or a restart, and files nothing before a yes | `tests/test_folder.py` | not run there yet |
+| After an Undo the whole folder waits again, and Box keeps its originals and the finished copies | `test_nothing_is_filed_before_accept_all_and_undo_makes_them_wait` | not run there yet |
+| The sample timeline on the front page uses the real rules, keeps nothing and never touches Box | `test_the_sample_timeline_is_worked_out_by_the_rules`, `test_the_sample_timeline_keeps_nothing` | not run there yet |
 | A timeline edited in Box is never written over, and applies only after a yes | `test_sync_shows_first_and_applies_after_a_yes` | by hand, passed December 28, 2026, and an edit not yet synced was not written over |
 | The public shelf shows only exact samples, and reads Box at most once in ten minutes | `test_the_public_shelf` | by hand, passed December 28, 2026: 12 of 12 matched |
 | Visitors' photos go to no archive | `test_visitors_photos_go_to_neither_archive` | by hand, passed December 28, 2026: downloaded with its date inside, nothing in Box or Tigris |
@@ -140,7 +147,8 @@ Only the safety proof has its log in this repository. The December 27 runs, and 
   inside that folder, but use a Box account that holds nothing else.
 - **Undo doesn't rewind Box.** Copies from an undone batch stay there, and so do years added to the timeline since. Shoebox then shows
   those as changes to accept or leave.
-- **Files in Box can't be moved or deleted through the connector.** After a correction, the older copy stays in its decade folder beside
+- **Files in Box can't be deleted, moved or renamed through the connector.** That is how the connector works for everyone, not a limit
+  Shoebox set. It can still replace a file's contents, which Shoebox does only for the timeline and the record. After a correction, the older copy stays in its decade folder beside
   the new one, and dated photos stay in "To date". Only the owner can tidy up, in Box.
 - **A free Box account keeps one version of a file.** When Shoebox updates the timeline or the record, the version before is gone.
 - **The dates are guesses.** The rules use whole years, and need names to be typed the same way each time. A tinted print or a later
@@ -190,6 +198,8 @@ sprites** off. Grandma's copy is called `grandma-review` and has the same label 
 | `shoebox/archive.py` | the catalog of photos |
 | `shoebox/shelf.py`, `box.py` | choosing Tigris or Box, remembering which one has each file, and copying from Tigris to Box |
 | `shoebox/todate.py`, `papers.py`, `samples.py` | the "To date" folder, the family timeline and record, and the public shelf |
+| `shoebox/folder.py` | dating the whole folder in one batch |
+| `shoebox/ripple.py` | the sample timeline on the front page |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |
 | `shoebox/static/` | the pages, in plain HTML and JavaScript |
 | `demo/` | the public domain sample photos, with credits in `photos.json` |

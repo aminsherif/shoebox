@@ -129,7 +129,7 @@ dismiss. If the page says the file was changed in Box, sync before you change ye
 
 *Date photos from Box*
 
-Put JPEG, PNG or WebP photos of up to 8 MB in `Shoebox/To date`. The page makes the folder when you sign in. It looks there when you open
+Press **Date the whole folder** to have up to ten dated in one batch, or open them one by one. Put JPEG, PNG or WebP photos of up to 8 MB in `Shoebox/To date`. The page makes the folder when you sign in. It looks there when you open
 it and when you press **Look again**, and never by itself. Shoebox can't move them out afterwards, so it remembers which are done. You can
 delete those in Box. HEIC photos from an iPhone have to be exported as JPEG first.
 

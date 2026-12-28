@@ -17,10 +17,12 @@ from . import dating, shelf, sprite
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
+from .folder import Folder
 from .gateway import ServiceError
 from .imaging import BadImage
 from .papers import Papers
 from .review import Review
+from .ripple import Ripple
 from .samples import Samples
 from .todate import ToDate
 from .undo import Undo
@@ -50,8 +52,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     db = Db(cfg.db); box = shelf.Shelf(cfg, db, box, tigris) if box or tigris else shelf.make(cfg, db); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
     archive = Archive(cfg, db, box, ai, demo)
     undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
-    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box)
-    if not review.mark(): undo.boot()
+    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); ripple = Ripple(demo); folder = Folder(db, archive, todate, undo, papers, machine)
+    if not review.mark(): undo.boot(); folder.boot()
     owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
     jobs = {"album": (db.get("album") if (cfg.data / "album.pdf").exists() else None) or {"state": "none"}}      # the last album is still there after a restart
 
@@ -59,7 +61,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     app.config["MAX_CONTENT_LENGTH"] = 2 * cfg.max_upload + 200_000
     app.config["MAX_FORM_MEMORY_SIZE"] = 200_000
     app.json.ensure_ascii = False
-    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs)
+    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs, folder=folder, demo=demo)
 
     # ---- who is asking, and which computer is this ----------------------------------------------------------------
 
@@ -146,7 +148,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     @app.get("/")
     def home():
         page = (config.HERE / "static" / "index.html").read_text(encoding="utf-8")      # link previews need whole addresses, taken from the settings and never from the request
-        return Response(page.replace("{{site}}", cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name)), mimetype="text/html")
+        here = "Running on Fly.io Sprites · No API keys on disk" if cfg.backend == "sprite" else "Practice run on one computer"
+        return Response(page.replace("{{site}}", cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name)).replace("{{here}}", here), mimetype="text/html")
 
     @app.get("/r/<token>")
     def review_page(token):
@@ -154,13 +157,27 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         return send_file(config.HERE / "static" / "review.html")
 
     @app.get("/try/grandma")
-    def try_grandma(): return send_file(config.HERE / "static" / "review.html")
+    def try_grandma():
+        """A sample page. No Sprite is copied here. The table of who may use what is only filled in from a proof that passed."""
+        page = (config.HERE / "static" / "try.html").read_text(encoding="utf-8"); p = demo.proof() or {}
+        for k in ("box", "gemini", "tigris"):
+            got = p.get(k) or {}
+            page = page.replace(f"{{{{{k}-main}}}}", "Allowed (200)" if got.get("main") == 200 else "Allowed").replace(f"{{{{{k}}}}}", "Refused (403)" if got.get("copy") == 403 else "Not allowed")
+        return Response(page, mimetype="text/html")
 
     @app.get("/api/try/grandma")
     def try_grandma_photos(): return jsonify(photos=demo.for_grandma(), names=[], can_fix=True, sample=True, proof=demo.proof())
 
     @app.get("/api/samples")
-    def public_shelf(): return jsonify(**samples.show(), timeline=demo.timeline)
+    def public_shelf(): return jsonify(**samples.show())
+
+    @app.get("/api/ripple")
+    def ripple_start(): return jsonify(ripple.start())
+
+    @app.post("/api/ripple")
+    def ripple_run():
+        """The sample timeline. Nothing is kept: the page sends the file as it was and as it is now."""
+        b = body(); return jsonify(ripple.run(b.get("was"), b.get("text"), b.get("approve") is True))
 
     @app.get("/static/<path:name>")
     def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
@@ -212,7 +229,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
             cfg.load_platform()
             r = db.get("review")
             out.update(family=archive.cards("family"), names=archive.names(), memory=archive.memory(), questions=db.get("questions"), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
-                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode(), papers=papers.state())
+                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode(), papers=papers.state(), folder=folder.state())
             out["archive"] = box.status()
             out["ai"]["left"] = cfg.owner_ai_per_day - db.used("ai-owner", "")
         return jsonify(out)
@@ -315,6 +332,18 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def to_date_open():
         f, data = todate.open(body().get("id")); r = new_scan(data); todate.opened(r["id"], f); return jsonify(r)
 
+    @app.get("/api/folder")
+    @owner_only
+    def folder_state(): return jsonify(folder.state())
+
+    @app.post("/api/folder/<what>")
+    @owner_only
+    def folder_do(what):
+        if what == "start": return jsonify(folder.start(body().get("ai"))), 202
+        if what == "accept": return jsonify(folder.accept()), 202
+        if what == "put-back": folder.put_back(); return jsonify(None)
+        raise Refused("I can't do that.", 404)
+
     def copy_job():
         try:
             with machine.held(): box.copy_to_box(stop=lambda: undo.busy)
@@ -339,7 +368,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.post("/api/undo")
     @owner_only
-    def undo_start(): return jsonify(undo.start()), 202
+    def undo_start():
+        if folder.running: raise Refused("I'm still working on the folder. Undo it when that is done.")
+        return jsonify(undo.start()), 202
 
     @app.get("/api/undo/status")
     @owner_only
@@ -356,7 +387,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.post("/api/review/create")
     @owner_only
-    def review_create(): r = review.create(); return jsonify({k: r.get(k) for k in ("url", "at", "mode", "why")})
+    def review_create():
+        if folder.running: raise Refused("I'm still working on the folder. Please make her link when that is done.")
+        r = review.create(); return jsonify({k: r.get(k) for k in ("url", "at", "mode", "why")})
 
     @app.post("/api/review/close")
     @owner_only

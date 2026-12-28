@@ -28,6 +28,10 @@ class ToDate:
 
     def _done(self): return {(r["box_id"], r["sha"]) for r in self.db.all("select box_id, sha from picked k join photos p on p.id=k.photo_id where p.status='saved'")}
 
+    def is_done(self, photo_id):
+        """Whether the same file was saved already, through another draft."""
+        k = self.db.one("select box_id, sha from picked where photo_id=?", photo_id); return bool(k) and (k["box_id"], k["sha"]) in self._done()
+
     def look(self):
         done = self._done()                                        # by contents too, so a new picture under an old name counts as new
         left = [f for f in self._box().files([TO_DATE], make=True) if (f["id"], f["sha1"]) not in done and not f["name"].startswith(".")]

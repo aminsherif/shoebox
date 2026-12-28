@@ -90,7 +90,7 @@ def test_looking_again_with_ai_is_one_request_and_the_family_years_win(kit):
     kit.ai.later = [{"photo": 1, "year_from": 1975, "year_to": 1983, "why": "same day."}, {"photo": 2, "year_from": 1971, "year_to": 1972, "why": "x"}, {"photo": 3, "year_from": 1900, "year_to": 1990, "why": "wider"}, {"photo": 9, "year_from": 1980, "year_to": 1981}, "junk"]
     n = len(kit.ai.calls); r = fixed(kit, ids, ai=True); assert r["suggested"] == 1 and len(kit.ai.calls) == n + 1 and kit.db.used("ai-owner", "") == 1
     said = kit.ai.calls[-1]["again"]; assert "Really 1981 to 1981" in said and said.count("Thought to be") == 4 and "1978" not in said
-    f, = kit.owner.get("/api/state").json["fixes"]; assert (f["date_from"], f["date_to"], f["note"]) == ("1978", "1983", "same day")
+    f, = [f for f in kit.owner.get("/api/state").json["fixes"] if f["review_id"] == "again"]; assert (f["date_from"], f["date_to"], f["note"]) == ("1978", "1983", "same day")      # beside what the new family year suggests
     kit.ai.fail = "Gemini did not answer"; r = fixed(kit, ids[1:], ai=True, review_id="r2"); assert r["suggested"] and "plain rule" in r["note"]
 
 

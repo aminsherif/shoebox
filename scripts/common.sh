@@ -34,6 +34,17 @@ field() { sed -nE "s/.*\"$1\": ?\"?([^\",}]*)\"?.*/\1/p" | head -n1; }          
 EMPTY='{}'
 get()  { curl -sS -m 90 -b "$JAR" -c "$JAR" "$U$1" || true; }
 post() { curl -sS -m 170 -b "$JAR" -c "$JAR" -H 'X-Shoebox: 1' -H 'Content-Type: application/json' -d "${2-$EMPTY}" "$U$1" || true; }
+watch_rewind() { # boot id before, and maybe a log. Asks the page's own question once a second and notes each answer.
+  local t0=$SECONDS down="" h log="${2:-/dev/null}"; : > "$log"
+  while (( SECONDS - t0 < 240 )); do
+    h=$(curl -s -m 5 "$U/api/health" || true); echo "$((SECONDS - t0))s ${h:-no answer}" >> "$log"
+    if [[ $h != *'"ok"'* ]]; then down=1
+    elif [[ $h == *failed* ]]; then echo failed; return
+    elif [[ $h == *moved* ]]; then echo "moved $((SECONDS - t0))"; return
+    elif [[ $h != *"$1"* && $h == *'"undo":null'* ]]; then echo "back $((SECONDS - t0)) ${down:+after going quiet}"; return; fi
+    sleep 1
+  done; echo timeout
+}
 sign_in() {
   CODE="${SHOEBOX_PASSCODE:-}"; [ -n "$CODE" ] || { read -rsp "  Owner passcode from deploy.sh: " CODE; echo; }
   [[ $(get /api/health) == *main* ]] || die "Shoebox is not answering at $U. Run scripts/deploy.sh first."

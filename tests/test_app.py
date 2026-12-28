@@ -40,7 +40,9 @@ class Kit:
         r = self.post(c, f"/api/scan/{id}/save", date_from=date, date_to=to, caption=caption, people=list(people)); assert r.status_code == 200, r.json
         return r.json
 
-    def files(self): return sorted(p.relative_to(self.box.root / "Shoebox").as_posix() for p in self.box.root.rglob("*") if p.is_file())
+    def files(self):
+        """What is in Box, apart from the two papers, which have their own tests."""
+        return sorted(f for p in self.box.root.rglob("*") if p.is_file() and not (f := p.relative_to(self.box.root / "Shoebox").as_posix()).startswith("Family "))
 
     def rewind(self):
         """Undo, then start the program again as the real restart would."""
@@ -74,7 +76,7 @@ def test_a_correction_keeps_every_version_and_teaches(kit):
     p = kit.add(kit.owner, 1, "1984", caption="Hawassa", people=["Abebe"])
     q = kit.post(kit.owner, f"/api/photo/{p['id']}/edit", date_from="1962", date_to="1964", caption="Hawassa", people=["Abebe", "Sara"]).json
     assert q["decade"] == "1960s" and len(kit.owner.get(f"/api/photo/{p['id']}/history").json) == 2
-    f = kit.files(); assert sum(x.startswith("Finished/1960s") for x in f) == 1 and sum(x.startswith("Earlier copies") for x in f) == 1
+    f = kit.files(); assert sum(x.startswith("Finished/1960s") for x in f) == 1 and sum(x.startswith("Finished/1980s") for x in f) == 1      # Box can't move the older one
     s = kit.scan(kit.owner, 2).json; g = kit.post(kit.owner, f"/api/scan/{s['id']}/date", ai=True).json
     said = kit.ai.calls[-1]["prompt"]
     assert "Abebe" in said and "Sara" in said and "really 1962 to 1964" in said and g["learned"] == 1
@@ -96,7 +98,7 @@ def test_guests_never_send_or_see_family_details(kit):
 
 
 def test_guest_limits(tmp_path):
-    kit = Kit(tmp_path, guest_ai_per_visitor=1, guest_ai_per_day=2, guest_box_files=2, guest_scans_per_visitor=4)
+    kit = Kit(tmp_path, guest_ai_per_visitor=1, guest_ai_per_day=2, guest_scans_per_visitor=4)
     ids = [kit.scan(kit.guest, n).json["id"] for n in range(1, 5)]
     assert kit.scan(kit.guest, 5).status_code == 429
     ask = lambda c, i: kit.post(c, f"/api/scan/{i}/date", ai=True).json
@@ -107,8 +109,8 @@ def test_guest_limits(tmp_path):
         c = kit.app.test_client(); g = ask(c, kit.scan(c, n).json["id"])
     assert "used up" in g["note"] and len(kit.ai.calls) == 2
     got = [kit.post(kit.guest, f"/api/scan/{i}/save", date_from="1990", caption=str(i), people=[]).json for i in ids]
-    assert [x["box"] for x in got] == ["filed", "filed", "full", "full"] and all(f.startswith("Guest scans/") for f in kit.files())
-    assert kit.guest.get(f"/photo/{ids[3]}/download").status_code == 200                      # still theirs to keep
+    assert not any(x["in_box"] for x in got) and kit.files() == [] == list(kit.box.root.rglob("*"))      # nothing of a visitor's goes to Box
+    assert kit.guest.get(f"/photo/{ids[3]}/download").status_code == 200                      # it is theirs to download
 
 
 def test_ai_failure_gives_a_rough_guess(kit):
@@ -148,9 +150,9 @@ def test_undo_takes_back_one_batch_and_only_that(kit):
     s = kit.owner.get("/api/state").json
     assert [p["caption"] for p in s["family"]] == ["Keep me"] and s["family"][0]["date_from"] == "1951" and s["names"] == ["Abebe"]
     assert kit.k["undo"].state() is None                                                      # the marker went with the rewind
-    r = kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]).json; assert r["set_aside"] == 2
+    r = kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]).json; assert r["files"] == 2 and r["in_tigris"] == 0
     f = kit.files()
-    assert [x for x in f if x.startswith("Finished/")] == [x for x in f if "Keep-me" in x and "Finished/1950s" in x] and len([x for x in f if x.startswith("Finished/")]) == 1
+    assert [x.split("_")[1] for x in f if x.startswith("Finished/")] == ["Keep-me", "Wrong-batch", "Spoiled"]                # Undo doesn't rewind Box
     assert sum(x.startswith("Raw captures/") for x in f) == 2 and sum(x.startswith("Undo history/") for x in f) == 1       # nothing in Box was deleted
     assert kit.db.used("ai-day", "") == 1                                                     # AI limits don't rewind
     assert kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]).json["again"]
@@ -161,7 +163,7 @@ def test_undo_takes_back_one_batch_and_only_that(kit):
 def test_undo_works_when_box_refuses_everything(kit):
     kit.add(kit.owner, 1); kit.box.broken = True
     t = kit.rewind(); assert kit.owner.get("/api/state").json["family"] == []
-    assert kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]).json["set_aside"] == 0
+    assert kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]).status_code == 200
 
 
 def test_undo_failure_is_told_and_nothing_is_lost(kit):

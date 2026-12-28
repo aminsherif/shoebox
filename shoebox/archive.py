@@ -167,7 +167,9 @@ class Archive:
         except metadata.DateError as e: raise Refused(str(e), 400) from None
         if kind not in rules.KINDS or not who: raise Refused("Please give a name and a year.", 400)
         if len(self.facts()) >= 200: raise Refused("That's as many family years as I can keep.")
-        self.db.run("insert into facts(kind, who, year) values(?,?,?) on conflict(kind, who) do update set year=excluded.year", kind, who, year)
+        self.put_fact(kind, who, year)
+
+    def put_fact(self, kind, who, year): self.db.run("insert into facts(kind, who, year) values(?,?,?) on conflict(kind, who) do update set year=excluded.year", kind, who, year)
 
     def check(self, p, date_from, date_to, people, caption, facts=None):
         """The fixed rules, on any date for this photo. The family's years are only used on the family's own photos."""
@@ -184,7 +186,7 @@ class Archive:
         fixed = [(old, self.photo(old["id"])) for old in before]; fixed = [(o, n) for o, n in fixed if self._years(o) != self._years(n)]
         words = lambda p: {w for w in re.findall(r"\w{4,}", p["caption"].casefold())}; who = lambda p: {n.casefold() for n in json.loads(p["people"])}
         found = []
-        for p in self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null and id not in (select photo_id from fixes where status='new' and review_id<>'again')"):
+        for p in self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null and id not in (select photo_id from fixes where status='new' and review_id not in ('again', 'timeline'))"):
             if p["id"] in {o["id"] for o, _ in fixed}: continue
             near = [(3 * len(who(p) & who(n)) + (k2 if (k2 := len(words(p) & words(n))) > 1 else 0) + bool(p["session_id"] and p["session_id"] == n["session_id"]), k) for k, (_, n) in enumerate(fixed) if p["look"] and json.loads(p["look"]) == json.loads(n["look"] or "{}")]
             if near and max(near)[0]: found.append((*max(near), p))
@@ -214,6 +216,22 @@ class Archive:
             self.db.run("delete from fixes where photo_id=? and review_id='again'", p["id"])
             self.db.insert("fixes", photo_id=p["id"], who="Shoebox", date_from=date[0], date_to=date[1], caption=p["caption"], people=p["people"], note=g["why"], at=now(), review_id="again"); done += 1
         return {"suggested": done, "note": note}
+
+    def years_changed(self, old):
+        """The family's years were changed: `old` is how they were. Runs the fixed rules again on every saved photo and suggests new
+        years where the change matters. No AI. Suggestions wait in the owner's list, and `clash` counts photos that no longer fit."""
+        new, done, clash = self.facts(), 0, 0
+        for p in self.db.all("select * from photos where scope='family' and status='saved'"):
+            now_, g = self._years(p), json.loads(p["guess"] or "{}")
+            r = rules.again(old, new, json.loads(p["look"] or "{}"), now_, (g["from"], g["to"]) if g else None, json.loads(p["people"]), p["caption"])
+            if not r: continue
+            self.db.run("delete from fixes where photo_id=? and review_id='timeline' and status='new'", p["id"]); years, why = r
+            if not years or years != now_ and len(p["date_from"]) > 4: clash += 1; continue      # a full date is never swapped for a year
+            date = (str(years[0]), str(years[1]) if years[1] != years[0] else None)
+            if years == now_ or self.db.one("select 1 from fixes where photo_id=? and review_id='timeline' and status='dismissed' and date_from=? and date_to is ?", p["id"], *date): continue
+            self.db.run("delete from fixes where photo_id=? and review_id='timeline'", p["id"])
+            self.db.insert("fixes", photo_id=p["id"], who="Shoebox", date_from=date[0], date_to=date[1], caption=p["caption"], people=p["people"], note=why, at=now(), review_id="timeline"); done += 1
+        return {"suggested": done, "clash": clash}
 
     def memory(self):
         """What the owner's page shows under "What Shoebox remembers"."""
@@ -271,10 +289,10 @@ class Archive:
         new = self._finish(p, *v)
         with self.db.tx():
             self.db.update("photos", id, **new); self._note(id, why, new)
+            if v[:2] != (p["date_from"], p["date_to"]): self.db.run("delete from fixes where photo_id=? and review_id='timeline' and status='new'", id)      # it was about the old years
             if p["scope"] == "family":
                 self.db.remember_people([n for n in v[4] if n not in json.loads(p["people"])])
                 self._learn({**p, "guess": p["guess"] or json.dumps({"from": int(p["taken_at"][:4]), "to": int(p["taken_at"][:4]), "clues": [], "caption": p["caption"]})}, *v)
-        if p["box_finished"]: self.box.tidy(p["box_finished"], [bx.OLD] if p["scope"] == "family" else [bx.GUESTS, bx.OLD])
         self.file(id)
         return self.photo(id)
 
@@ -295,22 +313,19 @@ class Archive:
     # ---- filing ----------------------------------------------------------------------------------------------------
 
     def file(self, id):
-        """Put this photo's files in the archive if they aren't there. A failure is kept and tried again later, and never loses the photo."""
+        """Put this photo's files in the archive if they aren't there. A failure is kept and tried again later, and never loses the photo.
+        Only the family's own photos go. A visitor's photo is theirs to download, and isn't kept."""
         p = self.photo(id)
-        if p["status"] != "saved": return
-        d = self.folder(id); family = p["scope"] == "family"
+        if p["status"] != "saved" or p["scope"] != "family": return
+        d = self.folder(id)
         try:
-            if family and not p["box_raw"]:
+            if not p["box_raw"]:
                 n = f"{p['created_at'][:10]}_raw_{id}"
                 b = self.box.upload([bx.RAW], f"{n}.{p['raw_file'].split('.')[-1]}", (d / p["raw_file"]).read_bytes())
                 for f in d.glob("back.*"): self.box.upload([bx.RAW], f"{n}_back{f.suffix}", f.read_bytes())
                 self.db.update("photos", id, box_raw=b)
             if not p["box_finished"]:
-                if family: where = [bx.FINISHED, p["decade"]]
-                else:
-                    where = [bx.GUESTS]
-                    if self.box.guests() >= self.cfg.guest_box_files: self.db.update("photos", id, box_error="full"); return
-                b = self.box.upload(where, p["finished_name"], (d / p["finished_file"]).read_bytes())
+                b = self.box.upload([bx.FINISHED, p["decade"]], p["finished_name"], (d / p["finished_file"]).read_bytes())
                 with self.db.tx():
                     self.db.update("photos", id, box_finished=b, box_error=None)
                     self.db.run("update history set box_finished=? where photo_id=? and finished_name=?", b, id, p["finished_name"])
@@ -359,5 +374,5 @@ class Archive:
                 else:
                     for f in d.glob("*_exiftool_tmp"): f.unlink(missing_ok=True)
         self.db.run("delete from ai_cache where at<?", old)
-        self.db.run("delete from usage where day<?", old[:10])
+        self.db.run("delete from usage where day<?", old[:10]); self.db.run("delete from picked where photo_id not in (select id from photos)")
         self.db.set("swept", time.time())

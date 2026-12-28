@@ -28,6 +28,22 @@ of it would be hard to build anywhere else:
 Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
 and press **Watch an Undo** on the live site. That clip was recorded on a practice run on one computer.
 
+## Why Box
+
+The family's photos shouldn't be locked inside Shoebox. They are kept in the owner's own [Box](https://www.box.com) account, in plain
+folders that anyone in the family can be shown without this program:
+
+- **Finished photos and untouched originals,** with a folder for each decade.
+- **A "To date" folder.** Drop photos in it from any device, and date them in Shoebox one at a time. The originals stay as they are.
+- **Family timeline.md,** a plain file with birth and wedding years. Edit it in Box, press **Sync from Box**, and Shoebox shows what
+  changed. After a yes it checks every photo against the new years and suggests better dates, without asking Gemini.
+- **Family record.md,** a readable list of every photo with its date, caption, names and how the date was found.
+- **A public shelf** with the 12 public domain samples. At most once every ten minutes, while someone is on the page, Shoebox reads the
+  shelf's list from Box and shows only the samples whose fingerprint there is that of the copy in this repository. The picture itself is
+  then sent from that copy. If Box is down, all of them are shown from here, and the page says so.
+
+Visitors' photos never go to Box. They download theirs, and Shoebox clears it after a day. Grandma's copy can't reach Box at all.
+
 ## How it works
 
 1. **Finds the print.** It cuts the print out of the picture and straightens it. If it isn't sure, you drag four corners.
@@ -40,7 +56,8 @@ and press **Watch an Undo** on the live site. That clip was recorded on a practi
    owner entered. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
    better years. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
    clean-up only changes colour and contrast, so no face is ever redrawn.
-5. **Keeps it safe.** The untouched capture and the finished copy go to a private archive, in a folder for each decade.
+5. **Keeps it safe.** The untouched capture and the finished copy go to the owner's Box, in a folder for each decade. Without Box, a
+   private Tigris bucket takes its place.
 
 The Sprite sleeps when nobody is on the page. Gemini and the archive are reached through Sprites connectors, so their keys are
 never on the machine.
@@ -80,6 +97,13 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 |---|---|---|
 | Grandma's copy can't open the archive | `test_smoke_with_tigris` | `scripts/smoke.sh`, passed December 27, 2026 |
 | Her copy is refused by both Gemini and Tigris | `test_the_safety_proof` | `scripts/prove.sh`, passed December 28, 2026. It saves `demo/safety-proof.log` |
+| Her copy never uses Box, and Box refuses it | `test_grandmas_copy_never_touches_box`, `test_the_safety_proof` | not yet: `scripts/prove.sh` now checks it |
+| An untouched original in Box is the same after an Undo, and a second file with its name is refused (409) | `test_the_original_for_the_proof` | the 409 was seen by hand. `scripts/prove.sh` now checks both, not run yet |
+| The Box connector lists, adds, reads and replaces files, and refuses to move or rename them | `test_box`, `test_box_reads_and_replaces` | checked by hand |
+| Photos wait in "To date" and stay unchanged there | `test_photos_wait_in_box_and_are_dated_one_at_a_time` | not yet |
+| A timeline edited in Box is never written over, and applies only after a yes | `test_sync_shows_first_and_applies_after_a_yes` | not yet |
+| The public shelf shows only exact samples, and reads Box at most once in ten minutes | `test_the_public_shelf` | not yet |
+| Visitors' photos go to no archive | `test_visitors_photos_go_to_neither_archive` | not yet |
 | Nothing changes at home until the owner accepts | `test_ask_grandma` | tests only |
 | Undo rewinds the whole computer | `test_rewind_restarts_and_reconnects` | `scripts/smoke.sh`, passed December 27, 2026 |
 | The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |
@@ -100,7 +124,13 @@ The December 27 runs were done by hand, and their logs were not kept in this rep
   never does that there.
 - **The copy can reach the ordinary internet.** Fly.io lets only an account token block that, and Shoebox keeps no token.
 - **The spend limit covers the main Sprite only,** not a copy.
-- **Box is written but not live.** It has only been tested against a stand-in.
+- **The Box connector can reach the owner's whole Box account,** not only the Shoebox folder. Shoebox itself only works
+  inside that folder, but use a Box account that holds nothing else.
+- **Undo doesn't rewind Box.** Copies from an undone batch stay there, and so do years added to the timeline since. Shoebox then shows
+  those as changes to accept or leave.
+- **Files in Box can't be moved or deleted through the connector.** After a correction, the older copy stays in its decade folder beside
+  the new one, and dated photos stay in "To date". Only the owner can tidy up, in Box.
+- **A free Box account keeps one version of a file.** When Shoebox updates the timeline or the record, the version before is gone.
 - **The dates are guesses.** The rules use whole years, and need names to be typed the same way each time. A tinted print or a later
   reprint can fool them.
 - **Undo goes back for everyone,** can't cross a program update, and never deletes files from the archive.
@@ -121,7 +151,8 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 
     bash scripts/deploy.sh      # makes the Sprite, copies the code, prints your passcode once
     bash scripts/smoke.sh       # proves checkpoint, public copy, archive refusal and rewind on the real thing
-    bash scripts/prove.sh       # saves a log showing that Gemini and Tigris answer the main Sprite and refuse the copy
+    bash scripts/samples.sh     # once: puts the public samples on their shelf in Box
+    bash scripts/prove.sh       # saves a log: Gemini, Tigris and Box refuse the copy, and an Undo leaves originals in Box alone
     bash scripts/weekly.sh      # optional: turns on the weekly questions for Grandma
 
 **Connectors.** Add these once in the Fly.io dashboard, under Sprites, Connectors. The keys go there and nowhere else.
@@ -130,11 +161,11 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 |---|---|---|
 | Gemini | a free key from [Google AI Studio](https://aistudio.google.com/apikey) | live |
 | Tigris | a **private** bucket, and an access key for only that bucket. Deploy once with `SHOEBOX_BUCKET=its-name` in front | live |
-| Box | a Box account | written, but not live |
+| Box | a Box account with nothing else in it. The free one is enough | live |
 
 In each connector's access settings, set **Name Prefix** to exactly `shoebox-main`, leave **Sprite Labels** empty and turn **Allow all
 sprites** off. Grandma's copy is called `grandma-review` and has the same label as the main Sprite, so a label there would let it in.
-[SETUP.md](SETUP.md#2-set-up-tigris) has the Tigris steps one by one.
+[SETUP.md](SETUP.md) has the steps one by one.
 
 ## Where things are
 
@@ -146,6 +177,7 @@ sprites** off. Grandma's copy is called `grandma-review` and has the same label 
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |
 | `shoebox/archive.py` | the catalog of photos |
 | `shoebox/shelf.py`, `box.py` | choosing Tigris or Box, remembering which one has each file, and copying from Tigris to Box |
+| `shoebox/todate.py`, `papers.py`, `samples.py` | the "To date" folder, the family timeline and record, and the public shelf |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |
 | `shoebox/static/` | the pages, in plain HTML and JavaScript |
 | `demo/` | the public domain sample photos, with credits in `photos.json` |

@@ -102,6 +102,7 @@ ul.clues{margin:0;padding-left:1.1em}ul.clues li+li{margin-top:2px}
 /* the owner's things */
 .owner{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.owner.pair{grid-template-columns:1fr 1fr}
 .owner>div{background:var(--sheet);border:2px solid var(--line);border-radius:8px;padding:20px;display:grid;gap:12px;align-content:start}
+.files{max-height:300px;overflow:auto}.files button{min-height:0;padding-block:3px;margin-left:0;text-align:left;overflow-wrap:anywhere}pre.link{margin:0;font:400 .98rem/1.45 var(--body);white-space:pre-wrap}
 .link{display:block;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);padding:8px 10px;border-radius:4px;font-size:.98rem}
 .fix{display:grid;grid-template-columns:120px 1fr auto;gap:16px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}.fix img{width:120px}.fix del{color:var(--soft)}.fix ins{text-decoration:none;font-weight:600}
 footer{margin-top:46px;padding:26px 0 40px;border-top:2px solid var(--line)}footer .wrap{display:grid;gap:12px}

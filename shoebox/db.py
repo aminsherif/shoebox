@@ -30,6 +30,7 @@ create table if not exists stored(
   archive text not null, ref text primary key, folders text not null, name text not null, bytes integer not null, sha text, at text not null);
 create index if not exists stored_name on stored(name);
 create table if not exists facts(id integer primary key, kind text not null, who text not null collate nocase, year integer not null, unique(kind, who));
+create table if not exists picked(photo_id text primary key, box_id text not null, sha text not null);
 create table if not exists kv(key text primary key, value text);
 """
 

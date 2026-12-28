@@ -1,21 +1,25 @@
 """Box, the first choice for the family archive. shelf.py decides when it is used.
 
-Shoebox only ever adds files. Deleting and version history can both fail on a free Box account, so nothing here depends
-on them: every upload has a new timestamped name, and the history is in SQLite. `tidy` moves an old copy out of the
-decade folders when Box allows it, and it is fine if Box doesn't.
+The connector lets Shoebox list a folder, add a file, read one, and replace a file's contents in place. It refuses to move, rename,
+describe or delete one, so nothing here tries: every photo has a new timestamped name, and the history is in SQLite.
 """
 import hashlib
 import json
 import re
 import secrets
-import shutil
 from pathlib import Path
 
 from . import gateway
 from .gateway import ServiceError
 
 TOP = "Shoebox"
-RAW, FINISHED, ALBUMS, GUESTS, UNDO, OLD = "Raw captures", "Finished", "Albums", "Guest scans", "Undo history", "Earlier copies"
+RAW, FINISHED, ALBUMS, UNDO, OLD = "Raw captures", "Finished", "Albums", "Undo history", "Earlier copies"
+TO_DATE, SAMPLES = "To date", "Public samples"
+GUESTS = "Guest scans"             # visitors' photos used to go here. Nothing is added to it any more
+MOST = 5000                        # files looked through in one folder
+
+
+def sha1(data: bytes) -> str: return hashlib.sha1(data).hexdigest()
 
 
 def safe_name(name: str) -> str:
@@ -23,35 +27,55 @@ def safe_name(name: str) -> str:
 
 
 class LocalBox:
-    """Stand-in: a folder on this computer. Like the real one here, it can add, list and move, but never delete."""
+    """Stand-in: a folder on this computer. Like the real one here, it can add, list, read and replace, but never move or delete.
+    A file's ID is its path."""
     label = "a local folder standing in for Box"
 
-    def __init__(self, root: Path): self.root = Path(root); self.broken = False
+    def __init__(self, root: Path): self.root = Path(root); self.broken = False; self.log = []
 
     def ready(self): return not self.broken
 
-    def _dir(self, folders):
+    def _do(self, what):
         if self.broken: raise ServiceError("Box is not answering")
-        d = self.root.joinpath(TOP, *map(safe_name, folders)); d.mkdir(parents=True, exist_ok=True); return d
+        self.log.append(what)
+
+    def _path(self, folders): return self.root.joinpath(TOP, *map(safe_name, folders))
+    def _about(self, p):
+        s = p.stat(); id = p.relative_to(self.root).as_posix()
+        return {"type": "file", "id": id, "name": p.name, "size": s.st_size, "sha1": sha1(p.read_bytes()), "etag": str(s.st_mtime_ns), "modified_at": str(s.st_mtime_ns), "parent": {"id": id.rpartition("/")[0]}}
 
     def upload(self, folders, name, data: bytes, kind="image/jpeg") -> str:
-        p = self._dir(folders) / safe_name(name)
+        self._do("upload"); d = self._path(folders); d.mkdir(parents=True, exist_ok=True); p = d / safe_name(name)
         if p.exists():
-            if p.read_bytes() == data: return p.name
-            raise ServiceError("name in use", 409)
+            if p.read_bytes() != data: raise ServiceError("name in use", 409)
+        else: p.write_bytes(data)
+        return p.relative_to(self.root).as_posix()
+
+    def folder(self, folders): self._do("list"); p = self._path(folders); return p.relative_to(self.root).as_posix() if p.is_dir() else None
+
+    def files(self, folders, make=False, timeout=30):
+        self._do("list"); d = self._path(folders)
+        if make: d.mkdir(parents=True, exist_ok=True)
+        return [self._about(p) for p in sorted(d.iterdir()) if p.is_file()] if d.is_dir() else []
+
+    def _find(self, id):
+        p = next((p for p in self.root.rglob("*") if p.is_file() and p.relative_to(self.root).as_posix() == id), None)      # so an ID can't lead out of the folder
+        if not p: raise ServiceError("HTTP 404: not_found", 404)
+        return p
+
+    def info(self, id): self._do("info"); return self._about(self._find(id))
+
+    def get(self, id, limit):
+        self._do("get"); b = self._find(id).read_bytes()
+        if len(b) > limit: raise ServiceError("the answer was too big", 413)
+        return b
+
+    def replace(self, file, data: bytes, kind):
+        self._do("replace"); p = self._find(file["id"])
+        if self._about(p)["etag"] != file["etag"]: raise ServiceError("HTTP 412: precondition_failed", 412)
         p.write_bytes(data)
-        return p.name                                          # names are never reused, so a name still finds a file that was moved
 
-    def count(self, folders): return sum(1 for p in self._dir(folders).iterdir() if p.is_file())
     def link(self, id): return None
-
-    def tidy(self, id, folders):
-        try:
-            d = self._dir(folders) / id; p = next(self.root.rglob(id), None)
-            if p and p != d: shutil.move(p, d)
-            return bool(p)
-        except (ServiceError, OSError): pass
-        return False
 
 
 class GatewayBox:
@@ -67,9 +91,9 @@ class GatewayBox:
 
     def ready(self): return bool(gateway.find("box"))
 
-    def _call(self, path, body=None, kind="application/json", method=None, timeout=60):
-        if isinstance(body, dict): body = json.dumps(body).encode()
-        b = gateway.request(self._base() + path, body, {"Content-Type": kind} if body is not None else {}, method, timeout)
+    def _call(self, path, body=None, headers=None, timeout=60):
+        if isinstance(body, dict): body = json.dumps(body).encode(); headers = {"Content-Type": "application/json"}
+        b = gateway.request(self._base() + path, body, headers, timeout=timeout)
         return json.loads(b) if b else {}
 
     @staticmethod
@@ -84,39 +108,75 @@ class GatewayBox:
         """The name is taken. That is fine if Box already has this very file, which happens when an answer got lost."""
         try:
             c = json.loads(e.body)["context_info"]["conflicts"]; c = c[0] if isinstance(c, list) else c
-            if c["sha1"] == hashlib.sha1(data).hexdigest(): return c["id"]
+            if c["sha1"] == sha1(data): return c["id"]
         except (ValueError, KeyError, IndexError, TypeError): pass
         raise e
 
-    def _folder(self, folders):
+    # ---- folders --------------------------------------------------------------------------------------------------
+
+    def _list(self, id, timeout=30):
+        out = []
+        while len(out) < MOST:
+            got = self._call(f"/2.0/folders/{id}/items?fields=id,type,name,size,sha1,etag&limit=1000&offset={len(out)}", timeout=timeout)
+            out += (new := got.get("entries") or [])
+            if not new or len(out) >= int(got.get("total_count") or 0): break
+        return out
+
+    def folder(self, folders, make=False, timeout=30):
+        """The ID of a folder, or None if it isn't there. With make, it is made."""
         parent, path = "0", ()
         for name in (TOP, *folders):
             path += (safe_name(name),)
             if path not in self.ids:
-                try: self.ids[path] = self._call("/2.0/folders", {"name": path[-1], "parent": {"id": parent}})["id"]
-                except ServiceError as e:
-                    if e.status != 409: raise
-                    self.ids[path] = self._clash(e)
+                id = next((i["id"] for i in self._list(parent, timeout) if i.get("type") == "folder" and i["name"].casefold() == path[-1].casefold()), None)
+                if not id and not make: return None
+                if not id:
+                    try: id = self._call("/2.0/folders", {"name": path[-1], "parent": {"id": parent}}, timeout=timeout)["id"]
+                    except ServiceError as e:
+                        if e.status != 409: raise
+                        id = self._clash(e)
+                self.ids[path] = id
             parent = self.ids[path]
         return parent
 
+    def _twice(self, work):
+        """Folder IDs are remembered. If someone moved or deleted the folder, forget them and try once more."""
+        try: return work()
+        except ServiceError as e:
+            if e.status != 404: raise
+            self.ids.clear(); return work()
+
+    def files(self, folders, make=False, timeout=30):
+        """The files in one folder: id, name, size, sha1 and etag."""
+        def work(): id = self.folder(folders, make, timeout); return [i for i in self._list(id, timeout) if i.get("type") == "file"] if id else []
+        return self._twice(work)
+
+    # ---- files ----------------------------------------------------------------------------------------------------
+
+    def _send(self, path, about, data, kind, headers=None):
+        edge = "shoebox" + secrets.token_hex(16)
+        # Box needs "attributes" to come before the file.
+        body = (f'--{edge}\r\nContent-Disposition: form-data; name="attributes"\r\n\r\n{json.dumps(about)}\r\n--{edge}\r\nContent-Disposition: form-data; name="file"; filename="upload"\r\n'
+                f"Content-Type: {kind}\r\n\r\n").encode() + data + f"\r\n--{edge}--\r\n".encode()
+        return self._call(path, body, {"Content-Type": f"multipart/form-data; boundary={edge}", **(headers or {})}, timeout=120)["entries"][0]["id"]
+
     def upload(self, folders, name, data: bytes, kind="image/jpeg") -> str:
-        for again in (True, False):
-            about = json.dumps({"name": safe_name(name), "parent": {"id": self._folder(folders)}})
-            edge = "shoebox" + secrets.token_hex(16)
-            # Box needs "attributes" to come before the file.
-            body = (f'--{edge}\r\nContent-Disposition: form-data; name="attributes"\r\n\r\n{about}\r\n--{edge}\r\nContent-Disposition: form-data; name="file"; filename="upload"\r\n'
-                    f"Content-Type: {kind}\r\n\r\n").encode() + data + f"\r\n--{edge}--\r\n".encode()
-            try: return self._call("/upload/files/content", body, f"multipart/form-data; boundary={edge}", timeout=120)["entries"][0]["id"]
-            except ServiceError as e:
-                if e.status == 409: return self._same(e, data)
-                if e.status != 404 or not again: raise
-                self.ids.clear()                                # someone moved or deleted the folder, so make it again
+        def work(): return self._send("/upload/files/content", {"name": safe_name(name), "parent": {"id": self.folder(folders, make=True)}}, data, kind)
+        try: return self._twice(work)
+        except ServiceError as e:
+            if e.status == 409: return self._same(e, data)
+            raise
 
-    def count(self, folders): return int(self._call(f"/2.0/folders/{self._folder(folders)}/items?limit=1&fields=id")["total_count"])
+    @staticmethod
+    def _id(id):
+        if not re.fullmatch(r"[A-Za-z0-9]{1,30}", str(id)): raise ServiceError("that isn't a Box file", 404)      # it becomes part of an address
+        return id
+
+    def info(self, id): return self._call(f"/2.0/files/{self._id(id)}", timeout=30)
+    def get(self, id, limit): return gateway.request(f"{self._base()}/2.0/files/{self._id(id)}/content", timeout=60, limit=limit)
+
+    def replace(self, file, data: bytes, kind):
+        """New contents for a file, as it was when `file` was read. If-Match makes Box refuse (412) when someone changed it since."""
+        self._send(f"/upload/files/{self._id(file['id'])}/content", {"name": file["name"]}, data, kind, {"If-Match": str(file["etag"])})
+
     def link(self, id): return f"https://app.box.com/file/{id}" if id else None
-
-    def tidy(self, id, folders):
-        try: self._call(f"/2.0/files/{id}", {"parent": {"id": self._folder(folders)}}, method="PUT"); return True
-        except (ServiceError, KeyError): return False
-

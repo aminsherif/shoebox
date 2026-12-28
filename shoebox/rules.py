@@ -44,3 +44,23 @@ def question(facts, lo, hi):
     """Questions that could split a range in two, best first."""
     order = sorted((f for f in facts if lo < f["year"] < hi), key=lambda f: (f["kind"] != "wedding", abs(f["year"] - (lo + hi) / 2)))
     return [f"Was this before or after {f['who']} got married, in {f['year']}?" if f["kind"] == "wedding" else f"Was {f['who']} born yet? That was in {f['year']}." for f in order]
+
+
+def again(old, new, look, now, guess, people=(), caption=""):
+    """The family years changed from `old` to `new`. None if that changes nothing for a photo dated `now`. Else its years, which may be
+    the same, and why. The years are None when the change rules out its date.
+
+    If the photo only had the part of its first guess that the old years left, the new ones are tried on the whole guess, so a
+    corrected year can also widen it again."""
+    left = lambda c, r: tuple(c["narrow"] or r); run = lambda facts, r: check(facts, look, *r, people, caption)
+    start = guess if guess and guess != now and left(run(old, guess), guess) == now else now
+    was, c = run(old, start), run(new, start); fresh = [x for x in c["lines"] if x not in was["lines"]]
+    if was["lines"] == c["lines"]: return None
+    if any(x["kind"] == "clash" for x in c["lines"]):
+        names = {p.casefold() for p in people}      # a photo dated by a wedding moves along when that wedding's year is corrected
+        moved = [n for n in new if n["kind"] == "wedding" and couple(n["who"]) & names and any(o["kind"] == "wedding" and o["who"] == n["who"] and (o["year"],) * 2 == now for o in old)]
+        if WEDDING.search(caption or "") and len(moved) == 1: return (moved[0]["year"],) * 2, f"The wedding of {moved[0]['who']} is now {moved[0]['year']} in your family years."
+        return None, " ".join(x["text"] for x in c["lines"] if x["kind"] == "clash")
+    years = left(c, start); maybe = [x for x in fresh if x["kind"] == "maybe" and x["year"] >= years[0]]
+    if len(maybe) == 1: return (maybe[0]["year"],) * 2, maybe[0]["text"]
+    return years, " ".join(x["text"] for x in c["lines"] if x["kind"] == "narrow") or "Your family years no longer rule these years out."

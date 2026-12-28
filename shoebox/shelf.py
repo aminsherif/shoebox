@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from . import gateway
-from .box import FINISHED, GUESTS, OLD, TOP, GatewayBox, LocalBox, safe_name
+from .box import FINISHED, GUESTS, OLD, RAW, TOP, GatewayBox, LocalBox, safe_name, sha1
 from .db import now
 from .gateway import ServiceError
 
@@ -141,21 +141,18 @@ class Shelf:
         else: raise ServiceError("no archive is connected", 403)
         return self._keep(where, id, folders, name, len(data), hashlib.sha256(data).hexdigest())
 
-    def guests(self) -> int:
-        """How many files the guest folder holds. Tigris is counted from the catalog, so saving never lists the bucket."""
-        if self.current() == "box": return self.box.count([GUESTS])
-        if self.db.get("relist"): self.relist()
-        return self.db.one("select count(*) n from stored where archive='tigris' and folders=?", json.dumps([GUESTS]))["n"]
-
     def link(self, ref):
         where, id = split(ref); return self.box.link(id) if ref and where == "box" and self.box else None
 
-    def tidy(self, ref, folders):
-        """Move an old copy aside where that is possible. In Tigris nothing moves: the catalog knows which copy counts."""
-        where, id = split(ref)
-        if where != "box" or not self.box: return False
-        if not self.box.tidy(id, folders): return False
-        self.db.run("update stored set folders=? where ref=?", json.dumps(folders), f"box:{id}"); return True
+    def original(self):
+        """For prove.sh: the newest untouched capture in Box, as Box has it now, and what Box says to a second file with its name."""
+        r = self.db.one("select ref, name, sha from stored where archive='box' and folders=? order by at desc limit 1", json.dumps([RAW]))
+        if not r or not self.box: return None
+        id = split(r["ref"])[1]; f = self.box.info(id); data = self.box.get(id, 20_000_000)
+        if f["name"] != r["name"] or f["parent"]["id"] != self.box.folder([RAW]): raise ServiceError("the original was moved or renamed in Box, so it can't be used for this")
+        try: self.box.upload([RAW], r["name"], b"Not the photo. Box should refuse this."); second = 201
+        except ServiceError as e: second = e.status
+        return {"sha1": sha1(data), "etag": f["etag"], "modified_at": f["modified_at"], "whole": f["sha1"] == sha1(data) and hashlib.sha256(data).hexdigest() == r["sha"], "second": second}
 
     # ---- after an Undo, and before a move to Box ------------------------------------------------------------------
 
@@ -178,7 +175,8 @@ class Shelf:
     # ---- Box was connected later ----------------------------------------------------------------------------------
 
     def to_copy(self):
-        return self.db.all("select * from stored t where archive='tigris' and not exists(select 1 from stored b where b.archive='box' and b.name=t.name) order by at, name")
+        """Visitors' photos from before stay where they are: nothing of theirs goes to Box."""
+        return self.db.all("select * from stored t where archive='tigris' and folders not like ? and not exists(select 1 from stored b where b.archive='box' and b.name=t.name) order by at, name", f'["{GUESTS}"%')
 
     def copy_to_box(self, stop=lambda: False):
         """Copy what went to Tigris into Box, one file at a time. Safe to stop and to run again. Returns how many are left."""

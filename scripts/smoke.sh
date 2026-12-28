@@ -53,7 +53,7 @@ if [[ $R == *'"mode":"fork"'* ]]; then
     if [[ $F == *'"match"'* && ! $F =~ \"match\":\ *\"connected\" ]]; then ok "the copy is told it may not use $K"; else bad "the copy may be able to use $K. Fix the connector: Name Prefix $BASE, no labels, not all sprites"; FAILED=1; REVIEW_MODE=readonly; fi
     M=$(on "$MAIN" sprite-env connectors find $K 2>/dev/null || true); [[ $M =~ \"match\":\ *\"connected\" ]] || continue
     GW=$(echo "$M" | field gateway_base_url); [ -n "$GW" ] || continue
-    CONNECTED=1; WHAT=2.0/folders/0
+    CONNECTED=1; WHAT=2.0/folders/0/items
     if [ $K = tigris ]; then WHAT=$SAMPLE_FILE; [[ $WHAT == */* ]] || { echo "        nothing is stored in Tigris yet, so there is no file to try from the copy"; continue; }; fi
     C1=$(on "$MAIN" curl -s -o /dev/null -w '%{http_code}' "$GW/$WHAT" | tr -dc 0-9 || true); C2=$(on "$REVIEW" curl -s -o /dev/null -w '%{http_code}' "$GW/$WHAT" | tr -dc 0-9 || true)
     if [[ $C1 == 200 && $C2 == 4* ]]; then ok "same $K address: main gets $C1, the copy gets $C2"; else bad "same $K address: main got $C1, the copy got $C2"; FAILED=1; [[ $C2 == 2* ]] && REVIEW_MODE=readonly; fi
@@ -65,24 +65,13 @@ post /api/review/close >/dev/null || true
 [ "$REVIEW_MODE" = readonly ] && echo "        Fallback: Ask Grandma will be a page for looking only."
 
 say "3. It rewinds itself while the page reconnects"
-watch_rewind() { # boot id before. Asks the page's own question once a second and notes each answer.
-  local t0=$SECONDS down="" h; : > "$OUT/rewind.log"
-  while (( SECONDS - t0 < 240 )); do
-    h=$(curl -s -m 5 "$U/api/health" || true); echo "$((SECONDS - t0))s ${h:-no answer}" >> "$OUT/rewind.log"
-    if [[ $h != *'"ok"'* ]]; then down=1
-    elif [[ $h == *failed* ]]; then echo failed; return
-    elif [[ $h == *moved* ]]; then echo "moved $((SECONDS - t0))"; return
-    elif [[ $h != *"$1"* && $h == *'"undo":null'* ]]; then echo "back $((SECONDS - t0)) ${down:+after going quiet}"; return; fi
-    sleep 1
-  done; echo timeout
-}
 B=$(get /api/health | field boot); K=$(post /api/undo); T=$(echo "$K" | field ticket)
 [ -n "$T" ] || { bad "Undo did not start: $K"; FAILED=1; }
-W=$(watch_rewind "$B")
+W=$(watch_rewind "$B" "$OUT/rewind.log")
 if [[ $W == back* ]]; then
   ok "it rewound and came back in $W seconds" 
   S=$(get /api/state); [[ $S != *"Smoke test one"* && $S == *'"owner":true'* ]] && ok "the test photo is gone from the catalog and you are still signed in" || { bad "the test photo is still there"; UNDO_MODE=fork; FAILED=1; }
-  need "$(post /api/undo/finish "{\"ticket\":\"$T\"}")" set_aside "the archive copies were dealt with" || true
+  need "$(post /api/undo/finish "{\"ticket\":\"$T\"}")" '"again":false' "the undo ticket was handed back" || true
 else
   bad "restoring itself did not work ($W). Details: $OUT/rewind.log"; on "$MAIN" cat "$APP/data/undo.json" 2>/dev/null | tee "$OUT/undo-error.json" || true; echo; UNDO_MODE=fork; FAILED=1
 fi
@@ -93,7 +82,7 @@ if [ "$UNDO_MODE" = fork ]; then
   if [ "$REVIEW_MODE" = readonly ] && [[ $R != *'"mode":"fork"'* ]]; then bad "forking did not work either, so Undo is not available on this account"
   else
     K=$(post /api/undo); [[ $K == *ticket* ]] || bad "it did not start: $K"
-    W=$(watch_rewind none-such); N=$(url "$OTHER")
+    W=$(watch_rewind none-such "$OUT/rewind.log"); N=$(url "$OTHER")
     if [[ $W == moved* ]]; then
       for _ in $(seq 30); do G=$(curl -s -m 20 "$N/api/health" || true); [[ $G == *main* ]] && break; sleep 2; done
       need "${G:-}" '"role":"main"' "the computer from before the batch is up at $N, and the old address sends people there" || true

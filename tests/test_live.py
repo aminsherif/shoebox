@@ -58,7 +58,7 @@ def test_rewind_restarts_and_reconnects(live):
     boot = b.go("/api/health")["boot"]; t = b.go("/api/undo", {})["ticket"]
     h = up(b, boot); assert h["undo"] is None
     assert [p["caption"] for p in b.go("/api/state")["family"]] == ["Photo 1"]            # still signed in, and only the last batch is gone
-    assert b.go("/api/undo/finish", {"ticket": t})["set_aside"] == 1
+    assert b.go("/api/undo/finish", {"ticket": t})["files"] == 1
 
 
 def test_grandmas_copy_is_a_separate_computer(live):

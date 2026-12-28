@@ -12,13 +12,15 @@ class ServiceError(Exception):
         super().__init__(message); self.status, self.body = status, body
 
 
-def request(url, body=None, headers=None, method=None, timeout=30) -> bytes:
+def request(url, body=None, headers=None, method=None, timeout=30, limit=None) -> bytes:
     q = urllib.request.Request(url, body, {"User-Agent": "shoebox/1.0", **(headers or {})}, method=method)
     try:
-        with urllib.request.urlopen(q, timeout=timeout) as r: return r.read()
+        with urllib.request.urlopen(q, timeout=timeout) as r: b = r.read(limit + 1 if limit else None)
     except urllib.error.HTTPError as e:
         b = e.read(); raise ServiceError(f"HTTP {e.code}: {b[:200].decode(errors='replace')}", e.code, b) from None
     except (urllib.error.URLError, OSError) as e: raise ServiceError(f"no answer: {getattr(e, 'reason', e)}") from None
+    if limit and len(b) > limit: raise ServiceError("the answer was too big", 413)
+    return b
 
 
 def _mine(provider: str) -> dict:

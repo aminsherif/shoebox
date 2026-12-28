@@ -10,10 +10,16 @@ const jump = () => table.scrollIntoView({ behavior: matchMedia('(prefers-reduced
 // ---- the box -----------------------------------------------------------------------------------------------------
 
 const shelf = () => S.archive.name || 'the archive';               // Box or Tigris, whichever is really in use
+let shown = null, waiting = null, edits = null;                     // the public shelf, the photos waiting in Box, and changes read from the family timeline
+const inBox = () => S.archive.name === 'Box';
 async function load() { S = await api('/api/state'); draw(); }
+async function fromBox() {                                  // once per visit. After that, only when a button is pressed
+  if (S.owner ? inBox() && !waiting : !shown) { S.owner ? waiting = await api('/api/to-date', {}).catch(e => ({ error: e.message })) : shown = await api('/api/samples').catch(() => null); draw(); }
+}
 
 function draw() {
-  const all = (S.owner ? S.family : [...S.demo, ...S.mine]).slice().sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  $('#kept').hidden = !inBox();
+  const all = (S.owner ? S.family : [...S.demo.filter(p => !shown || shown.ids.includes(p.id)), ...S.mine]).slice().sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   const ys = all.map(p => +p.taken_at.slice(0, 4));
   $('#span').textContent = ys.length ? (ys[0] === ys.at(-1) ? ys[0] : `${ys[0]}–${ys.at(-1)}`) : 'Empty'; $('#many').textContent = all.length;
   const peek = $('#peek'), three = [.08, .45, .9].map(f => all[Math.floor(f * all.length)]);      // three prints sticking out of the lid
@@ -23,6 +29,7 @@ function draw() {
   fill($('#box'), 
     h('h2', {}, S.owner ? 'In the box' : 'The sample box'),
     !S.owner && h('p.soft', { style: 'margin-top:6px' }, 'Public domain photos to look through and try. Anything you scan joins them on this device only, and leaves Shoebox after a day.', ' ', h('a', { href: '/demo/album.pdf' }, 'See them as a printed album (PDF)'), '.'),
+    !S.owner && shown && h('p.soft', { style: 'margin-top:6px' }, shown.from ? `Checked against a public shelf in Box on ${clock(shown.read_at)}. ${shown.ids.length < shown.of ? `${shown.of - shown.ids.length} of ${shown.of} didn’t match Shoebox’s own copy exactly, so ${shown.of - shown.ids.length === 1 ? 'it isn’t' : 'they aren’t'} shown.` : `All ${shown.of} match Shoebox’s own copies exactly.`}` : `The shelf in Box can’t be read right now, so these are Shoebox’s own copies.${shown.read_at ? ` Box was last read on ${clock(shown.read_at)}.` : ''}`),
     !all.length && h('div.empty', { style: 'margin-top:20px' }, 'Nothing here yet. Scan your first print above, and its decade will appear here.'),
     ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
   );
@@ -99,6 +106,8 @@ async function send(file) {
 }
 async function sample(id) { wait('Finding the edges'); try { corners({ ...await api(`/api/scan/sample/${id}`, {}), sent: `/demo/photo/${id}.jpg` }); } catch (e) { toast(e.message); start(); } }
 
+async function pickUp(f) { wait('Getting it from Box, then finding the edges'); try { corners({ ...await api('/api/to-date/open', { id: f.id }), box: f.id }); } catch (e) { toast(e.message); start(); } }
+
 function corners(scan) {
   let pts = scan.corners.map(p => [...p]), turn = 0;
   const img = h('img', { src: `/photo/${scan.id}/table.jpg`, alt: 'Your picture, with the edges of the print marked', draggable: false });
@@ -151,7 +160,7 @@ function details(scan, pts) {
   const ok = h('input', { type: 'checkbox', onchange: () => gem.disabled = !ok.checked });
   const gem = h('button.main', { disabled: !scan.sample, onclick: () => busy(gem, () => ask(true), 'Working it out') }, scan.sample ? 'When was it taken?' : 'Ask Gemini'), rough = h('button', { onclick: () => busy(rough, () => ask(false)) }, 'Guess without AI'), known = h('button.quiet', { onclick: () => { rest.hidden = false; when.el.querySelector('input').focus(); } }, 'I know the date');
   const consent = scan.sample ? h('p.soft', {}, 'This sample’s answer was saved earlier, so nothing is sent anywhere.') : h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send this photo to Google’s Gemini to date it${S.owner ? ', with the family names, captions and dates saved here' : ''}. It uses the free tier, and Google may use what is sent to improve its products.`));
-  const save = h('button.main', { onclick: () => busy(save, async () => { const p = await api(`/api/scan/${scan.id}/save`, { ...when.get(), caption: words.value, people: who.get() }); done(p); load().catch(() => { }); }, 'Writing the date into the file') }, 'Put it in the box');
+  const save = h('button.main', { onclick: () => busy(save, async () => { const p = await api(`/api/scan/${scan.id}/save`, { ...when.get(), caption: words.value, people: who.get() }); if (scan.box && waiting?.items) { waiting.waiting--; waiting.items = waiting.items.filter(f => f.id !== scan.box); } done(p); load().catch(() => { }); }, 'Writing the date into the file') }, 'Put it in the box');
   rest.append(years, when.el, rule, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save));
   put(top('When was this?', over()), h('div.two', {}, h('div.stack', {}, h('div.view', {}, pic), h('div.row', {}, rot, h('label.row', { style: 'font-weight:400' }, fade, 'Lift faded colours')), h('p.soft', {}, 'This changes colour and contrast only. It never redraws a face.')),
     h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, rough, known), answer, rest))); jump();
@@ -165,18 +174,24 @@ function closer(s, src) {                                   // the same piece Ge
 
 function done(p) {
   const [y, m, d] = p.date_from.split('-'), film = p.date_to ? p.date_from.slice(0, 4) + '-' + p.date_to.slice(2, 4) : m && d ? `${y.slice(2)} ${+m} ${+d}` : y, now = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-  const where = p.scope === 'family' ? (p.in_box ? `Filed in ${p.archive} under ${p.decade}. The untouched capture is there too.` : S.archive.name ? `It’s safe here, and waiting to go to ${S.archive.name}.` : 'It’s safe here. No archive is connected yet, so it waits.') : p.box === 'full' ? 'Yours to download. The visitors’ folder in the archive is full, so it wasn’t copied there.' : p.box === 'filed' ? `Yours to download. A copy went to the visitors’ folder in the owner’s ${p.archive}${p.archive === 'Tigris' ? ' storage' : ''}.` : 'Yours to download.';
+  const where = p.scope === 'family' ? (p.in_box ? `Filed in ${p.archive} under ${p.decade}. The untouched capture is there too.` : S.archive.name ? `It’s safe here, and waiting to go to ${S.archive.name}.` : 'It’s safe here. No archive is connected yet, so it waits.') : 'Yours to download. Shoebox doesn’t file visitors’ photos anywhere, and clears this one after a day.';
+  const next = p.scope === 'family' && waiting?.items?.find(f => !f.why);
   put(top('It’s in the box'), h('div.two', {}, h('div', {}, h('div.stamped', {}, h('img', { src: p.view, alt: p.caption || 'The finished photo' }), h('span.stamp', { ariaHidden: 'true' }, film))),
     h('div.stack', {}, h('div.was', {}, h('div', {}, h('span', {}, 'A scanning app says'), h('s', {}, now)), h('div.found', {}, cap(p.date))), h('p', {}, 'That date and your caption are now inside the file, where Windows and Google Photos look for them. The stamp is only drawn on this page.'), h('p.soft', {}, where), record(p),
-      h('div.row', {}, h('button.main', { onclick: start }, 'Scan another'), h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'))))); jump();
+      h('div.row', {}, p.scope !== 'family' && h('a.btn.main', { href: `/photo/${p.id}/download` }, 'Download your photo'), next && h('button.main', { onclick: () => pickUp(next) }, 'Next one from Box'), h(p.scope === 'family' && !next ? 'button.main' : 'button', { onclick: start }, 'Scan another'), p.scope === 'family' && h('a.btn', { href: `/photo/${p.id}/download` }, 'Download the photo'))))); jump();
 }
 
 // ---- the owner's things ------------------------------------------------------------------------------------------
 
 function visitors(el) {
-  fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div.owner.pair', {},
+  fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div', { className: shown?.timeline ? 'owner' : 'owner pair' },
     h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try her page'))),
-    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch an Undo')))));
+    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch an Undo'))), sampleTimeline()));
+}
+function sampleTimeline() {                                 // the numbers come from the real rules, on a sample that is on the page
+  const t = shown?.timeline; if (!t) return false;
+  return h('div', {}, h('h3', {}, 'One line in a file'), h('p', {}, 'The owner keeps birth and wedding years in a plain file in Box. A new line there can narrow a date. This year is made up:'), h('pre.link', {}, t.line),
+    h('p', {}, `${t.caption}. Gemini gave a range, and the new line narrows it.`), h('div.was', {}, h('div', {}, h('span', {}, 'Before'), h('s', {}, t.before)), h('div', {}, h('span', {}, 'After'), h('b.found', {}, t.after))), h('p.soft', {}, t.why), h('details', {}, h('summary', {}, 'See the whole sample file'), h('pre.link', {}, t.text)));
 }
 function undoClip() {
   const d = $('#look'), v = h('video', { src: '/static/undo.mp4', controls: true, muted: true, autoplay: true, playsInline: true, ariaLabel: 'A recording of an Undo' }); d.addEventListener('close', () => v.pause(), { once: true });
@@ -196,10 +211,17 @@ function things() {
       S.waiting > 0 && h('p.say.warn', {}, `${S.waiting} waiting to go to ${shelf()}. ${{ space: 'The free space in Tigris is nearly used up. ', requests: 'This month’s free Tigris requests are nearly used up. ' }[S.archive.name === 'Tigris' && S.archive.full] || ''}`, h('button.quiet', { onclick: async e => busy(e.target, async () => { const w = (await api('/api/archive/retry', {})).waiting; toast(!w ? 'All filed.' : S.archive.name ? `${S.archive.name} didn’t take them all. They are still safe here.` : 'No archive is connected yet. They are still safe here.'); load(); }) }, 'Try now'))),
     h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, r ? (r.mode === 'fork' ? 'She has her own copy of this computer, with no way into your archive. Nothing changes here until you say so.' : r.why) : 'Send her a link to her own copy of this computer. She can fix names and dates without touching yours.'), r && h('a.link', { href: url, target: '_blank', rel: 'noopener' }, url),
       h('div.row', {}, r && h('button', { onclick: () => navigator.clipboard.writeText(url).then(() => toast('Link copied.')) }, 'Copy link'), r?.mode === 'fork' && pull, r ? h('button.quiet', { onclick: e => { if (confirm('End the link and remove the copy? Fixes you haven’t fetched will be lost.')) busy(e.target, async () => { await api('/api/review/close', {}); await load(); }); } }, 'End the link') : grandma)),
-    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.archive ? `Saved to ${a.archive} too.` : 'The archive didn’t take it, so it’s only here.'}`)), weekly(), familyYears(), remembers()),
-    S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), S.fixes.some(f => f.review_id !== 'again') && h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, h('input', { type: 'checkbox', checked: again, onchange: e => again = e.target.checked }), h('span', {}, 'After I accept, let Gemini look again at up to three similar photos. One request, with their dates, names and captions, and no pictures. Google may use what is sent.')), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
+    h('div', {}, h('h3', {}, 'Family album'), h('label', {}, 'Title', title), h('div.row', {}, alb, a.state === 'ready' && h('a.btn', { href: '/album.pdf' }, 'Download it')), a.state === 'ready' && h('p.soft', {}, `${a.photos} photos. ${a.archive ? `Saved to ${a.archive} too.` : 'The archive didn’t take it, so it’s only here.'}`)), toDate(), weekly(), familyYears(), remembers()),
+    S.fixes.length > 0 && h('div.table', { style: 'margin-top:20px' }, h('div.top', {}, h('h2', {}, 'What your family says'), S.fixes.some(f => !['again', 'timeline'].includes(f.review_id)) && h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, h('input', { type: 'checkbox', checked: again, onchange: e => again = e.target.checked }), h('span', {}, 'After I accept, let Gemini look again at up to three similar photos. One request, with their dates, names and captions, and no pictures. Google may use what is sent.')), h('button.main', { onclick: e => decide(e.target, S.fixes.map(f => f.id), true) }, 'Accept them all')), S.fixes.map(fixRow)));
 }
 let copied = false, again = false;
+function toDate() {                                         // photos the owner dropped in Shoebox/To date. They stay there, and Shoebox remembers which are done
+  if (!inBox()) return false;
+  const w = waiting, b = h('button', { onclick: () => busy(b, async () => { waiting = await api('/api/to-date', {}); draw(); }, 'Looking in Box') }, 'Look again');
+  return h('div', {}, h('h3', {}, 'To date'), h('p', {}, 'Put photos in the folder Shoebox/To date in Box, and date them here one at a time. The originals stay in that folder, unchanged.'),
+    !w ? h('p.soft', {}, 'Looking in Box.') : w.error ? h('p.say.warn', {}, w.error) : h('p', {}, h('b', {}, w.waiting ? `${w.waiting} photo${w.waiting === 1 ? ' is' : 's are'} waiting.` : 'Nothing is waiting.'), w.waiting + w.others > w.items.length && ` Here are the first ${w.items.length}.`),
+    w?.items?.length > 0 && h('ul.clues.files', {}, w.items.map(f => h('li', {}, f.why ? [f.name, ' ', h('span.soft', {}, f.why)] : h('button.quiet', { ariaLabel: `Date ${f.name}`, onclick: () => pickUp(f) }, f.name)))), h('div.row', {}, b));
+}
 function weekly() {
   const q = S.questions, b = h('button', { disabled: !S.family.length, onclick: () => busy(b, async () => { const r = await api('/api/weekly', {}); toast(r.items.length ? `${r.items.length} question${r.items.length === 1 ? '' : 's'} ready for Grandma.` : 'Nothing left to ask. Every photo has a year, or was asked about already.'); await load(); }, 'Looking through the box') }, 'Run it now');
   return h('div', {}, h('h3', {}, 'Questions for Grandma'), h('p', {}, 'Shoebox picks up to three photos it is still unsure about: once a week if the schedule is on, or when you press the button. They come first when you next make her link. This uses no Gemini.'),
@@ -207,9 +229,16 @@ function weekly() {
 }
 function familyYears() {
   const kind = h('select', { ariaLabel: 'What happened' }, h('option', { value: 'birth' }, 'Born'), h('option', { value: 'wedding' }, 'Wedding')), who = h('input', { maxLength: 80, autocomplete: 'off' }), year = h('input', { inputMode: 'numeric', maxLength: 4, autocomplete: 'off' });
-  const change = async (url, b) => { try { await api(url, b); await load(); } catch (e) { toast(e.message); } };
+  const told = r => [r.suggested && `${r.suggested} photo${r.suggested === 1 ? ' has' : 's have'} a new suggested date, in the list below.`, r.clash && `${r.clash} photo${r.clash === 1 ? '' : 's'} no longer fit${r.clash === 1 ? 's' : ''} these years. Open ${r.clash === 1 ? 'it' : 'them'} to see why.`].filter(Boolean).join(' ');
+  const change = async (url, b) => { try { const r = await api(url, b), t = told(r); if (t) toast(t); await load(); } catch (e) { toast(e.message); } };
+  const born = c => `${c.who}, ${c.kind === 'birth' ? 'born' : 'wedding'} `, file = S.papers;
+  const sync = h('button', { onclick: () => busy(sync, async () => { const r = await api('/api/timeline/sync', {}); edits = r.token && r; toast(r.token ? 'The file in Box has changes. Look at them before you accept.' : r.state !== 'filed' ? 'Box didn’t take the file. Please try again.' : r.made ? 'Family timeline.md is now in Box, in the Shoebox folder.' : 'Nothing new in Box.'); await load(); }, 'Reading the file') }, 'Sync from Box');
+  const yes = h('button.main', { onclick: () => busy(yes, async () => { const t = edits.token; edits = null; try { const r = await api('/api/timeline/apply', { token: t }); toast(told(r) || 'Done. No photo needs a new date.'); } finally { await load(); } }, 'Applying') }, 'Accept these');
+  const box = inBox() && h('div.stack', { style: 'gap:10px' }, edits ? h('div.say.stack', { style: 'gap:8px' }, h('b', {}, 'Changed in Box'), h('ul.clues', {}, edits.changes.map(c => h('li', {}, born(c), c.was && h('del', {}, c.was), c.was && ' ', c.now ? h('b', {}, c.now) : 'taken out'))), h('div.row', {}, yes, h('button', { onclick: () => { edits = null; draw(); } }, 'Not now')))
+    : file.timeline === 'changed' ? h('p.say.warn', {}, 'Family timeline.md was changed in Box. Shoebox won’t write over it. Sync first.') : file.timeline === 'filed' ? h('p.soft', {}, 'Also in Box as Family timeline.md, where you can edit it.') : h('p.soft', {}, 'Not in Box yet. Sync puts them there.'),
+    file.timeline && !file.record && h('p.soft', {}, 'Family record.md in Box isn’t up to date. Sync tries again.'), h('div.row', {}, sync));
   return h('div', {}, h('h3', {}, 'Family years'), h('p', {}, 'Shoebox checks every date against these. They are never sent to Gemini.'), S.memory.facts.length > 0 && h('ul.clues', {}, S.memory.facts.map(f => h('li', {}, `${f.who}, ${f.kind === 'birth' ? 'born' : 'wedding'} ${f.year} `, h('button.quiet', { style: 'min-height:0;padding-block:0;margin-left:0', ariaLabel: `Remove ${f.who}, ${f.year}`, onclick: () => change(`/api/facts/${f.id}/remove`, {}) }, 'Remove')))),
-    h('form.stack', { onsubmit: e => { e.preventDefault(); change('/api/facts', { kind: kind.value, who: who.value, year: year.value }); } }, kind, h('label', {}, 'Name ', h('span.hint', {}, '(for a wedding: Sara and Abebe)'), who), h('label', {}, 'Year', year), h('div.row', {}, h('button', {}, 'Add it'))));
+    h('form.stack', { onsubmit: e => { e.preventDefault(); change('/api/facts', { kind: kind.value, who: who.value, year: year.value }); } }, kind, h('label', {}, 'Name ', h('span.hint', {}, '(for a wedding: Sara and Abebe)'), who), h('label', {}, 'Year', year), h('div.row', {}, h('button', {}, 'Add it'))), box);
 }
 function remembers() {
   const m = S.memory;
@@ -228,14 +257,14 @@ const clock = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month
 const decide = (b, ids, accept) => busy(b, async () => { const r = await api('/api/review/decide', { ids, accept, ai: again }); toast(!accept ? 'Left as it was.' : ['Done. The files have the new dates.', r.suggested && `I looked again at similar photos, and have ${r.suggested} suggestion${r.suggested === 1 ? '' : 's'} for you.`, r.note].filter(Boolean).join(' ')); await load(); });
 function fixRow(f) {
   const span = x => x.date_to ? `${x.date_from} to ${x.date_to}` : x.date_from, line = (a, b) => a === b ? null : h('div', {}, h('del', {}, a || 'nothing'), ' ', h('ins', {}, b || 'nothing'));
-  return h('div.fix', {}, h('img', { src: f.photo.thumb, alt: f.photo.caption }), h('div', {}, h('b', {}, f.review_id === 'again' ? 'Shoebox looked again' : f.who || 'A relative'), line(span(f.photo), span(f)), line(f.photo.caption, f.caption), line(f.photo.people.join(', '), f.people.join(', ')), f.note && h('p', { style: 'font-family:var(--hand)' }, '“' + f.note + '”')),
+  return h('div.fix', {}, h('img', { src: f.photo.thumb, alt: f.photo.caption }), h('div', {}, h('b', {}, f.review_id === 'again' ? 'Shoebox looked again' : f.review_id === 'timeline' ? 'Your family years changed' : f.who || 'A relative'), line(span(f.photo), span(f)), line(f.photo.caption, f.caption), line(f.photo.people.join(', '), f.people.join(', ')), f.note && h('p', { style: 'font-family:var(--hand)' }, '“' + f.note + '”')),
     h('div.row', {}, h('button.main', { onclick: e => decide(e.target, [f.id], true) }, 'Accept'), h('button', { onclick: e => decide(e.target, [f.id], false) }, 'Dismiss')));
 }
 function foot() {
   const code = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Passcode', ariaLabel: 'Owner passcode', style: 'width:220px' });
   fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is a practice run on one computer. The archive, Gemini and the Sprites are stand-ins.'),
-    S.owner ? h('div.row', {}, h('span', {}, `${S.corrections} correction${S.corrections === 1 ? '' : 's'} and ${S.names.length} name${S.names.length === 1 ? '' : 's'} remembered.`), h('button.quiet', { onclick: async () => { await api('/api/logout', {}); await load(); start(); } }, 'Sign out')) :
-      h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
+    S.owner ? h('div.row', {}, h('span', {}, `${S.corrections} correction${S.corrections === 1 ? '' : 's'} and ${S.names.length} name${S.names.length === 1 ? '' : 's'} remembered.`), h('button.quiet', { onclick: async () => { await api('/api/logout', {}); waiting = edits = null; await load(); fromBox(); start(); } }, 'Sign out')) :
+      h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); fromBox(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
 }
 
 // ---- Undo: the computer goes away and comes back -----------------------------------------------------------------
@@ -258,19 +287,19 @@ async function watch(k) {
     if (!s) { if (!quiet) { quiet = true; title.textContent = 'It has gone quiet'; say.textContent = 'That is the rewind. It will be back in a moment.'; } }
     else if (s.undo?.state === 'moved') { stop(); localStorage.removeItem(KEEP); location.href = s.undo.url + '/#undo=' + encodeURIComponent(k.ticket); return; }
     else if (s.undo?.state === 'failed') { stop(); localStorage.removeItem(KEEP); title.textContent = 'It didn’t rewind'; say.textContent = 'Nothing was lost, and your photos are as they were. You can correct them one by one, or try again.'; more.append(h('button', { onclick: () => location.reload() }, 'Go back to the box')); return; }
-    else if (s.boot !== k.boot && !s.undo) { stop(); title.textContent = 'It’s back'; say.textContent = 'Sorting out the archive copies from that batch.'; try { await load(); await comeBack(); } catch (e) { toast(e.message); } el.remove(); start(); scrollTo(0, 0); return; }
+    else if (s.boot !== k.boot && !s.undo) { stop(); title.textContent = 'It’s back'; say.textContent = 'Opening the box.'; waiting = edits = null; try { await load(); fromBox(); await comeBack(); } catch (e) { toast(e.message); } el.remove(); start(); scrollTo(0, 0); return; }
     if (Date.now() - begun > 180000 && !more.childNodes.length) { say.textContent = 'This is taking longer than it should. You can keep waiting, or reload the page.'; more.append(h('button', { onclick: () => location.reload() }, 'Reload')); }
   }
 }
 async function comeBack() {                                 // hand the ticket back, so the archive matches the rewound catalog
   const here = location.hash.match(/^#undo=(.+)$/), ticket = here ? decodeURIComponent(here[1]) : kept()?.ticket; if (!ticket || !S.owner) return;
-  try { const r = await api('/api/undo/finish', { ticket }); localStorage.removeItem(KEEP); if (here) history.replaceState(null, '', '/'); await load(); if (!r.again) toast(r.in_tigris ? 'That batch is undone. Its copies stay in Tigris, with a list of them under Undo history.' : r.files && r.set_aside < r.files ? 'That batch is undone. Box wouldn’t move some of its copies, so they are still in the decade folders.' : 'That batch is undone.'); }
+  try { const r = await api('/api/undo/finish', { ticket }); localStorage.removeItem(KEEP); if (here) history.replaceState(null, '', '/'); await load(); if (!r.again) toast(r.files ? `That batch is undone. Its copies stay in ${r.in_tigris ? 'Tigris' : 'Box'}, with a list of them under Undo history.` : 'That batch is undone.'); }
   catch (e) { if (e.status === 400) localStorage.removeItem(KEEP); throw e; }
 }
 
 (async () => {
   try {
-    await load(); start(); const k = kept();
+    await load(); start(); const k = kept(); fromBox();
     if (k && S.owner && S.boot === k.boot) await watch(k); else await comeBack();
     if (location.hash.startsWith('#undo=') && !S.owner) toast('Sign in at the bottom of the page to finish the Undo.');
   } catch (e) { put(h('p', {}, e.message), h('button', { onclick: () => location.reload() }, 'Try again')); }

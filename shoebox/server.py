@@ -19,7 +19,10 @@ from .db import Db
 from .demo import Demo
 from .gateway import ServiceError
 from .imaging import BadImage
+from .papers import Papers
 from .review import Review
+from .samples import Samples
+from .todate import ToDate
 from .undo import Undo
 
 BOOT = secrets.token_hex(6)
@@ -47,6 +50,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     db = Db(cfg.db); box = shelf.Shelf(cfg, db, box, tigris) if box or tigris else shelf.make(cfg, db); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
     archive = Archive(cfg, db, box, ai, demo)
     undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
+    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box)
     if not review.mark(): undo.boot()
     owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
     jobs = {"album": (db.get("album") if (cfg.data / "album.pdf").exists() else None) or {"state": "none"}}      # the last album is still there after a restart
@@ -102,6 +106,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def refused(e): return jsonify(error=str(e)), e.status
     @app.errorhandler(BadImage)
     def bad(e): return jsonify(error=str(e)), 400
+    @app.errorhandler(ServiceError)
+    def no_box(e): print("box:", e, flush=True); return jsonify(error="Box isn't answering right now. Nothing was changed. Please try again."), 502
     @app.errorhandler(413)
     def big(e): return jsonify(error="That file is bigger than 8 MB. Please send a smaller one."), 413
     @app.errorhandler(500)
@@ -153,6 +159,9 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     @app.get("/api/try/grandma")
     def try_grandma_photos(): return jsonify(photos=demo.for_grandma(), names=[], can_fix=True, sample=True, proof=demo.proof())
 
+    @app.get("/api/samples")
+    def public_shelf(): return jsonify(**samples.show(), timeline=demo.timeline)
+
     @app.get("/static/<path:name>")
     def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
 
@@ -203,7 +212,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
             cfg.load_platform()
             r = db.get("review")
             out.update(family=archive.cards("family"), names=archive.names(), memory=archive.memory(), questions=db.get("questions"), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
-                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode())
+                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode(), papers=papers.state())
             out["archive"] = box.status()
             out["ai"]["left"] = cfg.owner_ai_per_day - db.used("ai-owner", "")
         return jsonify(out)
@@ -265,24 +274,45 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def save(id):
         p = mine(id); b = body()
         if p["scope"] == "family": undo.ensure()
-        return jsonify(archive.card(archive.save(id, b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])))
+        p = archive.save(id, b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])
+        if p["scope"] == "family": papers.record()
+        return jsonify(archive.card(p))
 
     @app.post("/api/photo/<id>/edit")
     def edit(id):
         p = mine(id); b = body()
         if p["scope"] == "family": undo.ensure()
-        return jsonify(archive.card(archive.edit(id, b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])))
+        p = archive.edit(id, b.get("date_from"), b.get("date_to"), b.get("caption"), b.get("people") or [])
+        if p["scope"] == "family": papers.record()
+        return jsonify(archive.card(p))
 
     @app.get("/api/photo/<id>/history")
     def history(id): mine(id); return jsonify(archive.history(id))
 
     @app.post("/api/archive/retry")
     @owner_only
-    def retry(): return jsonify(waiting=archive.file_waiting())
+    def retry(): n = archive.file_waiting(); papers.push(); papers.record(); return jsonify(waiting=n, papers=papers.state())
 
     @app.get("/api/archive")
     @owner_only
     def archive_state(): return jsonify(box.status())
+
+    @app.post("/api/archive/original")
+    @owner_only
+    def archive_original():
+        """For prove.sh. It reads one untouched capture in Box, and tries to add a second file with its name, which Box refuses."""
+        return jsonify(original=box.original())
+
+    # ---- photos waiting in Box ------------------------------------------------------------------------------------
+
+    @app.post("/api/to-date")
+    @owner_only
+    def to_date(): return jsonify(todate.look())
+
+    @app.post("/api/to-date/open")
+    @owner_only
+    def to_date_open():
+        f, data = todate.open(body().get("id")); r = new_scan(data); todate.opened(r["id"], f); return jsonify(r)
 
     def copy_job():
         try:
@@ -316,7 +346,10 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     @app.post("/api/undo/finish")
     @owner_only
-    def undo_finish(): return jsonify(undo.finish(body().get("ticket", "")))
+    def undo_finish():
+        r = undo.finish(body().get("ticket", ""))
+        if not r["again"]: papers.record(again=True)
+        return jsonify(r)
 
     # ---- Ask Grandma ----------------------------------------------------------------------------------------------
 
@@ -338,18 +371,32 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         b = body(); ids = [i for i in b.get("ids", []) if isinstance(i, int)]
         if b.get("accept") and ids: undo.ensure()
         with machine.held():
-            done, before = review.decide(ids, bool(b.get("accept")))
+            done, before = review.decide(ids, bool(b.get("accept"))); papers.record()
             return jsonify(done=done, **(archive.look_again(before, b.get("ai") is True) if before else {"suggested": 0, "note": None}))
 
     # ---- what it remembers, and the weekly check ------------------------------------------------------------------
 
+    def years(change):
+        """Change the family's years, bring the file in Box up to date, and run the rules again. No Gemini."""
+        old = archive.facts(); change()
+        if archive.facts() == old: return jsonify(facts=old, suggested=0, clash=0)
+        papers.push(); again = archive.years_changed(old); papers.record(); return jsonify(facts=archive.facts(), papers=papers.state(), **again)
+
     @app.post("/api/facts")
     @owner_only
-    def fact_add(): b = body(); archive.add_fact(b.get("kind"), b.get("who"), b.get("year")); return jsonify(facts=archive.facts())
+    def fact_add(): b = body(); return years(lambda: archive.add_fact(b.get("kind"), b.get("who"), b.get("year")))
 
     @app.post("/api/facts/<int:id>/remove")
     @owner_only
-    def fact_remove(id): db.run("delete from facts where id=?", id); return jsonify(facts=archive.facts())
+    def fact_remove(id): return years(lambda: db.run("delete from facts where id=?", id))
+
+    @app.post("/api/timeline/sync")
+    @owner_only
+    def timeline_sync(): r = papers.sync(); papers.record(); return jsonify(r)
+
+    @app.post("/api/timeline/apply")
+    @owner_only
+    def timeline_apply(): b = body(); return years(lambda: papers.apply(b.get("token")))
 
     @app.post("/api/weekly")
     def weekly():

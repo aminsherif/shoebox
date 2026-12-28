@@ -16,6 +16,8 @@ from .gateway import ServiceError, request
 from .metadata import DateError, clean, taken_at
 from .sprite import SpriteError
 
+OWN = {"again": "Looked at again", "timeline": "The family years changed"}      # Shoebox's own suggestions, and what the history says when one is accepted
+
 
 class Review:
     def __init__(self, cfg, db, sprite, archive, undo):
@@ -125,8 +127,8 @@ class Review:
         out = []
         for f in self.db.all("select f.* from fixes f join photos p on p.id=f.photo_id where f.status=? order by f.id", status):
             p = self.archive.card(self.archive.photo(f["photo_id"])); f["people"] = json.loads(f["people"])
-            if f["review_id"] == "again":                          # only the years are a suggestion, and only while the photo is unsure
-                if not p["date_to"]: continue
+            if f["review_id"] in OWN:                              # only the years are a suggestion, and after a look again only while the photo is unsure
+                if f["review_id"] == "again" and not p["date_to"]: continue
                 f["caption"], f["people"] = p["caption"], p["people"]
             f["photo"] = p; f["changed"] = [k for k in ("date_from", "date_to", "caption", "people") if f[k] != p[k]]
             out.append(f)
@@ -138,9 +140,9 @@ class Review:
         for id in ids[:200]:
             f = self.db.one("select * from fixes where id=? and status='new'", id)
             if not f: continue
-            again = f["review_id"] == "again"; p = self.archive.photo(f["photo_id"])
-            if accept and again and p["date_to"]: self.archive.edit(p["id"], f["date_from"], f["date_to"], p["caption"], json.loads(p["people"]), why="Looked at again")
-            elif accept and not again: before.append(p); self.archive.edit(p["id"], f["date_from"], f["date_to"], f["caption"], json.loads(f["people"]), why=f"Fixed by {f['who'] or 'a relative'}")
+            own = OWN.get(f["review_id"]); p = self.archive.photo(f["photo_id"])
+            if accept and own and (p["date_to"] or f["review_id"] == "timeline"): self.archive.edit(p["id"], f["date_from"], f["date_to"], p["caption"], json.loads(p["people"]), why=own)
+            elif accept and not own: before.append(p); self.archive.edit(p["id"], f["date_from"], f["date_to"], f["caption"], json.loads(f["people"]), why=f"Fixed by {f['who'] or 'a relative'}")
             self.db.update("fixes", id, status="accepted" if accept else "dismissed"); n += 1
         return n, before
 

@@ -42,7 +42,6 @@ class Config:
     owner_ai_per_day: int = 200
     guest_scans_per_visitor: int = 12
     guest_scans_per_day: int = 150
-    guest_box_files: int = 60                 # the guest folder in the archive stops growing here
     tigris_bucket: str = ""                   # the private bucket used when Box isn't connected. deploy.sh sets it
     tigris_max_bytes: int = 4_000_000_000     # the free tier is 5 GB
     tigris_max_calls: int = 8000              # writes and lists a month. The free tier is 10,000

@@ -1,5 +1,6 @@
 """The real Box, Gemini and Sprite code, against small pretend servers that answer the way the docs describe."""
 import base64
+import hashlib
 import json
 import re
 import threading
@@ -26,19 +27,34 @@ class Fake:
 
 
 class FakeBox(Fake):
-    def __init__(self): super().__init__(); self.folders = {("0", "Shoebox"): "77"}; self.files = {}; self.lost = False
+    """Answers as the connector did on the live Sprite: list, add, read and replace work, and everything else is refused."""
+    def __init__(self): super().__init__(); self.folders = {("0", "Shoebox"): "77"}; self.files = {}; self.lost = False; self.page = 1000
+    def about(self, id): f = self.files[id]; return {"type": "file", "id": id, "name": f["name"], "size": len(f["data"]), "sha1": hashlib.sha1(f["data"]).hexdigest(), "etag": str(f["etag"]), "modified_at": "2026-12-28", "parent": {"id": f["parent"]}}
+    def named(self, name): return next((i for i, f in self.files.items() if f["name"] == name), None)
     def reply(self, m, path, b):
-        if path == "/2.0/folders":
+        path, _, q = path.partition("?")
+        if m == "POST" and path == "/2.0/folders":
             j = json.loads(b); k = (j["parent"]["id"], j["name"])
             if k in self.folders: return 409, {"context_info": {"conflicts": [{"id": self.folders[k]}]}}
             self.folders[k] = str(100 + len(self.folders)); return 201, {"id": self.folders[k]}
-        if path == "/upload/files/content":
-            if self.lost: self.lost = False; return 404, {"code": "not_found"}
-            about = json.loads(re.search(rb'name="attributes"\r\n\r\n(.*?)\r\n--', b, re.S)[1]); self.files[about["name"]] = about["parent"]["id"]
-            assert b.index(b'"attributes"') < b.index(b'name="file"'); return 201, {"entries": [{"id": "f" + str(len(self.files))}]}
-        if "/items?" in path: return 200, {"total_count": 5, "entries": []}
-        if m == "PUT": return 403, {"code": "forbidden"}
-        return 404, {}
+        if m == "POST" and path.startswith("/upload/files/"):
+            about, data = json.loads(re.search(rb'name="attributes"\r\n\r\n(.*?)\r\n--', b, re.S)[1]), re.search(rb'name="file".*?\r\n\r\n(.*)\r\n--shoebox', b, re.S)[1]
+            assert b.index(b'"attributes"') < b.index(b'name="file"')
+            if path == "/upload/files/content":
+                if self.lost: self.lost = False; return 404, {"code": "not_found"}
+                for i, f in self.files.items():
+                    if (f["name"], f["parent"]) == (about["name"], about["parent"]["id"]): return 409, {"code": "item_name_in_use", "context_info": {"conflicts": self.about(i)}}
+                id = f"f{len(self.files) + 1}"; self.files[id] = {"name": about["name"], "parent": about["parent"]["id"], "data": data, "etag": 0}; return 201, {"entries": [self.about(id)]}
+            id = path.split("/")[3]; f = self.files[id]
+            if self.seen[-1][2].get("If-Match") != str(f["etag"]): return 412, {"code": "precondition_failed"}
+            f.update(data=data, etag=f["etag"] + 1); return 201, {"entries": [self.about(id)]}
+        if m == "GET" and path.endswith("/items"):
+            id = path.split("/")[3]; n = int(dict(x.split("=") for x in q.split("&")).get("offset", 0)); got = [{"type": "folder", "id": i, "name": k[1]} for k, i in self.folders.items() if k[0] == id] + [self.about(i) for i, f in self.files.items() if f["parent"] == id]
+            return (200, {"total_count": len(got), "entries": got[n:n + self.page]}) if id == "0" or id in self.folders.values() else (404, {})
+        if m == "GET" and path.startswith("/2.0/files/"):
+            id = path.split("/")[3]
+            return (404, {}) if id not in self.files else (200, self.files[id]["data"]) if path.endswith("/content") else (200, self.about(id))
+        return 403, {"error": "endpoint is not supported by the Box connector"}
 
 
 @pytest.fixture
@@ -49,11 +65,27 @@ def realbox(monkeypatch):
 def test_box(realbox):
     f, b = realbox
     assert b.upload(["Finished", "1980s"], "a/b:c.jpg", b"\xff\xd8\r\n--x\r\nbytes") == "f1"
-    assert "abc.jpg" in f.files and f.folders[("77", "Finished")] and b"\xff\xd8\r\n--x\r\nbytes" in f.seen[-1][3]
+    assert f.files["f1"]["name"] == "abc.jpg" and f.folders[("77", "Finished")] and b"\xff\xd8\r\n--x\r\nbytes" in f.seen[-1][3]
     n = len(f.seen); b.upload(["Finished", "1980s"], "d.jpg", b"x"); assert len(f.seen) == n + 1       # folder ids are remembered
-    f.lost = True; b.upload(["Finished", "1980s"], "e.jpg", b"x"); assert "e.jpg" in f.files           # a folder that went missing is made again
-    assert b.count(["Guest scans"]) == 5 and b.tidy("f1", ["Earlier copies"]) is False                 # a free account may refuse to move
-    assert not any("Authorization" in h or m == "DELETE" for m, _, h, _ in f.seen)
+    f.lost = True; b.upload(["Finished", "1980s"], "e.jpg", b"x"); assert f.named("e.jpg")             # a folder that went missing is made again
+    assert b.upload(["Finished", "1980s"], "d.jpg", b"x") == f.named("d.jpg")                           # the very same file again is fine
+    with pytest.raises(gateway.ServiceError) as e: b.upload(["Finished", "1980s"], "d.jpg", b"other")
+    assert e.value.status == 409 and not any("Authorization" in h or m not in ("GET", "POST") for m, _, h, _ in f.seen)      # it never asks for what the connector refuses
+
+
+def test_box_reads_and_replaces(realbox):
+    f, b = realbox; assert b.files(["To date"]) == [] and ("77", "To date") not in f.folders            # looking makes nothing
+    assert b.files(["To date"], make=True) == [] and f.folders[("77", "To date")]
+    f.page = 2; ids = [b.upload(["To date"], f"{n}.jpg", b"%d" % n) for n in range(5)]
+    assert [x["id"] for x in b.files(["To date"])] == ids and b.info(ids[1])["parent"]["id"] == b.folder(["To date"]) and b.get(ids[1], 1) == b"1"
+    old = b.info(ids[2]); b.replace(old, b"new\r\nwords", "text/markdown"); assert b.get(ids[2], 99) == b"new\r\nwords" and len(f.files) == 5
+    with pytest.raises(gateway.ServiceError) as e: b.replace(old, b"late", "text/markdown")             # someone changed it in between
+    assert e.value.status == 412 and f.files[ids[2]]["data"] == b"new\r\nwords"
+    with pytest.raises(gateway.ServiceError, match="too big"): b.get(ids[2], 5)
+    n = len(f.seen)
+    for bad in ("../../folders/0", "1/content?x=", "", "a b"):
+        with pytest.raises(gateway.ServiceError): b.info(bad)
+    assert len(f.seen) == n                                                                             # a strange ID never becomes an address
 
 
 def test_box_is_refused_on_a_copy(monkeypatch):

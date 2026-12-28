@@ -73,7 +73,7 @@ def test_everything_moves_to_box_later(kit):
     assert kit.copy()["to_copy"] == 0 and kit.keys() == had                                            # and Tigris keeps its own
     got = kit.files(); assert {k.rsplit("/", 1)[-1]: (kit.box.root / "Shoebox" / k).read_bytes() for k in got} == raw
     assert sorted(x for x in had if not x.startswith("Finished/1980s")) == sorted(x for x in got if not x.startswith("Earlier copies")) and sum(x.startswith("Earlier copies") for x in got) == 1
-    rows = kit.db.all("select box_raw, box_finished from photos"); assert all(v.startswith("box:") for r in rows for v in r.values() if v) and all(r["box_finished"] for r in rows) and len(rows) == 3
+    rows = kit.db.all("select box_raw, box_finished from photos"); assert all(v.startswith("box:") for r in rows for v in r.values() if v) and sum(bool(r["box_finished"]) for r in rows) == 2 and len(rows) == 3      # the third is a visitor's
     n = len(got); assert kit.copy()["to_copy"] == 0 and len(kit.files()) == n                           # doing it again changes nothing
     assert kit.add(kit.owner, 4)["archive"] == "Box" and kit.keys() == had
 
@@ -100,7 +100,7 @@ def test_a_damaged_copy_is_not_passed_on(kit):
 def test_undo_with_tigris(kit):
     kit.add(kit.owner, 1); kit.post(kit.owner, "/api/session/end"); kit.add(kit.owner, 2, date="1975"); before = kit.shelf.used()["calls"]
     t = kit.rewind(); r = kit.post(kit.owner, "/api/undo/finish", ticket=t["ticket"]).json
-    assert r["in_tigris"] == 1 and r["set_aside"] == 0 and len(kit.owner.get("/api/state").json["family"]) == 1
+    assert r["in_tigris"] == 1 and len(kit.owner.get("/api/state").json["family"]) == 1
     assert kit.shelf.used()["calls"] >= before and any(k.startswith("Undo history/undo_") for k in kit.keys())      # the month's count doesn't rewind
     assert kit.db.get("relist") is True and "list" not in kit.tigris.log
     kit.connect_box(); assert kit.owner.get("/api/state").json["archive"]["check"] is True
@@ -108,9 +108,11 @@ def test_undo_with_tigris(kit):
     assert [f for f in kit.files() if f.startswith("Earlier copies/1975")] and kit.owner.get("/api/state").json["archive"]["check"] is False
 
 
-def test_the_guest_folder_is_capped_without_listing(tmp_path):
-    kit = Both(tmp_path, guest_box_files=2); r = [kit.add(kit.guest, n)["box"] for n in (1, 2, 3)]
-    assert r[:2] == ["filed", "filed"] and r[2] == "full" and "list" not in kit.tigris.log and all(k.startswith("Guest scans/") for k in kit.keys())
+def test_visitors_photos_go_to_neither_archive(kit):
+    kit.add(kit.guest, 1); assert not kit.keys() and not kit.files()
+    kit.shelf.upload(["Guest scans"], "old.jpg", b"from before"); kit.add(kit.owner, 2); kit.connect_box(); kit.add(kit.guest, 3)
+    assert kit.owner.get("/api/archive").json["to_copy"] == 2 and kit.copy()["to_copy"] == 0 and len(kit.keys()) == 3      # nor does an old one move to Box later
+    assert not any("Guest" in f for f in kit.files())
 
 
 @pytest.mark.parametrize("over,word", [({"tigris_max_calls": 3}, "requests"), ({"tigris_max_bytes": 200_000}, "space")])
@@ -162,12 +164,12 @@ def test_real_tigris_calls(gw):
     for n in "abcd": gw.shelf.upload(["Raw captures"], n, b"1")
     gw.shelf.db.run("delete from stored"); assert gw.shelf.relist() and gw.shelf.db.one("select count(*) n from stored")["n"] == 5      # three pages
     assert not any("Authorization" in h or m in ("DELETE", "POST") for m, _, h, _ in gw.seen)
-    assert gw.shelf.link(ref) is None and gw.shelf.tidy(ref, ["Earlier copies"]) is False
+    assert gw.shelf.link(ref) is None
 
 
 def test_real_move_to_box(gw):
     gw.shelf.upload(["Albums"], "a.pdf", b"%PDF", "application/pdf"); gw.on["box"] = gw.box.url
-    assert gw.shelf.copy_to_box() == 0 and "a.pdf" in gw.box.files and gw.shelf.db.one("select ref from stored where archive='box'")["ref"] == "box:f1" and gw.shelf.link("box:f1") == "https://app.box.com/file/f1"
+    assert gw.shelf.copy_to_box() == 0 and gw.box.named("a.pdf") and gw.shelf.db.one("select ref from stored where archive='box'")["ref"] == "box:f1" and gw.shelf.link("box:f1") == "https://app.box.com/file/f1"
 
 
 def test_box_already_has_the_file(monkeypatch):

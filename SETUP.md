@@ -17,7 +17,8 @@ git clone https://github.com/aminsherif/shoebox && cd shoebox
 
 ## 2. Set up Tigris
 
-Tigris holds the private archive when Box isn't connected. Do this once.
+Tigris holds the private archive when Box isn't connected. Do this once. If you already have it, **leave it in place**: files from
+before Box are still there, and the safety proof uses one.
 
 *Make the bucket*
 
@@ -55,7 +56,22 @@ Tigris holds the private archive when Box isn't connected. Do this once.
 Grandma's copy is called `grandma-review` and has the same label as the main Sprite, so a label or "Allow all sprites" would let
 it in. Without Gemini, the samples and the rough guesses still work.
 
-## 4. Deploy
+## 4. Set up Box
+
+Shoebox keeps the family's photos in Box whenever it is connected. The connector can reach the **whole Box account**, so use one that
+holds nothing but Shoebox. A free one is enough.
+
+1. In the Fly.io dashboard choose your organization, then **Sprites**, **Connectors**, **Add connector**, **Box**, and sign in to Box.
+2. Open the connector's access settings. Turn **Allow all sprites** off, set **Name Prefix** to exactly `shoebox-main`, leave
+   **Sprite Labels** empty, and save.
+
+If there were files in Tigris already, open the page and sign in once Box is connected. Shoebox copies the family's files into the same
+folders in Box and shows how many are left. If it stops, open the page again and it goes on from there. Nothing is removed from Tigris.
+Visitors' old scans are not copied.
+
+If Box is connected but not answering, photos wait for Box. They don't go to Tigris instead.
+
+## 5. Deploy
 
 The bucket's name is not a secret. The script remembers it, so later a plain `bash scripts/deploy.sh` is enough.
 
@@ -65,14 +81,15 @@ SHOEBOX_BUCKET=your-bucket-name bash scripts/deploy.sh
 ```
 
 The script makes the Sprite if it isn't there, copies the code, sets a spend limit and starts it. The first time, it prints the
-owner's passcode once, so save it. Step 6 of its output should say "Tigris is connected and the bucket … answers". Later deploys
+owner's passcode once, so save it. Step 6 of its output should say "Box is connected, so Shoebox will use Box". Later deploys
 keep the same passcode. For a new one: `SHOEBOX_NEW_PASSCODE=1 bash scripts/deploy.sh`
 
 After a deploy that changes the program, batches from before it can no longer be undone.
 
-## 5. Smoke test
+## 6. Smoke test
 
-This takes a few minutes. It scans one test photo and undoes it. The test files stay in the bucket.
+This takes a few minutes. It scans one test photo and undoes it. The test photo's two files stay in Box, under `Raw captures` and
+`Finished/1930s`, and an undo note under `Undo history`. Delete them in Box if you like.
 
 ```bash
 bash scripts/smoke.sh
@@ -80,20 +97,46 @@ bash scripts/smoke.sh
 
 Look for these lines:
 
-- `Tigris took the raw capture and the finished copy`
-- `a stranger gets 403 from …` (any 4xx number is fine: the bucket is private)
-- `the copy is told it may not use tigris`
-- `same tigris address: main gets 200, the copy gets 403`
+- `Box took the raw capture and the finished copy`
+- `the copy is told it may not use box`, and the same for `tigris`
+- `same box address: main gets 200, the copy gets 403`
 - `Everything passed.`
 
 If something fails, the details are in the `smoke-output` folder.
 
 Photos scanned while nothing was connected are still waiting. Sign in and press **Try now** to send them.
 
-## 6. Safety proof
+## 7. Use Box
 
-Run it after deploying. It needs at least one saved family photo, because it makes Grandma's copy if there isn't one. It uses
-her copy if there is one and leaves it alone, or makes one and removes it. It asks for the owner's passcode and changes no photo.
+*Put up the public shelf, once*
+
+```bash
+bash scripts/samples.sh
+```
+
+It uploads the 12 samples to `Shoebox/Public samples` and should end with "12 of 12 samples are in Box and match the copies here".
+Running it again uploads nothing twice. Put nothing else in that folder. Visitors would never see it, but it doesn't belong there. The
+page looks at the shelf again after at most ten minutes.
+
+*Start the family timeline*
+
+Sign in and press **Sync from Box** under "Family years". That makes `Family timeline.md` and `Family record.md` in the Shoebox folder.
+To change a year, edit the timeline in Box and keep its shape: one `- Name: year` on a line, under `## Births` or `## Weddings`. Then
+press **Sync from Box** again, look at the changes and accept them. New dates it suggests are in the list below, for you to accept or
+dismiss. If the page says the file was changed in Box, sync before you change years in Shoebox, or those wait. Don't write in
+`Family record.md`: Shoebox replaces it.
+
+*Date photos from Box*
+
+Put JPEG, PNG or WebP photos of up to 8 MB in `Shoebox/To date`. The page makes the folder when you sign in. It looks there when you open
+it and when you press **Look again**, and never by itself. Shoebox can't move them out afterwards, so it remembers which are done. You can
+delete those in Box. HEIC photos from an iPhone have to be exported as JPEG first.
+
+## 8. Safety proof
+
+Run it after deploying. It needs at least one family photo saved since Box was connected. Press **Finish it** on the page first if a batch
+is open. It asks for the owner's passcode and changes no photo. It opens an empty batch and undoes it, so the site restarts once. It uses
+Grandma's copy if there is one and leaves it alone, or makes one and removes it.
 
 ```bash
 bash scripts/prove.sh
@@ -101,11 +144,12 @@ git add demo/safety-proof.log demo/safety-proof.json && git commit -m "Safety pr
 bash scripts/deploy.sh       # shows the result on the sample of Grandma's page
 ```
 
-The log leaves out the bucket's name, stored files, connector IDs and her private link. It is saved also when something fails,
+It shows that Gemini, Tigris and Box refuse her copy, that an untouched original in Box is the same after an Undo, and that Box refuses a
+second file with the same name (409). The log leaves out the bucket's name, stored files, connector IDs and her private link. It is saved also when something fails,
 but the page only shows a pass. Then check each connector's settings by eye once more, as in "Set up Tigris", point 10, for
-Gemini as well as Tigris.
+Gemini and Box as well as Tigris.
 
-## 7. The weekly check (optional)
+## 9. The weekly check (optional)
 
 It wakes the Sprite on Sundays, prepares up to three questions for Grandma, and lets it fall asleep again. The **Run it now**
 button on the page works without it. It needs a Sprites API token with full rights, since Fly.io refuses restricted ones here.
@@ -118,19 +162,6 @@ bash scripts/weekly.sh status     # and "off" to remove it
 
 Fly.io may copy a schedule along with a Sprite. On Grandma's copy the command stops at once, and the copy's server refuses it
 too, but the copy would still wake for a moment each week. End her link when she is done.
-
-## 8. Box (optional)
-
-Connect Box in the same place, with the same Name Prefix `shoebox-main`. **Leave the Tigris connector in place.** Then open the
-page and sign in.
-
-- New files go to Box from then on.
-- Shoebox copies everything from Tigris into the same folders in Box and shows how many are left. If it stops, open the page
-  again and it goes on from there.
-- A photo gets its Box link only once its file is really in Box. Until then Shoebox still remembers where it is in Tigris.
-- Nothing is removed from Tigris. Once the page says "Everything in Tigris is now in Box too", keeping it is up to you.
-
-If Box is connected but not answering, photos wait for Box. They don't go to Tigris instead.
 
 ## Money
 
@@ -147,8 +178,8 @@ To raise it: `SHOEBOX_SPEND=4.50 bash scripts/deploy.sh`
 ## Staying in the Tigris free tier
 
 The free tier is 5 GB and 10,000 writes or lists a month. Shoebox stops by itself at **4 GB** and **8,000**, and the page says so.
-Photos then wait on the Sprite. One photo is two or three writes, saving never lists the bucket, and visitors can fill at most
-60 files. Undo can't turn these counts back. Shoebox only counts its own requests, so keep other things out of this account.
+Photos then wait on the Sprite. One photo is two or three writes, saving never lists the bucket, and visitors' photos don't go
+there. Undo can't turn these counts back. Shoebox only counts its own requests, so keep other things out of this account.
 
 ## If Undo had to fork
 

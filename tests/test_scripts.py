@@ -24,13 +24,14 @@ print("pretend fly:", *a)
 ENV = '''#!{py}
 import json, os, sys
 if sys.argv[1:3] == ["connectors", "find"]:
-    main = sys.argv[3] in ("{archive}", "gemini") and (os.environ.get("SPRITE") == "shoebox-main" or {leaky})
+    main = sys.argv[3] in ("{archive}".split() + ["gemini"]) and (os.environ.get("SPRITE") == "shoebox-main" or {leaky})
     print(json.dumps({{"match": "connected", "connector": {{"gateway_base_url": "http://sprite.internal/v1/gateway/" + sys.argv[3] + "/c1"}}}} if main else {{"match": "restricted"}}))
 '''
 CURL = '''#!{py}
 import json, os, pathlib, sys
 a = sys.argv[1:]; data = pathlib.Path("{data}")
-if any("sprite.internal" in x for x in a): print("200" if os.environ.get("SPRITE") == "shoebox-main" or {leaky} else "403", end=""); sys.exit()
+if any("sprite.internal" in x for x in a): print(("404" if "no-such-file" in a[-1] else "200") if os.environ.get("SPRITE") == "shoebox-main" or {leaky} else "403", end=""); sys.exit()
+if os.environ.get("NO_START") and any("/api/session/start" in x for x in a): print('{{"error":"I could not save a checkpoint"}}'); sys.exit()
 if any("example.com" in x for x in a): print("200", end=""); sys.exit()
 if any("t3." in x for x in a): print("200" if {public} else "403", end=""); sys.exit()
 try: urls = json.loads((data / "platform.json").read_text()).get("local_urls", {{}})
@@ -102,15 +103,33 @@ def test_smoke_falls_back_when_restoring_fails(live):
     assert r.returncode == 1 and modes["undo"] == "fork" and "is up at" in r.stdout and '"role":"main"' not in r.stderr, r.stdout + r.stderr
 
 
-@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "tigris"}], indirect=True)
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "box"}], indirect=True)
 @pytest.mark.parametrize("leaky,had_one", [(False, False), (False, True), (True, False)])
 def test_the_safety_proof(live, leaky, had_one):
-    b, tmp = live; b.scan(1); url = b.go("/api/review/create", {})["url"] if had_one else None; before = len(b.go("/api/state")["family"])
-    r, got, log = smoke(live, archive="tigris", leaky=leaky, script="prove.sh"); s = b.go("/api/state")
+    b, tmp = live; b.scan(1); b.go("/api/session/end", {}); old = "Shoebox/Finished/1980s/from before Box.jpg"
+    if had_one:                                                                                             # a file that went to Tigris before Box was connected
+        import sqlite3
+        with sqlite3.connect(tmp / "data/catalog.sqlite3") as c: c.execute("insert into stored values('tigris',?,'[\"Finished\", \"1980s\"]','from before Box.jpg',1,null,'2026')", ("tigris:" + old,))
+    url = b.go("/api/review/create", {})["url"] if had_one else None; had = b.go("/api/state")["family"]
+    r, got, log = smoke(live, archive="tigris box", leaky=leaky, script="prove.sh"); s = b.go("/api/state")
     assert r.returncode == int(leaky) and got["passed"] is not leaky and ("FAIL" in log) is leaky, r.stdout + r.stderr
-    assert (s["review"] or {}).get("url") == url and len(s["family"]) == before                              # her own copy is left alone, and one made for the test is gone
-    assert got["gemini"] == got["tigris"] == {"main": 200, "copy": 200 if leaky else 403} and f"gemini: the main Sprite {'got' if leaky else 'gets'} 200" in log
+    assert (s["review"] or {}).get("url") == url and s["family"] == had and s["batch"]["changes"] == 1      # her own copy is left alone, one made for the test is gone, and the last batch can still be undone
+    want = {"main": 200, "copy": 200 if leaky else 403}; assert got["gemini"] == got["box"] == want and f"box: the main Sprite {'got' if leaky else 'gets'} 200" in log
+    assert got["tigris"] == (want if had_one else {"main": 404, "copy": 404 if leaky else 403})            # with no old file there, the bucket's own "no such file" is enough
+    assert got["undo"] == {"original_unchanged": True} and got["duplicate"] == 409 and "the original in Box is unchanged" in log and "refuses a second file" in log
     for private in ("local-bucket", "/r/", "Finished", "Raw captures", "sprite.internal", "c1"): assert private not in log
+
+
+def test_the_proof_never_undoes_the_familys_own_batch(live, monkeypatch):
+    b, tmp = live; b.scan(1); b.go("/api/session/end", {}); monkeypatch.setenv("NO_START", "1")             # the checkpoint for the empty batch fails
+    r, got, log = smoke(live, archive="tigris box", script="prove.sh"); s = b.go("/api/state")
+    assert r.returncode == 1 and got["passed"] is False and "it did not start" in log and [p["caption"] for p in s["family"]] == ["Photo 1"] and not s["undone"]
+
+
+def test_the_proof_waits_for_an_open_batch(live):
+    b, tmp = live; b.scan(1)
+    with pytest.raises(FileNotFoundError): smoke(live, archive="tigris box", script="prove.sh")             # it stops before it writes anything
+    assert len(b.go("/api/state")["family"]) == 1
 
 
 def test_turning_the_weekly_check_on(tmp_path):

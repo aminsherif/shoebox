@@ -10,6 +10,10 @@ SURE = 0.62            # below this the page asks the person to drag the corners
 WORK = 900             # the long side used while looking for the print
 
 
+HEIC = ("This is a HEIC photo, the format iPhones use, and I can't open those. Open it on the phone or computer, save or export it as JPEG, "
+        "and use that copy. To avoid it next time, on the iPhone go to Settings, Camera, Formats, and choose Most Compatible.")
+
+
 class BadImage(ValueError):
     """The message is shown to the person who sent the file."""
 
@@ -17,6 +21,7 @@ class BadImage(ValueError):
 def open_image(data: bytes, max_bytes: int, max_pixels: int) -> np.ndarray:
     """Check an upload before decoding it, then return upright BGR pixels."""
     if len(data) > max_bytes: raise BadImage(f"That file is bigger than {max_bytes // (1024 * 1024)} MB. Please send a smaller one.")
+    if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"): raise BadImage(HEIC)
     try:
         im = Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP"))
         w, h = im.size

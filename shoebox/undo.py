@@ -2,7 +2,7 @@
 
 A checkpoint of the whole computer is taken before each session. Undo restores it, so the catalog, the learned
 corrections and the files on this machine all go back together. The archive is outside the machine and does not rewind, so a
-signed ticket goes along: the page keeps it, a copy goes to the archive, and after the rewind it says which copies to set aside.
+signed ticket goes along: the page keeps it, a copy goes to the archive, and it says which copies there no longer count.
 """
 import json
 import os
@@ -121,22 +121,17 @@ class Undo:
         finally: self.busy = False
 
     def finish(self, signed):
-        """After the rewind: remember it, carry the limits over, and set aside the copies that no longer count."""
+        """After the rewind: remember it, and carry the limits over. The archive keeps its copies where they are."""
         try: t = self.sign.loads(signed)
         except Exception: raise Refused("I don't recognise that undo ticket.", 400) from None
         done = self.db.get("undone", [])
-        if t["nonce"] in [u["nonce"] for u in done]: return {"set_aside": 0, "again": True}
+        if t["nonce"] in [u["nonce"] for u in done]: return {"files": 0, "in_tigris": 0, "again": True}
         st = self.state()
         if st and st["nonce"] == t["nonce"]: raise Refused("The computer hasn't rewound yet.")
-        moved = 0
         for u in t["usage"]:
             self.db.run("insert into usage values(?,?,?,?) on conflict(day,kind,who) do update set n=max(n,excluded.n)", *u)
         self.box.carry_calls(t.get("tigris"))
         if t["review"] and not self.db.get("review"): self.db.set("review", t["review"])
-        for _, id in t["files"]: moved += bool(self.box.tidy(id, [bx.OLD]))
-        for id in t["photos"]:                                 # a photo that existed before the batch gets its old copy back in place
-            p = self.db.one("select * from photos where id=?", id)
-            if p and p["box_finished"]: self.box.tidy(p["box_finished"], [bx.FINISHED, p["decade"]])
         self.db.run("update sessions set status='undone', ended_at=? where id=?", now(), t["session"])
         self.db.set("undone", (done + [{"nonce": t["nonce"], "at": t["at"], "session": t["session"], "photos": len(t["photos"])}])[-50:])
-        return {"set_aside": moved, "files": len(t["files"]), "in_tigris": sum(split(r)[0] == "tigris" for _, r in t["files"]), "again": False}
+        return {"files": len(t["files"]), "in_tigris": sum(split(r)[0] == "tigris" for _, r in t["files"]), "again": False}

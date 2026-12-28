@@ -106,7 +106,7 @@ The December 27 runs were done by hand, and their logs were not kept in this rep
 - **Undo goes back for everyone,** can't cross a program update, and never deletes files from the archive.
 - **Google may use what is sent to Gemini,** since this uses the free tier. Nothing is sent unless someone ticks the box.
 
-[HANDOFF.md](HANDOFF.md) has the details.
+[SETUP.md](SETUP.md) has the setup and operations guide.
 
 ## Run it on your own computer
 
@@ -134,7 +134,7 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
 
 In each connector's access settings, set **Name Prefix** to exactly `shoebox-main`, leave **Sprite Labels** empty and turn **Allow all
 sprites** off. Grandma's copy is called `grandma-review` and has the same label as the main Sprite, so a label there would let it in.
-HANDOFF.md has the Tigris steps one by one.
+[SETUP.md](SETUP.md#2-set-up-tigris) has the Tigris steps one by one.
 
 ## Where things are
 

@@ -26,7 +26,7 @@ A=$(scan "Smoke test one"); need "$A" '"decade":"1930s"' "checkpoint taken, phot
 PLATE=$(on "$MAIN" bash -c "cd $APP && ls -t data/photos/*/1936*.jpg | head -n1 | xargs exiftool -s3 -DateTimeOriginal" || true); need "$PLATE" "1936:07:01" "exiftool reads 1936 back from the file" || true
 T=$(get /api/archive); echo "$T" > "$OUT/archive.json"; ARCHIVE=$(echo "$T" | field name); SAMPLE_FILE=$(echo "$T" | field sample); BUCKET_USED=$(echo "$T" | field bucket)
 [ "$ARCHIVE" = null ] && ARCHIVE=
-if [ -z "$ARCHIVE" ]; then bad "neither Box nor Tigris is connected. Set one up with Name Prefix $BASE (see HANDOFF.md)"; FAILED=1
+if [ -z "$ARCHIVE" ]; then bad "neither Box nor Tigris is connected. Set one up with Name Prefix $BASE (see SETUP.md)"; FAILED=1
 elif [[ $A == *'"in_box":true'* && $A == *"\"archive\":\"$ARCHIVE\""* ]]; then ok "$ARCHIVE took the raw capture and the finished copy"
 else bad "$ARCHIVE is connected but has not taken the files"; echo "        $(on "$MAIN" bash -lc "cd $APP && .venv/bin/python -c 'from shoebox import config, shelf; print(shelf.report(config.load())[1])'" || true)"
   echo "        The reason is in: $FLY sprites services logs -o $ORG $MAIN http"; FAILED=1; fi
@@ -97,7 +97,7 @@ if [ "$UNDO_MODE" = fork ]; then
     if [[ $W == moved* ]]; then
       for _ in $(seq 30); do G=$(curl -s -m 20 "$N/api/health" || true); [[ $G == *main* ]] && break; sleep 2; done
       need "${G:-}" '"role":"main"' "the computer from before the batch is up at $N, and the old address sends people there" || true
-      echo "        From now on the main Sprite is $OTHER. Run deploy with care: see HANDOFF.md, \"If Undo had to fork\"."
+      echo "        From now on the main Sprite is $OTHER. Run deploy with care: see SETUP.md, \"If Undo had to fork\"."
     else bad "that did not work either ($W)"; fi
   fi
 fi

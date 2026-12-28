@@ -18,11 +18,13 @@ import os, subprocess, sys
 a = sys.argv[1:]
 if a[:2] == ["sprites", "exec"]:
     who = a[a.index("-s") + 1]; r = subprocess.run(a[a.index("--") + 1:], env={{**os.environ, "SPRITE": who}}, stdin=subprocess.DEVNULL); sys.exit(r.returncode)
+if a[:2] == ["sprites", "network-policy"]: print('{{"rules": [{{"action": "deny", "domain": "*"}}]}}' if not {opennet} else '{{"rules": []}}'); sys.exit()
 if a[:2] == ["sprites", "info"] and "--json" in a: import json; print(json.dumps({{"name": "shoebox-main", "organization": "ada-lovelace", "url": "https://x"}}, indent=2)); sys.exit()
 print("pretend fly:", *a)
 '''
 ENV = '''#!{py}
 import json, os, sys
+if sys.argv[1:3] == ["policy", "network"]: sys.stderr.write("" if {opennet} else "403 network_policy_read_only: The network policy can only be changed through the Sprites API."); sys.exit(0 if {opennet} else 1)
 if sys.argv[1:3] == ["connectors", "find"]:
     main = sys.argv[3] in ("{archive}".split() + ["gemini"]) and (os.environ.get("SPRITE") == "shoebox-main" or {leaky})
     print(json.dumps({{"match": "connected", "connector": {{"gateway_base_url": "http://sprite.internal/v1/gateway/" + sys.argv[3] + "/c1"}}}} if main else {{"match": "restricted"}}))
@@ -32,7 +34,7 @@ import json, os, pathlib, sys
 a = sys.argv[1:]; data = pathlib.Path("{data}")
 if any("sprite.internal" in x for x in a): print(("404" if "no-such-file" in a[-1] else "200") if os.environ.get("SPRITE") == "shoebox-main" or {leaky} else "403", end=""); sys.exit()
 if os.environ.get("NO_START") and any("/api/session/start" in x for x in a): print('{{"error":"I could not save a checkpoint"}}'); sys.exit()
-if any("example.com" in x for x in a): print("200", end=""); sys.exit()
+if any("example.com" in x for x in a): print("200" if {opennet} else "000", end=""); sys.exit()
 if any("t3." in x for x in a): print("200" if {public} else "403", end=""); sys.exit()
 try: urls = json.loads((data / "platform.json").read_text()).get("local_urls", {{}})
 except Exception: urls = {{}}
@@ -44,11 +46,11 @@ os.execv("{curl}", ["curl", *a])
 '''
 
 
-def smoke(live, leaky=False, archive="box", public=False, script="smoke.sh"):
+def smoke(live, leaky=False, archive="box", public=False, script="smoke.sh", opennet=False):
     b, tmp = live; bin = tmp / "bin"; bin.mkdir()
     app = tmp / "app"; app.mkdir(); (app / "data").symlink_to(tmp / "data")
     for n, t in (("fly", FLY), ("sprite-env", ENV), ("curl", CURL)):
-        (bin / n).write_text(t.format(py=sys.executable, data=tmp / "data", base=b.base, curl=shutil.which("curl"), leaky=leaky, archive=archive, public=public)); (bin / n).chmod(0o755)
+        (bin / n).write_text(t.format(py=sys.executable, data=tmp / "data", base=b.base, curl=shutil.which("curl"), leaky=leaky, archive=archive, public=public, opennet=opennet)); (bin / n).chmod(0o755)
     work = tmp / "repo"; work.mkdir(); shutil.copytree(ROOT / "scripts", work / "scripts"); (work / "demo/table").mkdir(parents=True)
     from conftest import fake_print, on_table
     from shoebox.imaging import to_jpeg

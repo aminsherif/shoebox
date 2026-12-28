@@ -142,7 +142,8 @@ Only the safety proof has its log in this repository. The December 27 runs, and 
 - **Grandma's copy holds the family's photos, captions, names and family years.** It shows photos only to someone with the private link.
   It carries the same label as the main Sprite, so the platform would let it checkpoint, copy or delete Shoebox's Sprites. The program
   never does that there.
-- **The copy can reach the ordinary internet.** Fly.io lets only an account token block that, and Shoebox keeps no token.
+- **The outside internet is blocked by Fly.io, not by Shoebox.** `shoebox-main` has a deny-all network policy (deny *), and a copy inherits it.
+  Only the account can change that policy; from inside a Sprite it is read only (403).
 - **The spend limit covers the main Sprite only,** not a copy.
 - **The Box connector can reach the owner's whole Box account,** not only the Shoebox folder. Shoebox itself only works
   inside that folder, but use a Box account that holds nothing else.

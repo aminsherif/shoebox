@@ -77,4 +77,4 @@ def test_the_judges_strip_and_link_cards_need_no_script(kit):
     assert 'id="ripple"' in page and 'id="proof"' in page and "/demo/safety-proof.log" in page
     for tag in ("og:title", "og:description", "og:image", "twitter:card", "twitter:image"): assert page.count(f'="{tag}"') == 1
     assert 'content="http://main/static/share.jpg"' in page and Image.open(config.HERE / "static/share.jpg").size == (1200, 630)
-    log = kit.guest.get("/demo/safety-proof.log").get_data(as_text=True); assert log.count("\n  ok ") == 12 and "Result: passed" in log
+    log = kit.guest.get("/demo/safety-proof.log").get_data(as_text=True); assert log.count("\n  ok ") == 17 and "deny *" in log and "network_policy_read_only" in log and "ordinary internet. Fly.io" not in log and "Result: passed" in log

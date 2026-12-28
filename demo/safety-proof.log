@@ -15,5 +15,10 @@ The same request from both, through the connector gateway
   ok    box: the copy is told it may not use it
   ok    box: the main Sprite gets 200, the copy gets 403
         Both Sprites carry the label "shoebox", so a connector that let that label in would have let the copy in too.
-  note  the copy can still reach the ordinary internet. Fly.io lets only an account token change that, and Shoebox keeps none
+The outside internet, blocked by Fly.io itself
+  ok    shoebox-main has a deny-all network policy (deny *), so it can reach no outside website
+  ok    the main Sprite cannot reach the ordinary internet (example.com gave no answer)
+  ok    a fork of shoebox-main cannot reach the ordinary internet (example.com gave no answer)
+  ok    from inside shoebox-main, changing the network policy is refused (403 network_policy_read_only)
+  ok    a fork of shoebox-main inherits the deny-all network policy (deny *)
 Result: passed

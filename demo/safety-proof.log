@@ -1,0 +1,12 @@
+Shoebox safety proof, 2026-12-28T09:21:34Z
+  ok    Grandma's copy is called grandma-review, which does not start with shoebox-main
+  ok    the copy is awake and knows that it is a copy
+  ok    without the private link the copy shows nothing (404)
+The same request from both, through the connector gateway
+  ok    gemini: the copy is told it may not use it
+  ok    gemini: the main Sprite gets 200, the copy gets 403
+  ok    tigris: the copy is told it may not use it
+  ok    tigris: the main Sprite gets 200, the copy gets 403
+        Both Sprites carry the label "shoebox", so a connector that let that label in would have let the copy in too.
+  note  the copy can still reach the ordinary internet. Fly.io lets only an account token change that, and Shoebox keeps none
+Result: passed

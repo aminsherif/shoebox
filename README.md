@@ -79,7 +79,7 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | Claim | Automatic test | On the real Sprites |
 |---|---|---|
 | Grandma's copy can't open the archive | `test_smoke_with_tigris` | `scripts/smoke.sh`, passed December 27, 2026 |
-| Her copy is refused by both Gemini and Tigris | `test_the_safety_proof` | `scripts/prove.sh` saves `demo/safety-proof.log`. If that file isn't here, it has not been run yet |
+| Her copy is refused by both Gemini and Tigris | `test_the_safety_proof` | `scripts/prove.sh`, passed December 28, 2026. It saves `demo/safety-proof.log` |
 | Nothing changes at home until the owner accepts | `test_ask_grandma` | tests only |
 | Undo rewinds the whole computer | `test_rewind_restarts_and_reconnects` | `scripts/smoke.sh`, passed December 27, 2026 |
 | The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |

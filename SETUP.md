@@ -127,6 +127,32 @@ press **Sync from Box** again, look at the changes and accept them. New dates it
 dismiss. If the page says the file was changed in Box, sync before you change years in Shoebox, or those wait. Don't write in
 `Family record.md`: Shoebox replaces it.
 
+*The other two files*
+
+`Needs Grandma.md` and `Archive Index.md` appear with the next photo you save, or when you press **Sync from Box**. Share `Needs Grandma.md` with a
+relative in Box if you like. Once somebody changes one of them, Shoebox leaves it alone. Rename it in Box and sync to get a fresh one.
+
+*Check that Box alone is enough*
+
+This rebuilds the catalog from Box in a temporary folder on the Sprite and throws it away again. It changes nothing and uses no AI.
+
+```bash
+fly sprites exec -s shoebox-main -- bash -lc 'cd /home/sprite/shoebox && .venv/bin/python -m shoebox sync --from-box --check'
+```
+
+On a new Sprite, after deploying and connecting Box, run it without `--check`. Photos that are in the catalog already are left alone.
+
+*Show judges the real folder (optional)*
+
+In Box, open `Shoebox/Public samples`, press **Share**, and make a link for people with the link, view only. **Share only that folder.** The ones
+beside it hold the family's photos and years. Then:
+
+```bash
+SHOEBOX_PUBLIC_BOX_URL=https://app.box.com/s/your-link bash scripts/deploy.sh      # "none" takes it away again
+```
+
+The page then shows **Inspect real Box folder** in the strip for judges. Shoebox never makes such a link by itself.
+
 *Date photos from Box*
 
 Press **Date the whole folder** to have up to ten dated in one batch, or open them one by one. Put JPEG, PNG or WebP photos of up to 8 MB in `Shoebox/To date`. The page makes the folder when you sign in. It looks there when you open
@@ -163,6 +189,26 @@ bash scripts/weekly.sh status     # and "off" to remove it
 
 Fly.io may copy a schedule along with a Sprite. On Grandma's copy the command stops at once, and the copy's server refuses it
 too, but the copy would still wake for a moment each week. End her link when she is done.
+
+## 10. Two Sprites (optional)
+
+This keeps strangers off the Sprite with the family's photos. Deploy as usual first, and press **Finish it** if a batch is open: undoing a
+batch from before the split takes the split back.
+
+```bash
+bash scripts/deploy-split.sh          # makes shoebox-web, checks it, and leaves shoebox-main open
+bash scripts/deploy-split.sh close    # makes shoebox-main private, after checking again
+```
+
+- After `close`, **the old address stops working for the public.** If you have shared or submitted it, keep it open or change the link.
+- You open the box at `shoebox-main`'s own address: Fly.io asks you to sign in, and then Shoebox asks for the passcode.
+- Grandma's copy was public through the same grant, so the script makes one for her copy alone. Try her link once.
+- `smoke.sh` and `prove.sh` need the open address. Run `bash scripts/deploy-split.sh open` before them, and `close` afterwards.
+- Run `deploy-split.sh` again after each `deploy.sh`. If the needed packages changed, the deny-all policy blocks the download. Allow it for a
+  moment in the dashboard. The script puts deny-all back.
+- `shoebox-web` has a spend limit of its own, $1.50 a month. `SHOEBOX_WEB_SPEND` changes it.
+
+The commands follow Fly.io's documentation but haven't been run on Fly.io yet. If a step fails, the script stops before it closes anything.
 
 ## Money
 

@@ -8,28 +8,27 @@ import secrets
 import threading
 import time
 
-from flask import Flask, Response, g, jsonify, redirect, request, send_file, send_from_directory
+from flask import Flask, Response, g, jsonify, redirect, request, send_file
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import album, config
 from . import box as bx
-from . import dating, shelf, sprite
+from . import dating, pages, shelf, sprite, web
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
 from .folder import Folder
 from .gateway import ServiceError
 from .imaging import BadImage
+from .pages import body
 from .papers import Papers
 from .review import Review
-from .ripple import Ripple
 from .samples import Samples
 from .todate import ToDate
 from .undo import Undo
 
 BOOT = secrets.token_hex(6)
 DAY = 86400
-BOX_LINK = '<a href="{}" target="_blank" rel="noopener noreferrer">Inspect real Box folder ↗</a>'      # config.py has checked the address
 
 
 def hash_passcode(code: str) -> str:
@@ -53,7 +52,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     db = Db(cfg.db); box = shelf.Shelf(cfg, db, box, tigris) if box or tigris else shelf.make(cfg, db); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
     archive = Archive(cfg, db, box, ai, demo)
     undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
-    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); ripple = Ripple(demo); folder = Folder(db, archive, todate, undo, papers, machine)
+    papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); folder = Folder(db, archive, todate, undo, papers, machine)
     if not review.mark(): undo.boot(); folder.boot()
     owner_hash = cfg.owner_hash or (hash_passcode("shoebox") if cfg.backend == "local" else "")
     jobs = {"album": (db.get("album") if (cfg.data / "album.pdf").exists() else None) or {"state": "none"}}      # the last album is still there after a restart
@@ -70,6 +69,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         """From the web address. Sprites 2 sets x-sprite-name itself on the long address and drops one a visitor sends."""
         if cfg.backend == "local": return cfg.local_name
         host = request.host.split(":")[0].lower()
+        if host.endswith(".sprite.internal"): return host.split(".")[0].split("--")[-1]      # asked by another Sprite, as SERVICE--SPRITE
         if host.startswith("http--"): return host.removeprefix("http--").split("--")[0]
         first = host.split(".")[0]
         for n in (cfg.review_name, cfg.fallback_name, cfg.main_name):
@@ -78,20 +78,27 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
     COPY_MAY = ("/r/", "/static/", "/api/health", "/api/review/photos", "/api/review/fix", "/api/review/export", "/photo/")
 
+    def from_web():
+        """Whether this came in on the internal port, which only the front door's Sprite may reach. It goes by the port the server
+        listens on, never by anything in the request."""
+        return cfg.role == "vault" and request.environ.get("SERVER_PORT") == str(cfg.vault_port)
+
     @app.before_request
     def gate():
-        g.fresh = None; g.owner = False; g.visitor = None
+        g.fresh = None; g.owner = False; g.visitor = None; g.web = from_web()
+        if g.web and not web.allowed(request.method, request.path): raise Refused("That isn't here.", 404)
         g.copy = review.is_copy(sprite_name())
         if g.copy:
             if not request.path.startswith(COPY_MAY): return Response("This is a private review page. Please use the full link you were sent.", 404, mimetype="text/plain")
         else:
             if sprite_name() in (cfg.main_name, cfg.fallback_name): machine.current = sprite_name()
+            if undo.retired.exists() and g.web: raise Refused("Shoebox moved to another computer.", 503)
             if undo.retired.exists() and not request.path.startswith(("/api/undo/status", "/api/health", "/static/")):
                 return redirect(json.loads(undo.retired.read_text())["url"] + (request.full_path if request.method == "GET" else "/"), 307)
         if request.method != "GET" and request.headers.get("X-Shoebox") != "1": raise Refused("That request didn't come from the Shoebox page.", 403)
         if g.copy: return
         if undo.busy and request.method != "GET": raise Refused("The computer is rewinding. Hold on a moment.", 503)
-        try: g.owner = bool(owner_hash) and signer("owner").loads(request.cookies.get("owner", ""), max_age=30 * DAY) == "owner"
+        try: g.owner = not g.web and bool(owner_hash) and signer("owner").loads(request.cookies.get("owner", ""), max_age=30 * DAY) == "owner"
         except BadSignature: pass
         try: g.visitor = signer("visitor").loads(request.cookies.get("visitor", ""), max_age=30 * DAY)
         except BadSignature: g.visitor = g.fresh = secrets.token_hex(8)
@@ -100,10 +107,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     def finish(r):
         secure = cfg.backend == "sprite"
         if g.get("fresh") and r.status_code < 400: r.set_cookie("visitor", signer("visitor").dumps(g.fresh), max_age=30 * DAY, httponly=True, secure=secure, samesite="Lax")
-        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-        r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["Referrer-Policy"] = "no-referrer"
-        if request.path.startswith("/api/") or request.path == "/": r.headers["Cache-Control"] = "no-store"
-        return r
+        return pages.safe(r)
 
     @app.errorhandler(Refused)
     def refused(e): return jsonify(error=str(e)), e.status
@@ -129,14 +133,10 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         if time.monotonic() > seen["until"]: seen.update(ai=ai.ready(), until=time.monotonic() + 30)
         return {"own": cfg.backend == "sprite", "connected": (["Gemini"] if seen["ai"] else []) + ([box.name()] if box.name() else []), "spend": cfg.spend}
 
-    def body():
-        b = request.get_json(silent=True)
-        if not isinstance(b, dict): raise Refused("I didn't understand that.", 400)
-        return b
-
     def address():
         """Best effort. It only adds a second count beside the cookie; the daily total is what really holds."""
-        a = request.headers.get("Fly-Client-IP") or request.headers.get("X-Forwarded-For", "").split(",")[-1].strip() or (request.remote_addr if cfg.backend == "local" else "")
+        if g.web: a = request.headers.get(web.ADDRESS, "")
+        else: a = request.headers.get("Fly-Client-IP") or request.headers.get("X-Forwarded-For", "").split(",")[-1].strip() or (request.remote_addr if cfg.backend == "local" else "")
         return "ip-" + hashlib.sha256((secret + a).encode()).hexdigest()[:16] if a and cfg.backend == "sprite" else None
 
     def mine(id):
@@ -144,57 +144,17 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
         if g.owner if p["scope"] == "family" else p["visitor"] == g.visitor: return p
         raise Refused("I can't find that photo.", 404)
 
-    # ---- pages ----------------------------------------------------------------------------------------------------
+    # ---- pages. The ones that need no catalog are in pages.py -----------------------------------------------------
 
-    @app.get("/")
-    def home():
-        page = (config.HERE / "static" / "index.html").read_text(encoding="utf-8")      # link previews need whole addresses, taken from the settings and never from the request
-        here = "Running on Fly.io Sprites · No API keys on disk" if cfg.backend == "sprite" else "Practice run on one computer"
-        return Response(page.replace("{{site}}", cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name)).replace("{{here}}", here).replace("{{box}}", BOX_LINK.format(cfg.public_box_url) if cfg.public_box_url else ""), mimetype="text/html")
+    pages.public(app, cfg, lambda: cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name), "Running on Fly.io Sprites · No API keys on disk" if cfg.backend == "sprite" else "Practice run on one computer", demo)
 
     @app.get("/r/<token>")
     def review_page(token):
         if not review.allowed(token): return Response("This link has ended. Please ask for a new one.", 404, mimetype="text/plain")
         return send_file(config.HERE / "static" / "review.html")
 
-    @app.get("/try/grandma")
-    def try_grandma():
-        """A sample page. No Sprite is copied here. The table of who may use what is only filled in from a proof that passed."""
-        page = (config.HERE / "static" / "try.html").read_text(encoding="utf-8"); p = demo.proof() or {}
-        for k in ("box", "gemini", "tigris"):
-            got = p.get(k) or {}
-            page = page.replace(f"{{{{{k}-main}}}}", "Allowed (200)" if got.get("main") == 200 else "Allowed").replace(f"{{{{{k}}}}}", "Refused (403)" if got.get("copy") == 403 else "Not allowed")
-        return Response(page, mimetype="text/html")
-
-    @app.get("/api/try/grandma")
-    def try_grandma_photos(): return jsonify(photos=demo.for_grandma(), names=[], can_fix=True, sample=True, proof=demo.proof())
-
     @app.get("/api/samples")
     def public_shelf(): return jsonify(**samples.show())
-
-    @app.get("/api/ripple")
-    def ripple_start(): return jsonify(ripple.start())
-
-    @app.post("/api/ripple")
-    def ripple_run():
-        """The sample timeline. Nothing is kept: the page sends the file as it was and as it is now."""
-        b = body(); return jsonify(ripple.run(b.get("was"), b.get("text"), b.get("approve") is True))
-
-    @app.get("/static/<path:name>")
-    def static_file(name): return send_from_directory(config.HERE / "static", name, max_age=300)
-
-    @app.get("/demo/<kind>/<id>.jpg")
-    def demo_file(kind, id):
-        if kind not in ("thumb", "photo", "table"): raise Refused("No such picture.", 404)
-        return send_file(cfg.demo / kind / f"{demo.get(id)['id']}.jpg", max_age=DAY)
-
-    @app.get("/demo/safety-proof.log")
-    def demo_proof():
-        if not demo.proof(): raise Refused("There is no saved proof yet.", 404)
-        return send_file(cfg.demo / "safety-proof.log", mimetype="text/plain")
-
-    @app.get("/demo/album.pdf")
-    def demo_album(): return send_file(cfg.demo / "album.pdf", max_age=3600)
 
     @app.get("/photo/<id>/<which>.jpg")
     def picture(id, which):
@@ -224,7 +184,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
     @app.get("/api/state")
     def state():
         if time.time() - db.get("swept", 0) > 3600: archive.sweep()
-        out = {"owner": g.owner, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(),
+        out = {"owner": g.owner, "front": g.web, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(),
                "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", ""))),
                       "live": max(0, min(cfg.guest_live_per_visitor - db.used("live-visitor", g.visitor), cfg.guest_live_per_day - db.used("live-day", ""))) if "Gemini" in running_on()["connected"] else 0}}
         if g.owner:
@@ -498,6 +458,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None) -> Flask:
 
 def main():
     from waitress import serve
-    cfg = config.load(); app = create(cfg)
-    print(f"Shoebox is ready on port {cfg.port} ({cfg.backend}, boot {BOOT}, pid {os.getpid()})", flush=True)
-    serve(app, host=cfg.host, port=cfg.port, threads=8, max_request_body_size=2 * cfg.max_upload + 200_000, ident="shoebox")
+    cfg = config.load(); app = web.create(cfg) if cfg.role == "web" else create(cfg)
+    listen = " ".join(f"{cfg.host}:{p}" for p in ([cfg.port, cfg.vault_port] if cfg.role == "vault" else [cfg.port]))      # the vault has a second, internal port for the front door
+    print(f"Shoebox is ready on port {cfg.port} ({cfg.role or 'one computer'}, {cfg.backend}, boot {BOOT}, pid {os.getpid()})", flush=True)
+    serve(app, listen=listen, threads=16 if cfg.role == "web" else 8, max_request_body_size=2 * cfg.max_upload + 200_000, ident="shoebox")

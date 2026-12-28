@@ -20,6 +20,7 @@ the answer is a real one, saved earlier.</sub>
 | **See Box and the rules work** | Change a line in a sample `Family timeline.md` on the front page. The real rules date the samples again, with no AI call |
 | **Runs on** | Sprites 2.0: a checkpoint before each batch, a rewind for Undo, and a fork for Grandma |
 | **Connectors** | Gemini and Box, with Tigris as the store when Box isn't connected. No API key is on the Sprite |
+| **Run it live** | Open a sample and press **Run live**: Gemini looks at it now, and each step shows as it happens. A few runs a day, and then the saved answer |
 | **Safety proof** | [demo/safety-proof.log](demo/safety-proof.log), from the live Sprites on December 28, 2026: all three connectors answer the main Sprite and refuse Grandma's copy (403) |
 | **Accuracy** | Of 12 samples, Gemini got 9 right, 2 partly and 1 wrong. [The table](#how-good-are-the-dates) shows every answer |
 | **Every claim** | [Its test and its live run](#what-backs-each-claim), and the [known limits](#known-limits) |
@@ -55,9 +56,20 @@ folders that anyone in the family can be shown without this program:
   without asking Gemini.
 - **Family record.md,** agent memory you can read. It lists every photo with its date, caption, names and how the date was found. Shoebox
   writes it, so corrections go in the timeline or on the page.
+- **Needs Grandma.md,** the photos that are still unsure: what Gemini enlarged, its clues, and a question that could settle each one.
+  Relatives can write answers in it. Once someone has, Shoebox leaves the file alone, and doesn't read it either.
+- **Archive Index.md,** a ledger. For each untouched original it gives the Box file ID and SHA-1, the dated copy that came from it, the date
+  in that file, and why. Shoebox never writes over a version somebody changed.
+- **No lock-in.** `python -m shoebox sync --from-box` makes the catalog again from the Shoebox folder alone, with 0 AI calls. Every photo is
+  checked against its fingerprint. Add `--check` to try it in a temporary folder. Past corrections, each photo's history and the details
+  of Gemini's answers were never in Box, so they don't come back.
+- **The real date in Box too.** Box gets the date as the file's `content_created_at`, but only from 1970 on. Box refuses anything earlier (400),
+  so for older prints Shoebox leaves the field out, and the date is only inside the photo. After each upload Box's SHA-1 must be ours. The
+  dated copy also names its original by Box file ID, with a line of clues.
 - **A public shelf** with the 12 public domain samples. At most once every ten minutes, while someone is on the page, Shoebox reads the
   shelf's list from Box and shows only the samples whose fingerprint there is that of the copy in this repository. The picture itself is
-  then sent from that copy. If Box is down, or none match, all of them are shown from here, and the page says which.
+  then sent from that copy. If Box is down, the page shows what was there last time and
+  says **Cached snapshot** instead of **Live Box**. If none match, all of them are shown from here.
 
 Visitors' photos never go to Box. They download theirs, and Shoebox clears it after a day. Grandma's copy can't reach Box at all.
 
@@ -66,11 +78,12 @@ Visitors' photos never go to Box. They download theirs, and Shoebox clears it af
 1. **Finds the print.** It cuts the print out of the picture and straightens it. If it isn't sure, you drag four corners.
 2. **Works out when.** If you agree, a small Gemini agent looks at the photo. It decides for itself whether to look closer at a
    corner, check what the family has already dated, ask to see the back, or leave a question for Grandma. It gives a date or a
-   range of years and says what it saw. You confirm or correct it.
+   range of years and says what it saw. If the fixed rules reject that, it gets one more try. You confirm or correct it.
 3. **Writes it down.** The date, caption and names go into the photo file itself, so Windows and Google Photos put it under the
    right year, not under today.
 4. **Checks and remembers.** Fixed rules, with no AI, compare each date with the type of print and with birth and wedding years the
-   owner entered. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
+   owner entered. The years stay here. If the rules reject Gemini's first answer, it hears only "too early" or "too late", with its own
+   answer repeated. That is a tiny hint about a family year, and nothing more is sent: no year, no name and no reason. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
    better years. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
    clean-up only changes colour and contrast, so no face is ever redrawn.
 5. **Keeps it safe.** The untouched capture and the finished copy go to the owner's Box, in a folder for each decade. A private
@@ -129,7 +142,13 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |
 | The clean-up never redraws a face | `tests/test_imaging.py` | not needed: each pixel changes only by its own old value |
 | Visitors never see or send family details | `test_guests_never_send_or_see_family_details` | tests only |
-| The rules narrow or flag a guess, and family years stay out of what Gemini gets | `tests/test_memory.py` | by hand, passed December 28, 2026: an edited year narrowed a date with 0 Gemini calls |
+| The rules narrow or flag a guess, and no family year is sent to Gemini | `tests/test_memory.py` | by hand, passed December 28, 2026: an edited year narrowed a date with 0 Gemini calls |
+| An answer the rules reject gets one more try, and Gemini hears only "too early" or "too late" | `test_a_rejected_answer_gets_one_more_try_and_only_hears_the_side` | not run there yet |
+| Live runs on the samples have their own small daily limit, then show the saved answer | `test_live_runs_have_a_small_limit_and_then_the_saved_answer` | not run there yet |
+| Box gets the real date from 1970 on, and an upload counts only if Box's SHA-1 is ours | `test_box_gets_the_real_date_but_never_one_before_1970`, `test_a_file_that_did_not_arrive_whole_is_not_called_filed` | not run there yet |
+| Notes someone writes in Needs Grandma.md or Archive Index.md are never written over | `test_what_someone_wrote_there_is_never_written_over` | not run there yet |
+| The catalog can be rebuilt from Box alone, with no AI | `test_the_catalog_can_be_rebuilt_from_box_alone` | not run there yet |
+| With two Sprites, the front door has no catalog and no signing key, and refuses every owner route | `tests/test_web.py` | not set up yet. `scripts/deploy-split.sh` checks it there |
 | The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | **Run it now** passed on the main Sprite, December 28, 2026, with the schedule off. The refusal on a copy: tests only |
 | Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |
 
@@ -138,7 +157,8 @@ Only the safety proof has its log in this repository. The December 27 runs, and 
 ## Known limits
 
 - **Visitors' uploads are opened on the main Sprite,** the one that holds the family's catalog and photos. Size and type are checked
-  first, but a flaw in the image library could be used against it. They are not opened on a separate throwaway Sprite.
+  first, but a flaw in the image library could be used against it. The optional [front door](#two-sprites-optional) opens and redraws each
+  picture on a Sprite that holds nothing, before it goes on. The live site doesn't use it yet.
 - **Grandma's copy holds the family's photos, captions, names and family years.** It shows photos only to someone with the private link.
   It carries the same label as the main Sprite, so the platform would let it checkpoint, copy or delete Shoebox's Sprites. The program
   never does that there.
@@ -150,9 +170,9 @@ Only the safety proof has its log in this repository. The December 27 runs, and 
 - **Undo doesn't rewind Box.** Copies from an undone batch stay there, and so do years added to the timeline since. Shoebox then shows
   those as changes to accept or leave.
 - **Files in Box can't be deleted, moved or renamed through the connector.** That is how the connector works for everyone, not a limit
-  Shoebox set. It can still replace a file's contents, which Shoebox does only for the timeline and the record. After a correction, the older copy stays in its decade folder beside
+  Shoebox set. It can still replace a file's contents, which Shoebox does only for its own four text files. After a correction, the older copy stays in its decade folder beside
   the new one, and dated photos stay in "To date". Only the owner can tidy up, in Box.
-- **A free Box account keeps one version of a file.** When Shoebox updates the timeline or the record, the version before is gone.
+- **A free Box account keeps one version of a file.** When Shoebox updates one of its text files, the version before is gone.
 - **The dates are guesses.** The rules use whole years, and need names to be typed the same way each time. A tinted print or a later
   reprint can fool them.
 - **Undo goes back for everyone,** can't cross an update of Shoebox, and never deletes files from the archive.
@@ -177,6 +197,19 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
     bash scripts/prove.sh       # saves a log: Gemini, Tigris and Box refuse the copy, and an Undo leaves originals in Box alone
     bash scripts/weekly.sh      # optional: turns on the weekly questions for Grandma
 
+### Two Sprites (optional)
+
+`bash scripts/deploy-split.sh` puts a second Sprite, `shoebox-web`, in front:
+
+    visitors  ->  shoebox-web: no connectors, no photos, no keys  ->  service grant  ->  shoebox-main: private
+
+The front door serves the page, the samples, the sample timeline and the proof by itself. A visitor's own scan goes on to `shoebox-main`
+through one internal service, `vault-api`, which a Sprites 2.0 service grant opens to `shoebox-web` only. Both sides check the same short list
+of routes, and no owner route is on it. The owner uses `shoebox-main`'s own private address. Nothing depends on the `x-sprite-name` or
+`x-sprite-public-internet` headers, which short addresses don't carry. One Sprite stays the default. This has been tested as two real
+programs on one computer, but not on Fly.io yet, so the script checks each promise there and closes `shoebox-main` only when you run it
+again with `close`.
+
 **Connectors.** Add these once in the Fly.io dashboard, under Sprites, Connectors. The keys go there and nowhere else.
 
 | Connector | What you need | Status |
@@ -199,7 +232,9 @@ sprites** off. Grandma's copy is called `grandma-review` and has the same label 
 | `shoebox/metadata.py` | dates in and out of photo files with ExifTool |
 | `shoebox/archive.py` | the catalog of photos |
 | `shoebox/shelf.py`, `box.py` | choosing Tigris or Box, remembering which one has each file, and copying from Tigris to Box |
-| `shoebox/todate.py`, `papers.py`, `samples.py` | the "To date" folder, the family timeline and record, and the public shelf |
+| `shoebox/todate.py`, `papers.py`, `samples.py` | the "To date" folder, the four text files in Box, and the public shelf |
+| `shoebox/rebuild.py` | making the catalog again from Box alone |
+| `shoebox/web.py`, `pages.py` | the optional front door, and the pages that need no catalog |
 | `shoebox/folder.py` | dating the whole folder in one batch |
 | `shoebox/ripple.py` | the sample timeline on the front page |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |

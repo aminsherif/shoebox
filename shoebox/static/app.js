@@ -36,6 +36,7 @@ function draw() {
   if (all.length) $('#box').querySelectorAll('.divider').forEach((e, i) => e.style.marginTop = i ? '62px' : '70px');
   const on = S.sprite, both = on.connected.join(' and ');
   $('#sprite').hidden = !on.own; if (on.own) $('#sprite').textContent = `This page runs on its own Sprite, a small Fly.io computer that sleeps when nobody is here${on.spend ? ` and stops at $${on.spend} a month` : ''}. ${both ? `Connected: ${both}. Their keys are kept outside the Sprite, never on it.` : 'No service is connected right now. Keys are kept outside the Sprite, never on it.'}`;
+  if (S.front) { $('#sprite').hidden = false; $('#sprite').textContent = `You are at the front door, a small Fly.io computer of its own. It holds no family photos and has no connectors. It passes your scan on to Shoebox’s main Sprite through one internal service.${both ? ` Only that one may use ${both}.` : ''}`; }
   document.querySelectorAll('.guest, .judge').forEach(e => e.hidden = S.owner); folder(); things(); foot();
 }
 
@@ -309,7 +310,7 @@ function foot() {
   const code = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Passcode', ariaLabel: 'Owner passcode', style: 'width:220px' });
   fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is a practice run on one computer. The archive, Gemini and the Sprites are stand-ins.'),
     S.owner ? h('div.row', {}, h('span', {}, `${S.corrections} correction${S.corrections === 1 ? '' : 's'} and ${S.names.length} name${S.names.length === 1 ? '' : 's'} remembered.`), h('button.quiet', { onclick: async () => { await api('/api/logout', {}); waiting = edits = null; await load(); fromBox(); start(); } }, 'Sign out')) :
-      h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); fromBox(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
+      S.front ? h('p.soft', {}, 'The owner opens the box at its own private address, not here.') : h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); fromBox(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
 }
 
 // ---- Undo: the computer goes away and comes back -----------------------------------------------------------------

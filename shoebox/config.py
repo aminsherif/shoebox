@@ -32,6 +32,10 @@ class Config:
     org: str = ""
     main_name: str = "shoebox-main"           # Box, Tigris and Gemini are granted to names that start with this
     review_name: str = "grandma-review"       # so this name must not
+    web_name: str = "shoebox-web"             # the optional front door. The connectors don't know this name either
+    role: str = ""                            # "" is everything on one Sprite. "web" is the front door, and "vault" is the main Sprite behind it
+    vault_url: str = ""                       # where the front door finds the vault: http://vault-api--shoebox-main.sprite.internal
+    vault_port: int = 8081                    # the vault's second port, for the front door only
     local_name: str = ""                      # stand-in for the name in the web address, local runs only
     base_url: str = ""
     host: str = "0.0.0.0"
@@ -87,14 +91,18 @@ def load() -> Config:
     f = c.data / "config.json"
     if f.exists():
         for k, v in json.loads(f.read_text()).items():
-            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket", "spend", "public_box_url") or k.startswith(("guest_", "owner_ai")):
+            if k in ("backend", "org", "main_name", "review_name", "owner_hash", "gemini_model", "base_url", "tigris_bucket", "spend", "public_box_url", "role", "vault_url") or k.startswith(("guest_", "owner_ai")):
                 setattr(c, k, v)
-    for k in ("backend", "local_name", "local_archive", "base_url", "host", "public_box_url"):
+    for k in ("backend", "local_name", "local_archive", "base_url", "host", "public_box_url", "role", "vault_url"):
         if os.environ.get("SHOEBOX_" + k.upper()): setattr(c, k, os.environ["SHOEBOX_" + k.upper()])
-    c.port = int(os.environ.get("SHOEBOX_PORT", c.port))
+    c.port = int(os.environ.get("SHOEBOX_PORT", c.port)); c.vault_port = int(os.environ.get("SHOEBOX_VAULT_PORT", c.vault_port)); c.vault_url = c.vault_url.rstrip("/")
+    if c.role not in ("", "web", "vault"): raise SystemExit("SHOEBOX_ROLE can be web, vault or nothing.")
+    if c.role == "vault" and c.port == c.vault_port: raise SystemExit("The vault needs two different ports.")
+    if c.vault_url and not re.fullmatch(r"http://[a-z0-9.-]+(:\d{1,5})?", c.vault_url): raise SystemExit("SHOEBOX_VAULT_URL should look like http://vault-api--shoebox-main.sprite.internal")
     if c.backend == "local":
         c.local_name = c.local_name or c.main_name
         c.base_url = c.base_url or f"http://127.0.0.1:{c.port}"
+    if c.web_name.startswith(c.main_name): raise SystemExit("The front door's name must not start with the main name, or the connectors would let it in.")
     if c.review_name.startswith(c.main_name):
         raise SystemExit("The review copy's name must not start with the main name, or Box and Tigris would let it in.")
     if c.public_box_url and not BOX_LINK.fullmatch(c.public_box_url): print("SHOEBOX_PUBLIC_BOX_URL isn't an https address at box.com, so it isn't shown", flush=True); c.public_box_url = ""

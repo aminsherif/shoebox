@@ -19,6 +19,8 @@ a = sys.argv[1:]
 if a[:2] == ["sprites", "exec"]:
     who = a[a.index("-s") + 1]; r = subprocess.run(a[a.index("--") + 1:], env={{**os.environ, "SPRITE": who}}, stdin=subprocess.DEVNULL); sys.exit(r.returncode)
 if a[:2] == ["sprites", "network-policy"]: print('{{"rules": [{{"action": "deny", "domain": "*"}}]}}' if not {opennet} else '{{"rules": []}}'); sys.exit()
+if a[:2] == ["sprites", "info"] and "grandma-review" in a and os.environ.get("NO_COPY"): sys.exit(1)
+if a[0] == "sprites" and a[1] not in ("exec", "info", "network-policy"): print("CHANGED SOMETHING", *a)
 if a[:2] == ["sprites", "info"] and "--json" in a: import json; print(json.dumps({{"name": "shoebox-main", "organization": "ada-lovelace", "url": "https://x"}}, indent=2)); sys.exit()
 print("pretend fly:", *a)
 '''
@@ -46,7 +48,7 @@ os.execv("{curl}", ["curl", *a])
 '''
 
 
-def smoke(live, leaky=False, archive="box", public=False, script="smoke.sh", opennet=False):
+def smoke(live, leaky=False, archive="box", public=False, script="smoke.sh", opennet=False, args=(), before=()):
     b, tmp = live; bin = tmp / "bin"; bin.mkdir()
     app = tmp / "app"; app.mkdir(); (app / "data").symlink_to(tmp / "data")
     for n, t in (("fly", FLY), ("sprite-env", ENV), ("curl", CURL)):
@@ -56,9 +58,11 @@ def smoke(live, leaky=False, archive="box", public=False, script="smoke.sh", ope
     from shoebox.imaging import to_jpeg
     (work / "demo/table/a.jpg").write_bytes(to_jpeg(on_table(fake_print())[0]))
     (work / "shoebox").mkdir(); shutil.copy(ROOT / "shoebox/config.py", work / "shoebox")
-    r = subprocess.run(["bash", f"scripts/{script}"], cwd=work, capture_output=True, text=True, timeout=110,
+    for n, t in dict(before).items(): (work / "demo" / n).write_text(t)
+    r = subprocess.run(["bash", f"scripts/{script}", *args], cwd=work, capture_output=True, text=True, timeout=110,
                        env={**os.environ, "PATH": f"{bin}:{os.environ['PATH']}", "SHOEBOX_PASSCODE": "shoebox", "SHOEBOX_APP": str(app), "SHOEBOX_ORG": "personal"})
     print(r.stdout, r.stderr)
+    if args: return r, {f.name: f.read_text() for f in (work / "demo").glob("*proof*")}
     if script == "prove.sh": return r, json.loads((work / "demo/safety-proof.json").read_text()), (work / "demo/safety-proof.log").read_text()
     return r, json.loads((tmp / "data" / "platform.json").read_text())
 
@@ -133,6 +137,26 @@ def test_the_proof_never_undoes_the_familys_own_batch(live, monkeypatch):
     b, tmp = live; b.scan(1); b.go("/api/session/end", {}); monkeypatch.setenv("NO_START", "1")             # the checkpoint for the empty batch fails
     r, got, log = smoke(live, archive="tigris box", script="prove.sh"); s = b.go("/api/state")
     assert r.returncode == 1 and got["passed"] is False and "it did not start" in log and [p["caption"] for p in s["family"]] == ["Photo 1"] and not s["undone"]
+
+
+OLD = {"safety-proof.json": "the old proof", "safety-proof.log": "the old log"}
+
+
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "box"}], indirect=True)
+@pytest.mark.parametrize("copy,leaky,before", [(False, False, False), (False, False, True), (True, False, False), (True, True, False)])
+def test_asking_only_the_connectors_changes_nothing(live, copy, leaky, before, monkeypatch):
+    b, tmp = live; b.scan(1); b.go("/api/session/end", {}); monkeypatch.setenv("SHOEBOX_NAP", "0")
+    if copy: b.go("/api/review/create", {})
+    else: monkeypatch.setenv("NO_COPY", "1")
+    was, boot = b.go("/api/state"), b.go("/api/health")["boot"]; full = {"connectors-proof.json": '{"complete": true}\n', "connectors-proof.log": "her side too\n"} if before else {}
+    r, got = smoke(live, archive="tigris box pinecone", leaky=leaky, script="prove.sh", args=("--connectors-only",), before={**OLD, **full}); s = b.go("/api/state")
+    assert r.returncode == int(leaky) and "CHANGED SOMETHING" not in r.stdout and {k: got[k] for k in OLD} == OLD, r.stdout + r.stderr       # the whole proof stays as it is
+    assert b.go("/api/health")["boot"] == boot and s["batch"] == was["batch"] and s["family"] == was["family"] and (s["review"] or {}).get("url") == (was["review"] or {}).get("url") and bool(s["review"]) is copy
+    if leaky: assert len(got) == 2 and "nothing was saved" in r.stdout; return
+    if before: assert {k: got[k] for k in full} == full and "that one is kept" in r.stdout; return                                         # a look at one side never hides a look at both
+    p, log = json.loads(got["connectors-proof.json"]), got["connectors-proof.log"]; want = {"main": 200, "copy": 403} if copy else {"main": 200}
+    assert p["passed"] and p["complete"] is copy and p["pinecone"] == p["box"] == p["gemini"] == want and ("was NOT tested" in log) is not copy and "no bucket is remembered" in log
+    for private in ("sprite.internal", "c1", "/r/", "local-bucket"): assert private not in got["connectors-proof.json"] + log
 
 
 def test_the_proof_waits_for_an_open_batch(live):

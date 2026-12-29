@@ -22,8 +22,8 @@ def here(cfg):
 def page(cfg, site, where) -> str:
     """The front page, whole, before any script runs. Only public samples are in it, whoever asks: what the owner sees comes later, from
     /api/state. Link previews need whole addresses. `site` comes from the settings, never from the request."""
-    t = (config.HERE / "static" / "index.html").read_text(encoding="utf-8"); url = cfg.public_box_url; way, inside = boxed(cfg.demo); checks, proof = proven(cfg.demo)
-    for k, v in {"site": site, "here": where, "runs": str(cfg.guest_live_per_day), "box": STRIP.format(url) if url else "", "box-button": BUTTON.format(url) if url else "", "way": way, "inside": inside, "checks": checks, "proof": proof}.items(): t = t.replace("{{" + k + "}}", v)
+    t = (config.HERE / "static" / "index.html").read_text(encoding="utf-8"); url = cfg.public_box_url; way, inside = boxed(cfg.demo); checks, proof = proven(cfg.demo); scan, ripple, span, many = started(cfg.demo)
+    for k, v in {"site": site, "here": where, "runs": str(cfg.guest_live_per_day), "box": STRIP.format(url) if url else "", "box-button": BUTTON.format(url) if url else "", "way": way, "inside": inside, "checks": checks, "proof": proof, "undo": rewound(cfg.demo), "scan": scan, "ripple": ripple, "span": span, "many": many, "lives": lives(cfg), "asleep": "" if lives(cfg) else " hidden"}.items(): t = t.replace("{{" + k + "}}", v)
     return t
 
 
@@ -51,22 +51,88 @@ def boxed(root):
 
 
 ASKED = (("box", "Box", "the family archive"), ("gemini", "Gemini", "looks at the photo"), ("pinecone", "Pinecone", "finds photos that are alike"), ("tigris", "Tigris", "only when Box isn’t connected"))
+PROOFS = ("safety-proof", "connectors-proof", "pinecone-check")      # the whole proof, a later run of prove.sh --connectors-only, and the owner's own check of Pinecone
+TOLD = ("the main Sprite saved a checkpoint", "the original in Box is unchanged")
+# The Undo clip. To swap in a recording from the real Sprite: replace static/undo.mp4 and static/undo.webp, and change this one caption. The README has the same note.
+UNDO_CAPTION = "Practice clip: recorded on one computer with stand-ins, not on the live Sprite. A live recording will replace it."
+
+
+def day(at): d = datetime.datetime.fromisoformat(at.replace("Z", "+00:00")); return f"{d.day} {d:%B %Y, %H:%M} UTC"
+def when(at): return f'<time datetime="{escape(at)}">{day(at)}</time>'
+
+
+def records(root):
+    """What was written down, by name. Only what passed counts, and each record keeps its own date."""
+    out = {}
+    for n in PROOFS:
+        try: p, log = json.loads((root / f"{n}.json").read_text(encoding="utf-8")), (root / f"{n}.log").read_text(encoding="utf-8")
+        except (FileNotFoundError, ValueError): continue
+        if p.get("passed") is True: out[n] = (p, log)
+    return out
+
+
+def cell(got, name, side):
+    """One answer in the table. What the whole proof didn't ask comes from a later record, with that record's date."""
+    for n, (p, _) in got.items():
+        if code := (p.get(name) or {}).get(side):
+            want = "Allowed" if side == "main" else "Refused"; words = f"{want} ({code})" if (code < 400) is (side == "main") else f"Answered {code}"
+            return f'<td role="cell" class="{"good" if side == "main" else "bad"}">{words}' + ("" if n == "safety-proof" else f"<br><span>{when(p['at'])}</span>") + "</td>"
+    return '<td role="cell">Not tested yet</td>'
+
+
+def _log(name, log):
+    ok = lambda l: l.startswith("  ok ")
+    return ('<details><summary>' + ("The raw log, line by line" if name == "safety-proof" else "The raw record") + '</summary><div class="log">' + "".join(f'<p class="good">✓ ok  {escape(l[4:].strip())}</p>' if ok(l) else f'<p class="{"soft" if l.startswith(" ") else "head"}">{escape(l.strip())}</p>' for l in log.rstrip().split("\n"))
+            + f'</div><p><a href="/demo/{name}.log">Open it as a text file</a></p></details>')
 
 
 @functools.lru_cache(4)
 def proven(root):
-    """The recorded safety proof, as (how many checks passed, the table and the log). Only what scripts/prove.sh wrote down is said here."""
-    try: p, log = json.loads((root / "safety-proof.json").read_text(encoding="utf-8")), (root / "safety-proof.log").read_text(encoding="utf-8")
-    except (FileNotFoundError, ValueError): p, log = {}, ""
-    if p.get("passed") is not True: return "", '<p class="soft">There is no saved proof to show right now.</p>'
-    at = datetime.datetime.fromisoformat(p["at"].replace("Z", "+00:00")); lines = log.rstrip().split("\n"); ok = [l for l in lines if l.startswith("  ok ")]
-    cell = lambda n, want, yes: f'<td class="{"good" if want else "bad"}">{yes} ({n})</td>' if n else "<td>Not tested yet</td>"
-    rows = "".join(f'<tr><th scope="row">{name}<br><span>{what}</span></th>' + cell(p.get(k, {}).get("main"), True, "Allowed") + cell(p.get(k, {}).get("copy"), False, "Refused") + "</tr>" for k, name, what in ASKED)
-    if (p.get("network") or {}).get("deny_all"): rows += '<tr><th scope="row">Any outside website<br><span>deny-all network policy</span></th><td class="good">Blocked</td><td class="good">Blocked</td></tr>'
-    later = "" if "pinecone" in p else '<p class="soft">Pinecone was connected after this was recorded. Its row fills in when the test is run and recorded again.</p>'
-    told = "".join(f'<p class="good">✓ ok  {escape(l[4:].strip())}</p>' if l in ok else f'<p class="{"soft" if l.startswith(" ") else "head"}">{escape(l.strip())}</p>' for l in lines)
-    return f"{len(ok)} checks passed", (f'<p><span class="badge live">Recorded on the live Sprites</span> <time datetime="{escape(p["at"])}">{at.day} {at:%B %Y, %H:%M} UTC</time></p><div class="wide-table"><table><thead><tr><th scope="col">Asked for</th><th scope="col">Main Sprite<br><span>the owner’s</span></th><th scope="col">Grandma’s forked Sprite<br><span>her copy</span></th></tr></thead><tbody>{rows}</tbody></table></div>{later}'
-        f'<details><summary>The raw log, line by line</summary><div class="log">{told}</div><p><a href="/demo/safety-proof.log">Open it as a text file</a></p></details>')
+    """The recorded safety proof, as (how many checks passed, the table and the logs). Only what was written down is said here."""
+    got = records(root); p, log = got.get("safety-proof", ({}, ""))
+    if not p: return "", '<p class="soft">There is no saved proof to show right now.</p>'
+    rows = "".join(f'<tr role="row"><th role="rowheader" scope="row">{name}<br><span>{what}</span></th>' + cell(got, k, "main") + cell(got, k, "copy") + "</tr>" for k, name, what in ASKED)
+    if (p.get("network") or {}).get("deny_all"): rows += '<tr role="row"><th role="rowheader" scope="row">Any outside website<br><span>deny-all network policy</span></th><td role="cell" class="good">Blocked</td><td role="cell" class="good">Blocked</td></tr>'
+    more = ""
+    if later := got.get("connectors-proof"): more += f'<div class="stack also"><p><b>The connectors, asked again on {when(later[0]["at"])}.</b> ' + ("Both computers were asked." if later[0].get("complete") else "Only the main Sprite was asked, because Grandma had no copy then.") + "</p>" + _log("connectors-proof", later[1]) + "</div>"
+    if (c := got.get("pinecone-check")) and (s := c[0].get("stranger")):
+        more += (f'<div class="stack also"><p><b>Pinecone, a separate check on {when(c[0]["at"])}.</b> The main Sprite got 200. A stranger asked for the family’s {s["private_photos"]} private photos in {s["ways"]} ways each and got {s["answer"]} every time, and a public search that asked for the family’s part still found only samples. '
+                 'Shoebox itself enforced that.' + (' Whether Fly.io refuses Grandma’s copy Pinecone is not tested yet: she had no copy then.' if 'Not tested' in cell(got, "pinecone", "copy") else "") + "</p>" + _log("pinecone-check", c[1]) + "</div>")
+    return f"{log.count(chr(10) + '  ok ') + log.startswith('  ok ')} checks passed", (f'<p><span class="badge live">Recorded on the live Sprites</span> {when(p["at"])}</p><table class="asked" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Asked for</th><th role="columnheader" scope="col">Main Sprite<br><span>the owner’s</span></th><th role="columnheader" scope="col">Grandma’s forked Sprite<br><span>her copy</span></th></tr></thead><tbody role="rowgroup">{rows}</tbody></table>'
+        + _log("safety-proof", log) + more)
+
+
+@functools.lru_cache(4)
+def rewound(root):
+    """The Undo clip with its label, and beside it what the live Sprite really did, from the log of the whole proof."""
+    p, log = records(root).get("safety-proof", ({}, "")); lines = [l[4:].strip() for l in log.split("\n") if l.startswith("  ok ") and any(w in l for w in TOLD)]
+    real = (f'<p><span class="badge live">Recorded on the live Sprite</span> {when(p["at"])}</p><ul class="ticks">' + "".join(f"<li>{escape(l[0].upper() + l[1:])}.</li>" for l in lines) + "</ul>"
+            '<p class="soft">The batch was empty. This tested the rewind itself, not dating a whole folder. A live folder batch hasn’t been recorded yet.</p>') if len(lines) == len(TOLD) and (p.get("undo") or {}).get("original_unchanged") else '<p class="soft">There is no saved result from the live Sprite right now.</p>'
+    return (f'<div class="two even"><figure class="clip"><video src="/static/undo.mp4" poster="/static/undo.webp" width="1000" height="640" controls muted playsinline preload="none" aria-label="An Undo. {UNDO_CAPTION}"></video><figcaption><b>{UNDO_CAPTION}</b></figcaption></figure><div class="stack">{real}</div></div>')
+
+
+@functools.lru_cache(4)
+def started(root):
+    """What the scanning table and the sample timeline look like once the page is awake, so that nothing moves then. The scripts draw the
+    same again, with buttons that work."""
+    items = json.loads(f.read_text(encoding="utf-8")) if (f := root / "photos.json").exists() else []; picks = sorted((i for i in items if i.get("pick")), key=lambda i: i["pick"])
+    table = ('<div class="table pre"><div class="top"><h2>Try it with a print</h2></div><div class="row"><button class="main" disabled>Hold it up to the camera</button><button disabled>Choose a photo of it</button></div><div class="near"><h3>No print nearby? Pick one off our table.</h3><div class="samples">'
+             + "".join(f'<button disabled aria-label="Scan this sample: {escape(i["caption"])}"><img src="/demo/small/{i["id"]}.jpg" alt="" loading="lazy"></button>' for i in picks) + '</div></div><p class="soft foot"><span class="busy" aria-hidden="true"></span> Waking up the Sprite (a few seconds). It sleeps when nobody is here.</p></div>')
+    years = sorted(p["date"][:4] for p in json.loads(f.read_text(encoding="utf-8"))["photos"]) if (f := root / "inside.json").exists() else []; span = f"{years[0]}–{years[-1]}" if years else "&nbsp;"
+    try: s = json.loads((root / "ripple.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError): return table, '<p class="soft">Opening the file.</p>', span, str(len(items) or "&nbsp;")
+    card = lambda p: (f'<article class="ripple"><img src="{p["thumb"]}" alt="{escape(p["caption"])}" loading="lazy"><div class="stack" style="gap:6px"><b>{escape(p["caption"])}</b><p class="soft">In the photo: {escape(", ".join(p["who"]))}.</p><div class="found">{p["before"]}</div>'
+                      f'<p class="{"good" if p["held"] else "bad"}">{"✓ Fits" if p["held"] else "✗ Misses"} the real date: {p["known"]}</p>' + ("" if p["held"] else '<p class="soft">The planted mistake is to blame: the file says she was born in 1938.</p>') + "</div></article>")
+    ripple = ('<div class="two"><div class="stack"><div class="chips">' + "".join(f'<button disabled{"" if n else " class=on"}>{p["label"]}</button>' for n, p in enumerate(s["presets"])) + '<button disabled>Start again</button></div><label>Family timeline.md'
+              f'<textarea class="file" rows="11" readonly>{escape(s["text"])}</textarea></label><div><p class="soft">No change yet. Start with “Fix the wrong year”, or type in the file.</p></div><div class="row"><button class="main" disabled>Approve, and date again (0 AI calls)</button></div></div>'
+              '<div class="stack"><div></div><div class="stack">' + "".join(map(card, s["photos"])) + "</div></div></div>")
+    return table, ripple, span, str(len(items))
+
+
+def lives(cfg):
+    """The quiet line under the scanning table. app.js adds what is connected."""
+    if cfg.role == "web": return "You are at the front door, a small Fly.io computer of its own. It holds no family photos and has no connectors."
+    return "This page runs on its own Sprite, a small Fly.io computer that sleeps when nobody is here. Keys are kept outside the Sprite, never on it." if cfg.backend == "sprite" else ""
 
 
 @functools.lru_cache(32)

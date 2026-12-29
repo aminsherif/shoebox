@@ -5,11 +5,20 @@ import urllib.error
 import urllib.request
 
 GATEWAY = "http://sprite.internal/v1/gateway"
+QUIET = False                      # the gateway gave no list of connectors when it was last asked, as in the first seconds after a deploy
 
 
 class ServiceError(Exception):
     def __init__(self, message, status=None, body=b""):
         super().__init__(message); self.status, self.body = status, body
+
+
+def passing(e) -> bool:
+    """A failure that goes away by itself: no connection, or a 502, 503 or 504. A refusal (401, 403), a missing thing (404) or an odd answer isn't one."""
+    return isinstance(e, ServiceError) and e.status in (None, 502, 503, 504)
+
+
+def quiet() -> bool: return QUIET
 
 
 def request(url, body=None, headers=None, method=None, timeout=30, limit=None) -> bytes:
@@ -24,10 +33,11 @@ def request(url, body=None, headers=None, method=None, timeout=30, limit=None) -
 
 
 def _mine(provider: str) -> dict:
-    try: got = json.loads(request(f"{GATEWAY}/list", timeout=8))
+    global QUIET
+    try: got = json.loads(request(f"{GATEWAY}/list", timeout=8)); QUIET = False
     except (ServiceError, ValueError):
-        try: got = json.loads(subprocess.run(["sprite-env", "connectors", "list"], capture_output=True, text=True, timeout=10).stdout)
-        except (OSError, subprocess.SubprocessError, ValueError): return {}
+        try: got = json.loads(subprocess.run(["sprite-env", "connectors", "list"], capture_output=True, text=True, timeout=10).stdout); QUIET = False
+        except (OSError, subprocess.SubprocessError, ValueError): QUIET = True; return {}
     for c in got.get("connections") or []:
         url = str(c.get("gateway_base_url") or "")
         if c.get("provider") == provider and url.startswith("http://sprite.internal/"): return c

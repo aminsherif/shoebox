@@ -21,7 +21,7 @@ LOOKS = 2             # goes up when imaging.look_of starts to use other names
 
 class Refused(Exception):
     """Something the person can't do right now. The message is for them."""
-    def __init__(self, message, status=409): super().__init__(message); self.status = status
+    def __init__(self, message, status=409, retry=None): super().__init__(message); self.status, self.retry = status, retry      # retry: whether the page may ask again by itself
 
 
 def told(g, by):

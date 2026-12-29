@@ -1,15 +1,15 @@
 // What a visitor can try without signing in: the tour, Inside Box and the sample timeline. None of it touches the owner's files.
-import { $, h, fill, api, toast, busy } from './common.js';
+import { $, h, fill, api, busy, patiently } from './common.js';
 
 // ---- the 60-second tour ------------------------------------------------------------------------------------------
 
 $('#judge-off').onclick = () => { document.documentElement.dataset.judge = 'off'; try { localStorage.setItem('shoebox-judge', 'off'); } catch { } };
-const KEPT = 'shoebox-tour', stops = () => [...document.querySelectorAll('.judge .stops a[data-say]')].filter(a => !a.hidden);      // the search is a stop only while Pinecone answers
+const KEPT = 'shoebox-tour', stops = () => [...document.querySelectorAll('.judge .stops a[data-say]')];
 let stop = '#live', started = false, touched = false;
 function tour(to) {                                         // it only says where you are. The links do what they do
   if (to) { stop = to; started = true; try { sessionStorage.setItem(KEPT, to); } catch { } }
   const all = stops(), at = Math.max(0, all.findIndex(a => a.hash === stop)), text = all[at].textContent.replace(/^\d+\. /, '');
-  all.forEach((a, n) => n === at && started ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'));
+  all.forEach((a, n) => n === at && started ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')); if (to) $('#stops').scrollTo({ left: all[at].offsetLeft - 14 });
   $('#tour').classList.toggle('on', started); fill($('#tour-say'), h('b', {}, `Step ${at + 1} of ${all.length}${started ? `, ${text[0].toLowerCase() + text.slice(1)}` : ''}.`), ` ${all[at].dataset.say}`);
   $('#tour-back').disabled = at === 0; $('#tour-next').disabled = at === all.length - 1; document.documentElement.style.setProperty('--tour', started ? `${$('#tour').offsetHeight}px` : '0px');
 }
@@ -22,37 +22,43 @@ let kept = null; try { kept = sessionStorage.getItem(KEPT); } catch { } tour(kno
 ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(k => addEventListener(k, () => touched = true, { once: true, passive: true }));
 const settle = () => { if (!touched && known()) $(location.hash)?.scrollIntoView(); };      // the page above grew after the browser went to the link's place
 
+const strip = $('#stops'), more = () => $('.judge').classList.toggle('end', strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 8);      // the arrow shows that the strip goes on
+strip.addEventListener('scroll', more, { passive: true }); addEventListener('resize', more); more();
+$('#stops-more').onclick = () => strip.scrollBy({ left: strip.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+
 // ---- inside Box --------------------------------------------------------------------------------------------------
 
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-function inside(s, asking) {
+const TRYING = { asking: () => 'Asking Box now.', again: () => 'Box isn’t answering yet. Trying again by itself.', stopped: () => ['Box didn’t answer just now. ', h('button.quiet.small', { onclick: askBox }, 'Try again')] };
+function inside(s, how) {                                   // how: where the asking is, as in TRYING, or nothing once Box has answered
   const el = $('#inside-box'), by = {}; for (const p of s.photos) (by[p.decade] ??= []).push(p);
   const unsure = s.photos.filter(p => p.range), pane = h('div.pane.stack', { role: 'region', ariaLabel: 'What is in it', tabIndex: -1 }), home = 'Shoebox / Public samples';
   const badge = live => h('span', { className: live ? 'badge live' : 'badge' }, live ? 'Live from Box' : 'Saved copy');
-  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}. The SHA-1 fingerprints match Shoebox’s own copies, which are shown here.` : asking ? 'This is Shoebox’s own copy of what it puts there. Asking Box now.' : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
+  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}. The SHA-1 fingerprints match Shoebox’s own copies, which are shown here.` : how ? ['This is Shoebox’s own copy of what it puts there. ', TRYING[how]()] : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
   const prints = (l, name) => h('div.shots', {}, l.map(p => h('figure', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('figcaption', {}, name(p)))));
   const views = [
     ['To date', '', s.live.to_date, `${home}`, 'the 12 prints', () => [h('p', {}, 'New prints start here, with no date. A family drops theirs in Shoebox / To date. The samples wait on this public shelf instead. The originals are never changed.'), prints(s.photos, p => p.raw)]],
     ...Object.keys(by).sort().map(d => [d, d, s.live.finished, `${home} / Finished / ${d}`, 'this folder', () => [h('p', {}, 'A dated copy goes in the folder of its decade. The date is inside the photo file, where Windows and Google Photos look for it.'), prints(by[d], p => [h('b', {}, `Date taken: ${p.date}`), h('br'), p.file])]]),
-    ['Archive Index.md', 'md', s.live.index, `${home} / Archive Index.md`, 'this file', () => [h('p', {}, 'Which untouched original belongs to which dated copy, and why. A new Shoebox can rebuild its catalog from a file like this, with no AI.'),
-      h('div.sheet', { tabIndex: 0, role: 'region', ariaLabel: 'Archive Index.md' }, h('table', {}, h('thead', {}, h('tr', {}, ['Untouched original', 'Box file ID', 'SHA-1', 'Dated copy', 'Date in the file', 'Why'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, s.photos.map(p => h('tr', {}, h('th', { scope: 'row' }, p.raw), h('td', {}, p.raw_id || 'given by Box'), h('td', { title: p.sha1 }, p.sha1.slice(0, 10) + '…'), h('td', {}, p.file), h('td', {}, p.date), h('td', {}, p.why))))))]],
+    ['Archive Index.md', 'md', s.live.index, `${home} / Archive Index.md`, 'this file', () => [h('p', {}, 'The family’s ledger. Each line says: this original became this dated copy, and here is why. The ID and the fingerprint at the end prove which files are meant, so a new Shoebox can rebuild its catalog from Box, with no AI.'),
+      h('div.sheet.index', { tabIndex: 0, role: 'region', ariaLabel: 'Archive Index.md' }, h('table', {}, h('thead', {}, h('tr', {}, ['Untouched original', 'Dated copy', 'Date in the file', 'Why', 'Box file ID', 'Fingerprint (SHA-1)'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, s.photos.map(p => h('tr', {}, h('th', { scope: 'row' }, p.raw), [['Dated copy', p.file], ['Date in the file', p.date], ['Why', p.why], ['Box file ID', h('span.id', {}, p.raw_id || 'given by Box')], ['Fingerprint', h('span.id', { title: p.sha1 }, p.sha1.slice(0, 10) + '…')]].map(([k, v]) => h('td', { 'data-label': k }, h('span', {}, v))))))))]],
     ['Needs Grandma.md', 'md', s.live.grandma, `${home} / Needs Grandma.md`, 'this file', () => [h('p', {}, `Of these samples, ${unsure.length} have only a range of years. Each comes with what Gemini saw and a question for a relative.`),
       unsure.map(p => h('article.ripple', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('div.stack', { style: 'gap:4px' }, h('b', {}, p.when[0].toUpperCase() + p.when.slice(1)), h('p', {}, h('b', {}, 'Question: '), p.question), h('p.soft', {}, `What was enlarged: ${p.looked.join('; ') || 'nothing'}`), h('p.soft', {}, `Clues: ${p.clues.join('; ')}`))))]],
   ];
   const tabs = views.map(([name, kind, live], i) => h('button', { className: kind === 'md' ? 'file' : kind ? 'folder' : 'folder all', ariaPressed: 'false', onclick: () => open(i) }, h('span', {}, name), h('span.many', {}, kind === 'md' ? '' : kind ? by[kind].length : s.photos.length)));
-  const open = i => { inside.at = i; tabs.forEach((t, n) => t.setAttribute('aria-pressed', n === i)); const [, , live, path, what, draw] = views[i]; fill(pane, h('p.path', {}, path), says(live, what), draw()); };
+  const open = i => { inside.at = i; inside.now = [views[i][2], views[i][4]]; tabs.forEach((t, n) => t.setAttribute('aria-pressed', n === i)); const [, , live, path, what, draw] = views[i]; fill(pane, h('p.path', {}, path), says(live, what), draw()); };
   fill(el, h('div.box', {}, h('div.tree', { role: 'group', ariaLabel: 'Folders and files' }, h('b.step', {}, '1. New prints'), tabs[0], h('b.step', {}, '2. Finished, by decade'), tabs.slice(1, -2), h('b.step', {}, '3. Files anyone can read'), tabs.slice(-2)), pane)); inside.names = views.map(v => v[0]); inside.open = open; open(inside.at ?? inside.names.indexOf('1940s'));
+  inside.how = to => { how = to; $('#inside-box .says').replaceWith(says(...inside.now)); };
   const all = s.live.to_date && s.live.finished && s.live.index, b = $('#way-badge'); b.textContent = all ? 'Live from Box' : 'Saved copy'; b.className = all ? 'badge live' : 'badge';      // the row under the photo shows these three
 }
 document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => { const n = inside.names?.indexOf(a.dataset.open) ?? -1; if (n >= 0) inside.open(n); }));
-const saved = async () => { const r = await fetch('/demo/inside.json'); if (!r.ok) throw new Error('The folder can’t be shown right now.'); return r.json(); };
-(async () => {                                              // the saved copy first, and Box's own answer when it comes
-  const s = await saved(); inside(s, true);
-  for (let n = 0, got; n < 6; n++) {
-    got = await api('/api/inside').catch(() => s); inside(got, got.reading); if (!got.reading) return;
-    await new Promise(r => setTimeout(r, 2500));            // another visitor's page is asking Box right now
-  }
-})().catch(e => fill($('#inside-box'), h('p.say.warn', {}, e.message)));
+const saved = async () => { const r = await fetch('/demo/inside.json'); if (!r.ok) throw Object.assign(new Error('The folder can’t be shown right now.'), { status: r.status }); return r.json(); };
+let first = null;                                           // the saved copy, once it is drawn
+async function askBox() {                                   // Box's own answer when it comes. If it doesn't, the saved copy stays, and says so
+  inside.how('asking'); let r = null;
+  try { r = await patiently(async () => { const r = await api('/api/inside'); return { ...r, retry: r.reading || r.retry }; }, { wait: () => inside.how('again') }); } catch { }
+  if (r && Object.values(r.live).some(Boolean)) inside(r, r.retry ? 'stopped' : ''); else if (r && !r.retry) inside(r); else inside.how('stopped');
+}
+patiently(saved).then(s => { first = s; inside(s, 'asking'); return askBox(); }).catch(e => first || fill($('#inside-box'), h('p.say.warn', {}, e.message)));
 
 // ---- one line in a file ------------------------------------------------------------------------------------------
 

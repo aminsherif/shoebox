@@ -2,12 +2,17 @@
 # Prove on the live site that Grandma's copy can't use Gemini, Tigris, Box or Pinecone, that an Undo leaves the originals in Box alone,
 # and that Fly.io's deny-all network policy keeps both Sprites off the outside internet.
 # Keeps the log.
-#   bash scripts/prove.sh
+#   bash scripts/prove.sh                      the whole proof
+#   bash scripts/prove.sh --connectors-only    only asks the connectors, and only reads: no sign-in, no Undo, no checkpoint, no copy made, no deploy
 # Uses her copy if there is one, and leaves it alone. If there is none, it makes one and removes it at the end. No photo is scanned or
 # changed, and Gemini is only asked to list its models, which uses none of the free quota. It opens an empty batch and undoes it, so
 # the site restarts once, and a visitor's scan from those few seconds is lost.
+# --connectors-only saves its own record, demo/connectors-proof.log and .json, and never touches the whole proof. It uses Grandma's copy if
+# there is one and leaves it alone. If there is none, it asks only from the main Sprite and says so. To test a copy too, press Ask Grandma
+# on the page yourself first, and end the link afterwards.
 # The log has no address of a stored file, no bucket name, no connector ID and no private link in it.
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+ONLY=; case "${1:-}" in "") ;; --connectors-only) ONLY=1 ;; *) die "Use: bash scripts/prove.sh [--connectors-only]" ;; esac
 real_org; U=$(url "$MAIN"); C=$(url "$REVIEW"); JAR=$(mktemp); LOG=demo/safety-proof.log; T=$(mktemp); FAILED=0; MADE=; CODES=
 finish() { [ -z "$MADE" ] || post /api/review/close >/dev/null || true; rm -f "$JAR" "$T"; }
 trap finish EXIT
@@ -15,6 +20,50 @@ note() { printf '%s\n' "$*" | tee -a "$T"; }
 pass() { note "  ok    $*"; }
 fail() { note "  FAIL  $*"; FAILED=1; }
 code() { local s=$1; shift; on "$s" curl -s -m 30 -o /dev/null -w '%{http_code}' "$@" 2>/dev/null | tr -dc 0-9 || true; }
+
+# Asks each connector from the main Sprite, and with 1 also from Grandma's copy. It only reads.
+ask_connectors() {
+local K M GW F WANT WHAT C1 C2
+for K in gemini tigris box pinecone; do
+  M=$(on "$MAIN" sprite-env connectors find $K 2>/dev/null || true); GW=$(echo "$M" | field gateway_base_url)
+  if [[ $K = pinecone && $M == *'"match"'* && ! $M =~ \"match\":\ *\"connected\" ]]; then note "        pinecone is not connected to the main Sprite. The search is optional, so it is left out here"; continue; fi
+  if [[ ! $M =~ \"match\":\ *\"connected\" || -z $GW ]]; then fail "$K is not connected to the main Sprite, so this proves nothing about it"; continue; fi
+  F=; [ "$1" = 0 ] || F=$(on "$REVIEW" sprite-env connectors find $K 2>&1 || true)
+  if [ "$1" = 0 ]; then :; elif [[ $F == *'"match"'* && ! $F =~ \"match\":\ *\"connected\" ]]; then pass "$K: the copy is told it may not use it"; else fail "$K: the copy was not clearly refused. In the connector, set Name Prefix to $BASE, leave Sprite Labels empty and turn \"Allow all sprites\" off"; fi
+  WANT=200
+  case $K in
+    gemini) WHAT=v1beta/models ;;
+    box)    WHAT=2.0/folders/0/items ;;
+    pinecone) WHAT=indexes ;;                              # only a list, which uses none of the free quota
+    tigris) WHAT=$FILE                                     # a file from before Box. If there never was one, the bucket itself saying "no such file" (404) shows the way in is open
+            [[ $WHAT == */* ]] || { WHAT=$BUCKET_USED/no-such-file; WANT=404; note "        no file was ever filed in Tigris, so this asks for one that isn't there: 404 is the bucket itself answering"; }
+            [[ -n $BUCKET_USED && $BUCKET_USED != null ]] || { [ -z "$ONLY" ] || { note "        tigris: no bucket is remembered on this computer, so it is left out here"; continue; }; fail "$K: Shoebox knows no bucket. Deploy with SHOEBOX_BUCKET"; continue; } ;;
+  esac
+  C1=$(code "$MAIN" "$GW/$WHAT")
+  if [ "$1" = 0 ]; then
+    CODES="$CODES, \"$K\": {\"main\": ${C1:-0}}"
+    [ "$C1" = "$WANT" ] && pass "$K: the main Sprite gets $C1" || fail "$K: the main Sprite got ${C1:-no answer}"; continue
+  fi
+  C2=$(code "$REVIEW" "$GW/$WHAT"); CODES="$CODES, \"$K\": {\"main\": ${C1:-0}, \"copy\": ${C2:-0}}"
+  if [[ $C1 == "$WANT" && $C2 == 4* && $WANT$C2 != 404404 ]]; then pass "$K: the main Sprite gets $C1, the copy gets $C2"; else fail "$K: the main Sprite got ${C1:-no answer}, the copy got ${C2:-no answer}"; fi
+done
+}
+
+if [ -n "$ONLY" ]; then
+  LOG=demo/connectors-proof.log; AT=$(date -u +%Y-%m-%dT%H:%M:%SZ); BOTH=0; FILE=; BUCKET_USED=$BUCKET
+  note "Shoebox, the connectors asked again, $AT"
+  note "Only reading: no Undo, no checkpoint, no copy made and no deploy"
+  for _ in $(seq 10); do G=$(curl -s -m 20 "$C/api/health" || true); [[ $G == *'"role":"review"'* ]] && { BOTH=1; break; }; sp info -o "$ORG" "$REVIEW" >/dev/null 2>&1 || break; sleep "${SHOEBOX_NAP:-2}"; done
+  [ $BOTH = 1 ] && pass "Grandma's copy is there and awake. It is used as it is, and stays" || note "        Grandma has no copy that answers, so only the main Sprite is asked. Whether her copy is refused was NOT tested"
+  note "The same request, through the connector gateway"
+  ask_connectors $BOTH
+  [ $FAILED = 0 ] || { note "Result: FAILED"; echo; echo "Something failed, so nothing was saved and the page still shows the older record. Read the lines above. If the copy got anything but a refusal, end her link now."; exit 1; }
+  if [ $BOTH = 0 ] && grep -q '"complete": true' demo/connectors-proof.json 2>/dev/null; then echo; echo "There is already a record that tested her copy too, so that one is kept."; exit 0; fi
+  [ $BOTH = 1 ] && note "Result: passed" || note "Result: passed, for the main Sprite only"
+  cp "$T" "$LOG"; printf '{"at": "%s", "passed": true, "complete": %s, "copy": %s%s}\n' "$AT" "$([ $BOTH = 1 ] && echo true || echo false)" "$([ $BOTH = 1 ] && echo "\"$REVIEW\"" || echo null)" "$CODES" > demo/connectors-proof.json
+  say "Saved in $LOG"; echo "The whole proof in demo/safety-proof.log is unchanged. Commit demo/connectors-proof.log and demo/connectors-proof.json, and deploy when you like."
+  exit 0
+fi
 
 say "Sign in"; sign_in
 AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -58,24 +107,7 @@ N=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$C/" || true); [ "$N" = 404 ] 
 
 note "The same request from both, through the connector gateway"
 A=$(get /api/archive); FILE=$(echo "$A" | field sample); BUCKET_USED=$(echo "$A" | field bucket)
-for K in gemini tigris box pinecone; do
-  M=$(on "$MAIN" sprite-env connectors find $K 2>/dev/null || true); GW=$(echo "$M" | field gateway_base_url)
-  if [[ $K = pinecone && $M == *'"match"'* && ! $M =~ \"match\":\ *\"connected\" ]]; then note "        pinecone is not connected to the main Sprite. The search is optional, so it is left out here"; continue; fi
-  if [[ ! $M =~ \"match\":\ *\"connected\" || -z $GW ]]; then fail "$K is not connected to the main Sprite, so this proves nothing about it"; continue; fi
-  F=$(on "$REVIEW" sprite-env connectors find $K 2>&1 || true)
-  if [[ $F == *'"match"'* && ! $F =~ \"match\":\ *\"connected\" ]]; then pass "$K: the copy is told it may not use it"; else fail "$K: the copy was not clearly refused. In the connector, set Name Prefix to $BASE, leave Sprite Labels empty and turn \"Allow all sprites\" off"; fi
-  WANT=200
-  case $K in
-    gemini) WHAT=v1beta/models ;;
-    box)    WHAT=2.0/folders/0/items ;;
-    pinecone) WHAT=indexes ;;                              # only a list, which uses none of the free quota
-    tigris) WHAT=$FILE                                     # a file from before Box. If there never was one, the bucket itself saying "no such file" (404) shows the way in is open
-            [[ $WHAT == */* ]] || { WHAT=$BUCKET_USED/no-such-file; WANT=404; note "        no file was ever filed in Tigris, so this asks for one that isn't there: 404 is the bucket itself answering"; }
-            [[ -n $BUCKET_USED && $BUCKET_USED != null ]] || { fail "$K: Shoebox knows no bucket. Deploy with SHOEBOX_BUCKET"; continue; } ;;
-  esac
-  C1=$(code "$MAIN" "$GW/$WHAT"); C2=$(code "$REVIEW" "$GW/$WHAT"); CODES="$CODES, \"$K\": {\"main\": ${C1:-0}, \"copy\": ${C2:-0}}"
-  if [[ $C1 == "$WANT" && $C2 == 4* && $WANT$C2 != 404404 ]]; then pass "$K: the main Sprite gets $C1, the copy gets $C2"; else fail "$K: the main Sprite got ${C1:-no answer}, the copy got ${C2:-no answer}"; fi
-done
+ask_connectors 1
 note "        Both Sprites carry the label \"$LABEL\", so a connector that let that label in would have let the copy in too."
 note "The outside internet, blocked by Fly.io itself"
 # Fly.io enforces the network policy outside the Sprite, and a Sprite can only read it. deny_all: the policy is the one rule "deny *".

@@ -1,8 +1,6 @@
-import { $, h, fill, api, toast, busy, captionField, dateFields, nameFields } from './common.js';
+import { $, h, fill, api, toast, busy, passing, patiently, captionField, dateFields, nameFields } from './common.js';
 
 let S = null, stream = null;
-// The Undo clip. To swap in a recording from the real Sprite: replace static/undo.mp4, and change this one caption. The README has the same note.
-const UNDO_CAPTION = 'Practice clip: recorded on one computer with stand-ins, not on the live Sprite. A live recording will replace it.';
 const table = $('#scan'), MB = 1048576;
 const put = (...kids) => { table.replaceChildren(h('div.table', {}, ...kids)); };
 const top = (title, ...right) => h('div.top', {}, h('h2', {}, title), h('div.row', {}, ...right));
@@ -14,9 +12,10 @@ const jump = () => table.scrollIntoView({ behavior: matchMedia('(prefers-reduced
 const shelf = () => S.archive.name || 'the archive';               // Box or Tigris, whichever is really in use
 let shown = null, waiting = null, edits = null;                     // the public shelf, the photos waiting in Box, and changes read from the family timeline
 const inBox = () => S.archive.name === 'Box';
-async function load() { S = await api('/api/state'); draw(); if (S.folder?.running) follow(); }
+async function load() { S = await api('/api/state'); draw(); if (S.folder?.running) follow(); if (S.search_soon) searchBack(); }
 async function fromBox() {                                  // once per visit. After that, only when a button is pressed
-  if (S.owner ? inBox() && !waiting : !shown) { S.owner ? waiting = await api('/api/to-date', {}).catch(e => ({ error: e.message })) : shown = await api('/api/samples').catch(() => null); draw(); }
+  if (S.owner) { if (inBox() && !waiting) { waiting = await api('/api/to-date', {}).catch(e => ({ error: e.message })); draw(); } return; }
+  if (shown) return; const got = await patiently(() => api('/api/samples'), { stop: () => S.owner, wait: r => { if (r && !shown) { shown = r; draw(); } } }).catch(() => null); if (got) { shown = got; draw(); }
 }
 
 function draw() {
@@ -31,7 +30,7 @@ function draw() {
   fill($('#box'), 
     h('h2', {}, S.owner ? 'In the box' : 'The sample box'),
     !S.owner && h('p.soft', { style: 'margin-top:6px' }, 'Public domain photos to look through and try. Anything you scan joins them on this device only, and leaves Shoebox after a day.', ' ', h('a', { href: '/demo/album.pdf' }, 'See them as a printed album (PDF)'), '.'),
-    !S.owner && shown && h('p.soft', { style: 'margin-top:6px' }, h('span.badge', { className: shown.from ? 'badge live' : 'badge' }, shown.badge), ' ', shown.from ? `Checked against a public shelf in Box on ${clock(shown.read_at)}. ${shown.ids.length < shown.of ? `${shown.of - shown.ids.length} of ${shown.of} didn’t match Shoebox’s own copy exactly, so ${shown.of - shown.ids.length === 1 ? 'it isn’t' : 'they aren’t'} shown.` : `All ${shown.of} match Shoebox’s own copies exactly.`}` : shown.answered ? `Box answered on ${clock(shown.read_at)}, but no sample on its public shelf matched, so these are Shoebox’s own copies.` : `The shelf in Box can’t be read right now, so ${shown.cached ? `this is what was there on ${clock(shown.read_at)}, shown from Shoebox’s own copies.` : 'these are Shoebox’s own copies.'}`),
+    !S.owner && shown && h('p.soft', { style: 'margin-top:6px' }, h('span.badge', { className: shown.from ? 'badge live' : 'badge' }, shown.badge), ' ', shown.from ? `Checked against a public shelf in Box on ${clock(shown.read_at)}. ${shown.ids.length < shown.of ? `${shown.of - shown.ids.length} of ${shown.of} didn’t match Shoebox’s own copy exactly, so ${shown.of - shown.ids.length === 1 ? 'it isn’t' : 'they aren’t'} shown.` : `All ${shown.of} match Shoebox’s own copies exactly.`}` : shown.answered ? `Box answered on ${clock(shown.read_at)}, but no sample on its public shelf matched, so these are Shoebox’s own copies.` : `The shelf in Box can’t be read right now, so ${shown.cached ? `this is what was there on ${clock(shown.read_at)}, shown from Shoebox’s own copies.` : 'these are Shoebox’s own copies.'}`, shown.retry && h('button.quiet.small', { onclick: () => { shown = null; fromBox(); } }, 'Try again')),
     !all.length && h('div.empty', { style: 'margin-top:20px' }, 'Nothing here yet. Scan your first print above, and its decade will appear here.'),
     ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
   );
@@ -66,18 +65,24 @@ function look(p) {
 const alikeButton = (p, close) => S.search && h('button', { onclick: () => { close(); alike(p); } }, 'Find photos like this');
 const TRY = ['A day at the beach', 'Children at school', 'A family with their horse', 'The city in the 70s'];
 function finder() {
-  $('#similar').hidden = !S.search; $('#step-similar').hidden = !S.search || S.owner; document.dispatchEvent(new Event('stops')); if (!S.search) return;
+  $('#similar').hidden = S.owner && !S.search; const step = $('#step-similar'), off = !S.search, form = $('#similar-form'); step.dataset.on ??= step.dataset.say; step.classList.toggle('off', off);
+  step.dataset.say = off ? 'Pinecone isn’t answering right now, so the search is off. Everything else works.' : step.dataset.on; document.dispatchEvent(new Event('stops')); form.querySelectorAll('input, button').forEach(e => e.disabled = off);
   $('#similar-note').textContent = S.owner ? 'This searches your own photos. Their captions, names, dates and clues are kept in your Pinecone index, apart from the public samples.' : 'Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.';
-  fill($('#similar-chips'), !S.owner && TRY.map(t => h('button', { type: 'button', onclick: () => { $('#similar-text').value = t; find(t); } }, t)));
+  if (off && !S.owner) fill($('#similar-note'), asking ? 'Pinecone isn’t answering yet. Trying again by itself.' : ['The search is off, because Pinecone isn’t answering or isn’t connected. Everything else works. ', h('button.quiet.small', { type: 'button', onclick: searchBack }, 'Try again')]);
+  fill($('#similar-chips'), !S.owner && TRY.map(t => h('button', { type: 'button', disabled: off, onclick: () => { $('#similar-text').value = t; find(t); } }, t)));
 }
-let looking = 0;
+let looking = 0, asking = false;
+async function searchBack() {                               // it only asks whether Pinecone is connected yet, and searches for nothing
+  if (asking || S.search) return; asking = true; finder();
+  const r = await patiently(async () => { const r = await api('/api/search'); return { ...r, retry: !r.search && r.soon }; }, { stop: () => S.search }).catch(() => null); asking = false; if (r) S.search = r.search; finder();
+}
 async function results(title, get) {
   const mine = ++looking, el = $('#similar-found'); fill(el, h('p', {}, h('span.busy', { style: 'display:inline-flex' }), ' Asking Pinecone'));
   try {
-    const r = await get(); if (mine !== looking) return; const all = S.owner && r.searched === 'family' ? S.family : S.demo;
+    const r = await patiently(get, { stop: () => mine !== looking, wait: () => fill(el, h('p', {}, h('span.busy', { style: 'display:inline-flex' }), ' Pinecone isn’t answering yet. Trying again by itself.')) }); if (mine !== looking) return; const all = S.owner && r.searched === 'family' ? S.family : S.demo;
     fill(el, h('h3', {}, title), h('p.soft', {}, h('span.badge.live', {}, S.stand_ins ? 'Live, with a stand-in for Pinecone' : 'Live from Pinecone'), ` ${r.hits.length} found in ${r.ms} ms. ${r.first?.length ? `Photos from the ${r.first.join(' and ')} come first, then the strongest matches.` : 'The strongest match comes first.'}`),
       r.hits.length ? h('div.shots', {}, r.hits.map(p => { const c = all.find(q => q.id === p.id); return h('button.hit', { disabled: !c, onclick: () => look(c) }, h('img', { src: p.thumb, alt: '', loading: 'lazy' }), h('b', {}, cap(p.date)), h('span', {}, p.caption || 'No caption yet'), h('span.soft', {}, p.reason)); })) : h('p', {}, 'Nothing yet. New photos take a few seconds to show up.'));
-  } catch (e) { if (mine !== looking) return; fill(el); toast(e.message); if (e.status === 503) { S.search = false; finder(); } }
+  } catch (e) { if (mine !== looking) return; if (passing(e)) return fill(el, h('p.say.warn', {}, 'Pinecone didn’t answer just now. Everything else works. ', h('button.quiet.small', { onclick: () => results(title, get) }, 'Try again'))); fill(el); toast(e.message); if (e.status === 503) { S.search = false; finder(); } }
 }
 const find = text => results(`“${text}”`, () => api('/api/search', { text }));
 function alike(p) { $('#similar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return results(`Photos like “${p.caption || cap(p.date)}”`, () => api(`/api/similar/${p.id}`)); }
@@ -102,14 +107,13 @@ function ready() {                                           // what #live shows
 const toLive = async () => { await loaded; ready(); };
 document.querySelector('.judge a[href="#live"]').addEventListener('click', toLive);
 addEventListener('hashchange', () => { if (location.hash === '#live') toLive(); });
-$('#tour-undo').onclick = undoClip;
 function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
 function start() {
   stopCamera();
   const file = pick(f => send(f));
   put(top(S.owner ? 'Scan a print' : 'Try it with a print'),
     h('div.row', {}, h('button.main', { onclick: () => camera('Hold the print flat, fill the frame, and keep your fingers on the edges.', send) }, 'Hold it up to the camera'), h('button', { onclick: () => file.click() }, 'Choose a photo of it'), file),
-    S.demo.length > 0 && !S.owner && h('div', { style: 'margin-top:22px' }, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.small, alt: '', loading: 'lazy' }))))));
+    S.demo.length > 0 && !S.owner && h('div.near', {}, h('h3', {}, 'No print nearby? Pick one off our table.'), h('div.samples', {}, S.demo.filter(p => p.pick).sort((a, b) => a.pick - b.pick).map(p => h('button', { onclick: () => sample(p.id), ariaLabel: `Scan this sample: ${p.caption}` }, h('img', { src: p.small, alt: '', loading: 'lazy' }))))), !S.owner && h('p.soft.foot', {}, 'A photo of your own is private to you here, and is cleared after a day.'));
 }
 function pick(done) { return h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) done(f); } }); }
 
@@ -150,7 +154,7 @@ async function send(file) {
 async function sample(id, how) {                             // with 'live' or 'saved', straight on to that answer when the edges are clear
   wait('Finding the edges');
   try {
-    const scan = { ...await api(`/api/scan/sample/${id}`, {}), sent: `/demo/photo/${id}.jpg`, known: S.demo.find(p => p.id === id)?.date };
+    const scan = { ...await api(`/api/scan/sample/${id}`, {}), sent: `/demo/photo/${id}.jpg`, demo: id, known: S.demo.find(p => p.id === id)?.date };
     if (!how || !scan.sure) return corners(scan);
     await api(`/api/scan/${scan.id}/crop`, { corners: scan.corners, turn: 0, clean: true }); await details(scan, scan.corners, how);
   } catch (e) { toast(e.message); start(); }
@@ -179,7 +183,7 @@ function details(scan, pts, how) {
   let turn = 0, clean = true, v = 0, guess = null, asked = 0;
   const pic = h('img', { alt: 'The straightened print' }), show = () => pic.src = `/photo/${scan.id}/${clean ? 'clean' : 'plain'}.jpg?v=${++v}`; show();
   const recrop = () => api(`/api/scan/${scan.id}/crop`, { corners: pts, turn, clean }).then(show);
-  const rot = h('button', { onclick: () => busy(rot, () => { turn = (turn + 90) % 360; return recrop(); }) }, 'Turn it'), fade = h('input', { type: 'checkbox', checked: true, onchange: () => { clean = fade.checked; recrop().catch(e => toast(e.message)); } });
+  const rot = h('button', { onclick: () => busy(rot, () => { turn = (turn + 90) % 360; mark(); return recrop(); }) }, 'Turn it'), fade = h('input', { type: 'checkbox', checked: true, onchange: () => { clean = fade.checked; recrop().catch(e => toast(e.message)); } });
   const backNote = h('span.soft'), sendBack = async b => { try { const f = new FormData(); f.append('back', await shrink(b), 'back.jpg'); await api(`/api/scan/${scan.id}/back`, f); scan.has_back = true; backNote.textContent = 'I have the back.'; if (guess?.need_back && !gem.disabled) gem.click(); } catch (e) { toast(e.message); } }, bf = pick(sendBack);
   const rule = h('div.stack', { style: 'gap:8px', role: 'status' }); let soon;           // the fixed rules look again whenever a year or a name changes
   const recheck = () => { clearTimeout(soon); soon = setTimeout(async () => { const d = when.get(); if (!/^\d{4}/.test(d.date_from)) return fill(rule); try { const c = await api(`/api/scan/${scan.id}/check`, { ...d, people: who.chosen(), caption: words.value }); fill(rule, c.lines.filter(l => l.kind !== 'ok').map(l => h('p.say', { className: l.kind === 'clash' ? 'say warn' : 'say' }, l.text, l.year && h('button.quiet', { style: 'min-height:0;padding-block:0;margin-left:0', onclick: () => when.set(String(l.year)) }, `Use ${l.year}`))), c.narrow && h('button', { onclick: () => when.set(String(c.narrow[0]), String(c.narrow[1])) }, `Use ${c.narrow[0]} to ${c.narrow[1]}`)); } catch { fill(rule); } }, 350); };
@@ -190,19 +194,23 @@ function details(scan, pts, how) {
   when.el.addEventListener('change', recheck); words.addEventListener('change', recheck);
   const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why), s.place && closer(s, scan.sent || `/photo/${scan.id}/${s.side === 'back' ? 'back-view' : 'plain'}.jpg?s=${asked}`));
   const follow = l => { for (const s of l.slice(did.children.length)) did.append(step(s)); };          // each step shows up as Gemini takes it
+  const zoomed = h('div', { hidden: true }), mark = () => {              // where Gemini chose to look closer, drawn on the photo itself
+    const s = turn === 0 && guess?.steps?.find(s => s.place && s.side !== 'back'); zoomed.hidden = !s; if (!s) return; const [x, y] = PLACES[s.place] || PLACES.middle;
+    zoomed.className = 'zoomed'; zoomed.style.cssText = `left:${x * 45}%;top:${y * 45}%`; fill(zoomed, h('b', {}, `Gemini zoomed in here${scan.sample ? guess.live ? S.stand_ins ? ' (a stand-in)' : ' (live)' : ' (saved answer)' : ''}`));
+  };
   const ask = async (ai, live) => {
-    asked++;
+    asked++; zoomed.hidden = true;
     let going = ai && (!scan.sample || live); if (going) { rough.disabled = gem.disabled = run.disabled = true; did.replaceChildren(); fill(answer, live && h('p.soft', {}, 'Gemini is looking at it now. Each step shows up here as it happens.'), did); }
     const watch = async () => { while (going) { await new Promise(r => setTimeout(r, 600)); if (going) await api(`/api/scan/${scan.id}/steps`).then(r => going && follow(r.steps)).catch(() => { }); } }; watch();
     try { guess = await api(`/api/scan/${scan.id}/date`, { ai, live }); } finally { going = false; rough.disabled = false; if (scan.sample) gem.disabled = run.disabled = false; else gem.disabled = !ok.checked; }
-    did.replaceChildren(); follow(guess.steps || []); const back = guess.need_back && !scan.sample && !scan.has_back;
+    did.replaceChildren(); follow(guess.steps || []); mark(); const back = guess.need_back && !scan.sample && !scan.has_back;
     if (guess.caption && !words.value) setWords(guess.caption);
     const less = !guess.exact && guess.check.narrow;                                 // what the rules leave of the range
     if (guess.exact) when.set(guess.exact); else when.set(...(less || [guess.from, guess.to]).map(String));
     if (guess.how !== 'rough') rough.hidden = true;                                  // a rough guess has nothing to add to a real answer
     const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
     const why = less && h('p', {}, `Rule check: ${guess.check.lines.filter(l => l.kind === 'narrow').map(l => l.text).join(' ')} So I put in ${less[0] === less[1] ? less[0] : `${less[0]} to ${less[1]}`}.`);
-    fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
+    fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), scan.demo && h('div.row', {}, S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one'), h('a.btn', { href: '#undo' }, 'See an Undo')), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),
         guess.question && h('p', {}, `Worth asking your family: ${guess.question}`), guess.question && S.owner && h('p.soft', {}, 'Save a range of years and Grandma will see this on her page.'))]);
     rest.hidden = false; (scan.sample ? answer : save).scrollIntoView({ block: scan.sample ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
@@ -213,7 +221,7 @@ function details(scan, pts, how) {
   const run = h('button', { onclick: () => busy(run, () => ask(true, true), 'Asking Gemini') }, 'Run it live');
   const save = h('button.main', { onclick: () => busy(save, async () => { const p = await api(`/api/scan/${scan.id}/save`, { ...when.get(), caption: words.value, people: who.get() }); if (scan.box && waiting?.items) { waiting.waiting--; waiting.items = waiting.items.filter(f => f.id !== scan.box); } done(p); load().catch(() => { }); }, 'Writing the date into the file') }, 'Put it in the box');
   rest.append(years, when.el, rule, h('label', {}, 'Caption', words), who.el, h('div.row', {}, save));
-  put(top('When was this?', over()), h('div.two', {}, h('div.stack', {}, h('div.view', {}, pic), h('div.row', {}, rot, h('label.row', { style: 'font-weight:400' }, fade, 'Lift faded colours')), h('p.soft', {}, 'This changes colour and contrast only. It never redraws a face.')),
+  put(top('When was this?', over()), h('div.two', {}, h('div.stack', {}, h('div.view', {}, h('div.fit', {}, pic, zoomed)), h('div.row', {}, rot, h('label.row', { style: 'font-weight:400' }, fade, 'Lift faded colours')), h('p.soft', {}, 'This changes colour and contrast only. It never redraws a face.')),
     h('div.stack', {}, !scan.sample && h('div.stack', { style: 'gap:8px' }, h('p', {}, 'Is there writing on the back? It often has the date.'), h('div.row', {}, h('button', { onclick: () => bf.click() }, 'Add a photo of the back'), bf, backNote)), consent, h('div.row', {}, gem, scan.sample && run, rough, known), answer, rest))); jump();
   if (how) return how === 'live' ? busy(run, () => ask(true, true), 'Asking Gemini') : busy(gem, () => ask(true), 'Working it out');
 }
@@ -238,11 +246,7 @@ function done(p) {
 function visitors(el) {
   fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div.owner.pair', {},
     h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try a sample of her page'))),
-    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('p.soft', {}, UNDO_CAPTION), h('div.row', {}, h('button', { onclick: undoClip }, 'Watch the Undo clip')))));
-}
-function undoClip() {
-  const d = $('#look'), v = h('video', { src: '/static/undo.mp4', controls: true, muted: true, autoplay: true, playsInline: true, preload: 'metadata', ariaLabel: `An Undo. ${UNDO_CAPTION}` }); d.addEventListener('close', () => v.pause(), { once: true });
-  d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'An Undo'), h('button', { onclick: () => d.close() }, 'Close')), v, h('p', {}, h('b', {}, UNDO_CAPTION)), h('p.soft', {}, 'On the live site, the same button rewinds the whole Sprite. Only the owner can press it, because it goes back for everyone.'))); d.showModal();
+    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('a.btn', { href: '#undo' }, 'See the clip and the real result')))));
 }
 const undoButton = () => {
   const b = S.batch, undo = h('button.danger', { disabled: !b?.changes || !b.possible || S.folder?.running, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');

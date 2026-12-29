@@ -18,7 +18,7 @@ The strip at the top of the page has the same five steps. Opening a link never s
 2. **[See the Box folders](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
 3. **[Edit the family timeline](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
 4. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use and her fork is refused, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
-5. **[Search with Pinecone](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. This step shows only while Pinecone answers.
+5. **[Search with Pinecone](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. If Pinecone doesn't answer, the page tries again a few times, then says so.
 
 **Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
 
@@ -45,10 +45,24 @@ of it would be hard to build anywhere else:
   whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
 
 Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
-and press **Watch the Undo clip** on the live site. Her page there is only a sample and copies nothing: just the owner's
+and watch [an Undo clip](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) on the live site, beside what the live Sprite did on December 28, 2026. Her page there is only a sample and copies nothing: just the owner's
 **Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. **The Undo clip is a practice clip:**
-it was recorded on one computer with stand-ins, not on the live Sprite.
-<!-- UNDO CLIP: for a live recording, replace shoebox/static/undo.mp4, change UNDO_CAPTION at the top of shoebox/static/app.js, and change the sentence above. -->
+it was recorded on one computer with stand-ins, not on the live Sprite. There is no public Undo, because it goes back for everyone.
+<!-- UNDO CLIP: for a live recording, replace shoebox/static/undo.mp4 and undo.webp, change UNDO_CAPTION in shoebox/shell.py, and change the sentence above. -->
+
+### What it uses, and for what
+
+| Sprites feature or connector API | What Shoebox does with it |
+|---|---|
+| Sprite checkpoint and restore | saves the whole computer before a batch, and Undo puts it back |
+| Sprite fork | gives Grandma her own copy, deleted when the owner ends her link |
+| Deny-all network policy | neither computer can reach any outside website |
+| Sprites connectors | add each key outside the Sprite, and are set to answer the main Sprite only |
+| Sleep when idle | nothing runs while nobody is here. A long batch keeps the Sprite awake only until it is done |
+| Box API 2.0, folders and files | lists, adds, reads and updates files, and checks each one by its SHA-1 |
+| Gemini `generateContent` | looks at the photo, and chooses where to look closer |
+| Pinecone records with integrated embedding, and search | gets descriptions in words, never pictures, turns them into vectors itself and finds the closest |
+| Tigris, S3 files | the fallback archive when Box isn't connected |
 
 ## Why Box
 
@@ -165,12 +179,13 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The catalog can be rebuilt from Box alone, with no AI | `test_the_catalog_can_be_rebuilt_from_box_alone` | by hand, passed December 28, 2026: after **Sync from Box** wrote `Archive Index.md`, `sync --from-box --check` on the main Sprite rebuilt 2 of 2 photos with 0 AI calls, and the index came out the same, letter for letter |
 | With two Sprites, the front door has no catalog and no signing key, and refuses every owner route | `tests/test_web.py` | not set up yet. `scripts/deploy-split.sh` checks it there |
 | The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | **Run it now** passed on the main Sprite, December 28, 2026, with the schedule off. The refusal on a copy: tests only |
-| Similar photos and the search: the index is made once, visitors search only the samples, a visitor's photo is never sent, and it hides when Pinecone doesn't answer | `tests/test_similar.py` | by hand, passed in December 2026: 12 samples and 2 family photos in separate namespaces, searches the same as Pinecone's own, and private photos answered 404 to a visitor |
-| Pinecone refuses Grandma's copy | `test_the_safety_proof_with_pinecone` | not in the saved log yet. `scripts/prove.sh` now asks it too |
+| Similar photos and the search: the index is made once, visitors search only the samples, a visitor's photo is never sent, and only the search stops when Pinecone doesn't answer | `tests/test_similar.py` | by hand, passed in December 2026: 12 samples and 2 family photos in separate namespaces, searches the same as Pinecone's own, and private photos answered 404 to a visitor. Checked again December 29, 2026, in [`demo/pinecone-check.log`](demo/pinecone-check.log) |
+| Pinecone refuses Grandma's copy | `test_the_safety_proof_with_pinecone` | **not tested yet.** The main Sprite got 200 on December 29, 2026, but there was no copy then. `scripts/prove.sh --connectors-only` can record it |
+| After a failure that passes by itself (502, 503, 504, no connection), the open page asks Box or Pinecone again for about 45 seconds, then stops with a **Try again** button. It never repeats a write, a Gemini run or an Undo | `tests/test_retry.py` | not run there yet |
 | Opening, reloading or coming back to a link starts no live run and no search, and one click is one run | `tests/test_page.py` | not run there yet |
 | Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |
 
-Only the safety proof has its log in this repository. The December 27 runs, and those marked "by hand", left none here.
+Only the safety proof and the separate Pinecone check have a log in this repository. That check was written down from the owner's own look, not by `prove.sh`. The December 27 runs, and the others marked "by hand", left none here.
 
 ## Known limits
 
@@ -218,6 +233,7 @@ You need Python 3.10 or later and [ExifTool](https://exiftool.org). Box, Tigris,
     bash scripts/pinecone.sh    # once: makes the Pinecone index, fills it and tries one search
     bash scripts/samples.sh     # once: puts the public samples on their shelf in Box
     bash scripts/prove.sh       # saves a log: Gemini, Tigris, Box and Pinecone refuse the copy, and an Undo leaves originals in Box alone
+    bash scripts/prove.sh --connectors-only    # only asks the connectors and only reads: no Undo, no checkpoint, no copy made
     bash scripts/weekly.sh      # optional: turns on the weekly questions for Grandma
 
 ### Two Sprites (optional)

@@ -14,7 +14,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import album, config
 from . import box as bx
-from . import dating, metadata, pages, shelf, shell, sprite, web
+from . import dating, gateway, metadata, pages, shelf, shell, sprite, web
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
@@ -116,7 +116,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
         return pages.safe(r)
 
     @app.errorhandler(Refused)
-    def refused(e): return jsonify(error=str(e)), e.status
+    def refused(e): return jsonify(error=str(e), **({} if e.retry is None else {"retry": e.retry})), e.status
     @app.errorhandler(BadImage)
     def bad(e): return jsonify(error=str(e)), 400
     @app.errorhandler(ServiceError)
@@ -137,7 +137,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     def running_on():
         """For the quiet line on the front page. Whether Gemini is connected may be half a minute old, as it is for the archive."""
         if time.monotonic() > seen["until"]:
-            with ThreadPoolExecutor(2) as pool: archive_too = pool.submit(box.name); pool.submit(similar.on); seen.update(ai=ai.ready(), until=time.monotonic() + 30); archive_too.result()      # both at once, since a computer that just woke up is slow to answer
+            with ThreadPoolExecutor(2) as pool: archive_too = pool.submit(box.name); pool.submit(similar.on); seen.update(ai=ai.ready(), until=time.monotonic() + (2 if gateway.quiet() else 30)); archive_too.result()      # both at once, since a computer that just woke up is slow to answer
         return {"own": cfg.backend == "sprite", "connected": (["Gemini"] if seen["ai"] else []) + ([box.name()] if box.name() else []) + (["Pinecone"] if similar.on() else []), "spend": cfg.spend}
 
     def address():
@@ -169,13 +169,13 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     # ---- finding photos that are alike. Visitors only ever search the samples -------------------------------------
 
     def searching():
-        if not similar.on(): raise Refused("The search isn't available right now. Everything else still works.", 503)
-        full = db.take([("search-owner", "", cfg.owner_searches_per_day)] if g.owner else [("search-day", "", cfg.guest_searches_per_day)] + [("search-visitor", w, cfg.guest_searches_per_visitor) for w in (g.visitor, address()) if w])
-        if full: raise Refused("That's all the searching for today. Please come back tomorrow.", 429)
+        if not similar.on(): raise Refused("The search isn't available right now. Everything else still works.", 503, retry=similar.soon_back())
+        g.counted = [("search-owner", "", cfg.owner_searches_per_day)] if g.owner else [("search-day", "", cfg.guest_searches_per_day)] + [("search-visitor", w, cfg.guest_searches_per_visitor) for w in (g.visitor, address()) if w]
+        if db.take(g.counted): raise Refused("That's all the searching for today. Please come back tomorrow.", 429)
 
     def found(look):
         try: return jsonify(look())
-        except ServiceError: raise Refused("Pinecone isn't answering right now. Everything else still works.", 503) from None
+        except ServiceError as e: db.give_back(g.counted); raise Refused("Pinecone isn't answering right now. Everything else still works.", 503, retry=gateway.passing(e)) from None
 
     @app.get("/api/similar/<id>")
     def alike(id):
@@ -183,6 +183,11 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
         p = mine(id)
         if p["scope"] != "family" or p["status"] != "saved": raise Refused("Only the family's own finished photos can be compared. Yours isn't sent anywhere.", 404)
         searching(); return found(lambda: similar.like(id, FAMILY))
+
+    @app.get("/api/search")
+    def search_there():
+        """Whether the search is there. It only looks at the list of connectors and asks Pinecone nothing."""
+        return jsonify(search=similar.on(), soon=similar.soon_back())
 
     @app.post("/api/search")
     def search():
@@ -218,7 +223,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     @app.get("/api/state")
     def state():
         if time.time() - db.get("swept", 0) > 3600: archive.sweep()
-        out = {"owner": g.owner, "front": g.web, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(), "search": similar.on(),
+        out = {"owner": g.owner, "front": g.web, "boot": BOOT, "demo": demo.cards(), "mine": archive.cards("guest", g.visitor), "stand_ins": cfg.backend == "local", "archive": {"name": box.name()}, "sprite": running_on(), "search": similar.on(), "search_soon": similar.soon_back(),
                "ai": {"label": ai.label, "left": max(0, min(cfg.guest_ai_per_visitor - db.used("ai-visitor", g.visitor), cfg.guest_ai_per_day - db.used("ai-day", ""))),
                       "live": max(0, min(cfg.guest_live_per_visitor - db.used("live-visitor", g.visitor), cfg.guest_live_per_day - db.used("live-day", ""))) if "Gemini" in running_on()["connected"] else 0}}
         if g.owner:

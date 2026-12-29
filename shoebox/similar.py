@@ -37,7 +37,7 @@ class GatewayPinecone:
 
     def _call(self, path, body=None, kind="application/json", timeout=20):
         base = gateway.find("pinecone")
-        if not base: raise ServiceError("this computer has no access to Pinecone", 403)
+        if not base: raise ServiceError("this computer has no access to Pinecone", 502 if gateway.quiet() else 403)
         b = gateway.request(base + path, body, {"X-Pinecone-Api-Version": VERSION, "Accept": "application/json", **({"Content-Type": kind} if body is not None else {})}, timeout=timeout)
         return json.loads(b) if b.strip() else {}
 
@@ -144,7 +144,7 @@ def listed(l): return " and ".join(", ".join(l).rsplit(", ", 1)) if len(l) > 1 e
 class Similar:
     def __init__(self, cfg, db, demo, client):
         self.cfg, self.db, self.demo, self.client = cfg, db, demo, client
-        self.lock = threading.Lock(); self.jobs = []; self.queued = threading.Lock(); self.seen = (0, False); self.down = 0
+        self.lock = threading.Lock(); self.jobs = []; self.queued = threading.Lock(); self.seen = (0, False); self.quiet = False; self.down = 0; self.shaky = False; self.probe = threading.Lock()
 
     # ---- what is known about each photo ---------------------------------------------------------------------------
 
@@ -200,19 +200,33 @@ class Similar:
     # ---- finding --------------------------------------------------------------------------------------------------
 
     def on(self):
-        """Whether to offer it at all. It hides for a minute after a failure."""
+        """Whether to offer it at all. It hides for a minute after a refusal or an odd answer. A failure that passes doesn't hide it: the
+        open page asks again by itself (common.js, `patiently`)."""
         t = time.monotonic()
         if t < self.down: return False
-        if t > self.seen[0]: self.seen = (t + 30, self.client.ready())
+        if t > self.seen[0]: ok = self.client.ready(); self.quiet = not ok and gateway.quiet(); self.seen = (t + (2 if self.quiet else 30), ok)
         return self.seen[1] and self.db.get("samples_indexed") is not None
+
+    def soon_back(self):
+        """It is off only because the gateway didn't say yet what is connected, so it is worth asking again in a moment."""
+        return not self.on() and self.quiet and self.db.get("samples_indexed") is not None
+
+    def _ask(self, space, text, n):
+        """One search. After a failure that passes, one visitor at a time tries again, and the others are told to come back without waiting."""
+        if not self.shaky: return self.client.search(space, text, n)
+        if not self.probe.acquire(blocking=False): raise ServiceError("Pinecone is being asked right now", 503)
+        try: return self.client.search(space, text, n)
+        finally: self.probe.release()
 
     def _find(self, space, text, n, first=()):
         """IDs of photos that are in the catalog here, closest first."""
         known = self.samples() if space == PUBLIC else self.family(); began = time.monotonic()
-        try: got = self.client.search(space, text, n)
+        try: got = self._ask(space, text, n); self.shaky = False
         except ODD as e:
             if space == FAMILY and getattr(e, "status", 0) == 404: return [], 0      # no family photo was ever sent
-            print("pinecone:", e, flush=True); self.down = time.monotonic() + 60; raise ServiceError("Pinecone didn't answer", 503) from None
+            print("pinecone:", e, flush=True)
+            if gateway.passing(e): self.shaky = True; raise ServiceError("Pinecone didn't answer", 503) from None
+            self.down = time.monotonic() + 60; raise ServiceError("Pinecone said no", 500) from None
         ids = [i for i in dict.fromkeys(i for i, _ in sorted(got, key=lambda x: -x[1])) if i in known]
         return sorted((known[i] for i in ids), key=lambda p: p["decade"] not in first) if first else [known[i] for i in ids], round((time.monotonic() - began) * 1000)
 

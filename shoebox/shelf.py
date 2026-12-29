@@ -94,7 +94,7 @@ class Shelf:
     def current(self):
         """Box if this computer may use it, else Tigris, else None. Box being connected but not answering doesn't mean Tigris."""
         w = "box" if self.box and self.box.ready() else "tigris" if self.tigris and self.tigris.ready() else None
-        self._seen = (time.monotonic() + 30, w); return w
+        self._seen = (time.monotonic() + (2 if gateway.quiet() else 30), w); return w
 
     def name(self):
         """For showing on the page, so it may be half a minute old."""

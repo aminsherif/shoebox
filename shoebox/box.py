@@ -93,7 +93,7 @@ class GatewayBox:
 
     def _base(self):
         b = gateway.find("box")
-        if not b: raise ServiceError("this computer has no access to Box", 403)
+        if not b: raise ServiceError("this computer has no access to Box", 502 if gateway.quiet() else 403)
         return b
 
     def ready(self): return bool(gateway.find("box"))

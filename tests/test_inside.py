@@ -67,4 +67,4 @@ def test_the_saved_copy_in_the_page_is_what_the_program_makes(kit):
 def test_live_comes_first_and_answers_are_labelled(kit):
     js = (kit.cfg.demo.parent / "shoebox/static/app.js").read_text(); page = kit.guest.get("/").get_data(as_text=True); strip = page.split('class="judge"')[1].split("</nav>")[0]
     assert re.findall(r">(\d)\. ", strip) == list("12345") and strip.index("#live") < strip.index("#ripple") and strip.count("data-say=") == 6 - 1
-    assert "const LIVE = 'whinery-family'" in js and "Saved answer, not live" in js and "Live answer from Gemini, just now" in js and js.count("Practice clip:") == 1 and js.count("/static/undo.mp4") == 1
+    assert "const LIVE = 'whinery-family'" in js and "Saved answer, not live" in js and "Live answer from Gemini, just now" in js and page.count("Practice clip:") == 1 + page.count('aria-label="An Undo. Practice clip:') == 2 and page.count("/static/undo.mp4") == 1 and "undo.mp4" not in js

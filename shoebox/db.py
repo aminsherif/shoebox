@@ -92,6 +92,11 @@ class Db:
             for kind, who, _ in limits:
                 self.run("insert into usage values(?,?,?,1) on conflict(day,kind,who) do update set n=n+1", today(), kind, who)
 
+    def give_back(self, limits):
+        """For a use that came to nothing."""
+        with self.tx():
+            for kind, who, _ in limits: self.run("update usage set n=n-1 where day=? and kind=? and who=? and n>0", today(), kind, who)
+
     def used(self, kind, who):
         r = self.one("select n from usage where day=? and kind=? and who=?", today(), kind, who)
         return r["n"] if r else 0

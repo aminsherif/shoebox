@@ -20,15 +20,25 @@ export async function api(url, body, opt = {}) {
   let r, j;
   try {
     for (let n = 0; ; n++) {
-      try { r = await fetch(url, o); } catch { throw new Error('I can’t reach Shoebox. Check your connection and try again.'); }
+      try { r = await fetch(url, o); } catch { throw Object.assign(new Error('I can’t reach Shoebox. Check your connection and try again.'), { status: 0 }); }
       j = null; try { j = await r.json(); } catch { }
       if (r.status !== 503 || !j?.waking || n > 20) break;
       await new Promise(k => setTimeout(k, 1000));            // it said that it is still starting, and did nothing yet
     }
   } finally { clearTimeout(slept); }
   heard = Date.now();
-  if (!r.ok) throw Object.assign(new Error(j?.error || 'Something went wrong. Please try again.'), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j?.error || 'Something went wrong. Please try again.'), { status: r.status, retry: j?.retry });
   return j;
+}
+// Asking again after a failure that passes by itself, like the first seconds after a deploy. Only for reading: never for a write, an upload,
+// a Gemini run or an Undo. It waits here, in the open page, about 45 seconds in all, and then it stops.
+const WAITS = [2, 3, 5, 8, 12, 15];
+export const passing = e => e.retry !== false && [0, 502, 503, 504].includes(e.status);
+export async function patiently(ask, { wait = () => { }, stop = () => false } = {}) {      // the answer, or null if it was told to stop. An answer can ask for another try with `retry`
+  for (let n = 0; ; n++) {
+    let r = null; try { r = await ask(); if (!r.retry || n >= WAITS.length) return r; } catch (e) { if (!passing(e) || n >= WAITS.length) throw e; }
+    if (stop()) return null; wait(r); await new Promise(k => setTimeout(k, WAITS[n] * 1000)); if (stop()) return null;
+  }
 }
 let timer;
 export function toast(text) { let t = $('#toast'); if (!t) { t = h('div', { id: 'toast', role: 'status' }); document.body.append(t); } t.textContent = text; t.hidden = false; clearTimeout(timer); timer = setTimeout(() => t.hidden = true, 6000); }

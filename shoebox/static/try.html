@@ -6,19 +6,16 @@
 <script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><script type="module" src="/static/review.js"></script>
 </head>
 <body class="review">
-<div class="tour" role="group" aria-label="This step of the tour"><div class="wrap"><p><b>60-second tour, step 4.</b> Change a year or a caption and press “Send this”. She can answer, but her copy can’t open your things.</p><div class="row"><a class="btn" href="/#proof">Previous</a><a class="btn main" href="/#similar">Next</a></div></div></div>
+<div class="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><a class="btn" href="/#proof">Previous</a><a class="btn main" href="/#similar">Next</a></div><p><b>60-second tour, step 4.</b> Change a year or a caption and press “Send this”. She can answer, but her copy can’t open your things.</p></div></div>
 <header class="lid"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div><h1 class="pitch">Do you remember these?</h1><p class="sub" id="sub">This is a sample of the page Grandma gets, with public domain photos. Try fixing one. Nothing you type is sent or saved.</p></div><button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button></div></header>
 <main class="wrap" id="photos" style="padding-bottom:60px">
   <section class="apart">
     <h2>Two computers, and only one can open your things</h2>
     <p><b>This page is a sample, and no Sprite was copied to show it.</b> When the owner presses Ask Grandma, Shoebox copies its whole live Sprite and sends her the link.</p>
-    <table><thead><tr><th scope="col">It asks for</th><th scope="col">shoebox-main<br><span>the owner’s</span></th><th scope="col">grandma-review<br><span>her copy</span></th></tr></thead><tbody>
-      <tr><th scope="row">Box</th><td class="good">{{box-main}}</td><td class="bad">{{box}}</td></tr>
-      <tr><th scope="row">Gemini</th><td class="good">{{gemini-main}}</td><td class="bad">{{gemini}}</td></tr>
-      <tr><th scope="row">Tigris</th><td class="good">{{tigris-main}}</td><td class="bad">{{tigris}}</td></tr>
-      <tr><th scope="row">Pinecone</th><td>{{pinecone-main}}</td><td>{{pinecone}}</td></tr>
-      <tr><th scope="row">Her fixes</th><td>Change nothing until the owner accepts</td><td>Stay on the copy</td></tr>
-      <tr><th scope="row">Afterwards</th><td>Carries on</td><td>Deleted when the owner ends the link</td></tr></tbody></table>
+    <table class="asked" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">It asks for</th><th role="columnheader" scope="col">shoebox-main<br><span>the owner’s</span></th><th role="columnheader" scope="col">grandma-review<br><span>her copy</span></th></tr></thead><tbody role="rowgroup">{{rows}}
+      <tr role="row"><th role="rowheader" scope="row">Her fixes</th><td role="cell">Change nothing until the owner accepts</td><td role="cell">Stay on the copy</td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Afterwards</th><td role="cell">Carries on</td><td role="cell">Deleted when the owner ends the link</td></tr></tbody></table>
+    {{check}}
   </section>
 </main>
 </body>

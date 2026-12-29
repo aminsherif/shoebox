@@ -33,6 +33,12 @@ def on_table(photo, angle=8, size=(720, 1280), table=(60, 82, 104), noise=6, ske
     return (bg * (1 - mask) + warped * mask).astype(np.uint8), c / [W, H]
 
 
+@pytest.fixture(autouse=True)
+def the_gateway_is_fine():
+    from shoebox import gateway
+    gateway.QUIET = False; yield; gateway.QUIET = False
+
+
 @pytest.fixture
 def jpeg():
     from shoebox.imaging import to_jpeg

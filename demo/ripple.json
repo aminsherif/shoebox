@@ -1,0 +1,67 @@
+{
+ "text": "# Family timeline\n\nA sample. The years are made up, to show what one line does.\n\n## Births\n- The girl in the wagon: 1938\n\n## Weddings\n",
+ "presets": [
+  {
+   "label": "Fix the wrong year (1938 → 1931)",
+   "lines": [
+    "- The girl in the wagon: 1931"
+   ]
+  },
+  {
+   "label": "Add the baby, born in 1939",
+   "lines": [
+    "- The baby: 1939"
+   ]
+  },
+  {
+   "label": "Do both, and add the boy",
+   "lines": [
+    "- The baby: 1939",
+    "- The girl in the wagon: 1931",
+    "- The boy on the log: 1921"
+   ]
+  },
+  {
+   "label": "Make a typo, and see it caught",
+   "lines": [
+    "- The baby: 19x9"
+   ]
+  }
+ ],
+ "photos": [
+  {
+   "id": "proctor-family",
+   "caption": "The Proctors and the horse, near Fort Loudoun, Tennessee",
+   "thumb": "/demo/thumb/proctor-family.jpg",
+   "who": [
+    "The baby"
+   ],
+   "known": "about 1940",
+   "before": "1930 to 1945",
+   "held": true
+  },
+  {
+   "id": "lee-county-wagon",
+   "caption": "Everybody in the wagon. Lee County, Mississippi",
+   "thumb": "/demo/thumb/lee-county-wagon.jpg",
+   "who": [
+    "The girl in the wagon"
+   ],
+   "known": "August 1935",
+   "before": "1938 to 1940",
+   "held": false
+  },
+  {
+   "id": "logging-camp",
+   "caption": "Sunday best on a very big log. Camp 5, Clemons Logging Company",
+   "thumb": "/demo/thumb/logging-camp.jpg",
+   "who": [
+    "The boy on the log"
+   ],
+   "known": "about 1926",
+   "before": "1920 to 1939",
+   "held": true
+  }
+ ],
+ "of": 12
+}

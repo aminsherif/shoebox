@@ -10,7 +10,7 @@ from . import config, shell
 
 WAITING = 6                        # requests that may wait for the program. Two of the eight threads stay free for the page itself
 PICTURE = re.compile(r"/demo/(thumb|small)/([a-z0-9-]{1,60}\.jpg)")
-HERO = re.compile(r"/static/((?:hero|calendar)\.webp)")
+HERO = re.compile(r"/static/((?:hero|calendar|undo)\.webp)")
 FONT = re.compile(r"/static/fonts/([A-Za-z0-9-]{1,80}\.woff2)")
 
 

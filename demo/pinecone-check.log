@@ -1,0 +1,11 @@
+Shoebox, a separate check of Pinecone, 2026-12-29T00:54:13Z
+Made by the owner on the live shoebox-main Sprite. It only read: no Undo, no checkpoint, no copy and no deploy. It is not part of the safety proof of 28 December 2026
+The main Sprite and Pinecone
+  ok    pinecone: the main Sprite asked the connector gateway for the list of indexes and got 200
+  ok    the index shoebox-photos holds 12 records in the namespace "samples" and 2 in the namespace "family"
+A stranger and the family's private photos. Shoebox itself enforces this
+  ok    for both private photos, similar photos, the small picture, the big picture and the download all answered 404
+  ok    a public search with a private photo's caption, asking for the namespace "family", still searched only "samples", and every photo it found was public
+Not tested
+        There was no copy for Grandma at that time, so whether Fly.io refuses her copy Pinecone was NOT tested
+Result: passed, for the main Sprite only

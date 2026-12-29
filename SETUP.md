@@ -184,6 +184,19 @@ delete those in Box. HEIC photos from an iPhone have to be exported as JPEG firs
 
 ## 8. Safety proof
 
+*Only the connectors, changing nothing*
+
+```bash
+bash scripts/prove.sh --connectors-only
+```
+
+This asks Gemini, Box, Pinecone and Tigris from the main Sprite, and also from Grandma's copy if there is one. It only reads: no passcode, no
+Undo, no checkpoint, no copy made and no deploy. Without a copy it records the main Sprite only, and says so. To test her side too, press
+**Ask Grandma** on the page first, run it, and then end her link. It saves `demo/connectors-proof.log` and `.json` beside the whole proof, which
+stays as it is. Commit both files and deploy when you like, and the page shows them with their own date.
+
+*The whole proof*
+
 Run it after deploying. It needs at least one family photo saved since Box was connected. Press **Finish it** on the page first if a batch
 is open. It asks for the owner's passcode and changes no photo. It opens an empty batch and undoes it, so the site restarts once. It uses
 Grandma's copy if there is one and leaves it alone, or makes one and removes it.

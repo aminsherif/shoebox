@@ -74,11 +74,11 @@ def test_no_family_photo_was_ever_sent(kit, cone):
     fill(kit); r = kit.post(kit.owner, "/api/search", text="beach"); assert r.status_code == 200 and r.json["hits"] == [] and kit.guest.get("/api/state").json["search"] is True
 
 
-@pytest.mark.parametrize("bad", [503, 429, 401])
+@pytest.mark.parametrize("bad", [429, 401, 403])
 def test_when_pinecone_fails_only_the_search_goes(kit, cone, bad):
     fill(kit); assert kit.guest.get("/api/state").json["search"] is True
     cone.no = {("POST", f"/indexes/shoebox-photos/records/namespaces/{n}/{w}"): bad for n in ("samples", "family") for w in ("search", "upsert")}
-    r = kit.guest.get("/api/similar/whinery-family"); assert r.status_code == 503 and "Everything else still works" in r.json["error"]
+    r = kit.guest.get("/api/similar/whinery-family"); assert r.status_code == 503 and "Everything else still works" in r.json["error"] and r.json["retry"] is False      # a refusal is never asked again
     n = len(cone.seen); assert kit.guest.get("/api/state").json["search"] is False and kit.post(kit.guest, "/api/search", text="horse").status_code == 503 and len(cone.seen) == n      # it isn't asked again for a minute
     p = kit.add(kit.owner, 1); kit.sim.settle(); assert p["in_box"] and kit.guest.get("/").status_code == 200 and kit.db.one("select indexed from photos")["indexed"] is None
     cone.no = {}; assert kit.sim.update() == 1 and list(cone.spaces["family"]) == [p["id"]]                # and it makes up for it later
@@ -144,8 +144,8 @@ def test_decades_and_reasons():
 
 def test_the_page(kit):
     page = kit.guest.get("/").text; js = (ROOT / "shoebox/static/app.js").read_text()
-    assert '<a href="#similar" id="step-similar" data-say=' in page and '>5. Search with Pinecone</a>' in page and '<section id="similar" hidden>' in page and "Find photos like this'" in js
-    p = json.loads((ROOT / "demo/safety-proof.json").read_text()); t = kit.guest.get("/try/grandma").text; assert "{{" not in t and ("Not in the proof yet" in t) is ("pinecone" not in p)
+    assert '<a href="#similar" id="step-similar" data-say=' in page and '>5. Search with Pinecone</a>' in page and '<section id="similar"><div' in page and "Find photos like this'" in js
+    p = json.loads((ROOT / "demo/safety-proof.json").read_text()); t = kit.guest.get("/try/grandma").text; assert "{{" not in t and ("Not tested yet" in t) is ("pinecone" not in p)
 
 
 def test_through_the_front_door(pair):

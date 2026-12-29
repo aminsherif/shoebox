@@ -221,43 +221,49 @@ class Archive:
 
     def _years(self, p): return int(p["date_from"][:4]), int((p["date_to"] or p["date_from"])[:4])
 
-    def look_again(self, before, use_ai=False):
+    def look_again(self, before, use_ai=False, near=lambda id: {}):
         """After fixes were accepted: suggest years for up to three similar photos that are still unsure. `before` holds the photos as
-        they were. A plain rule does it for free. With use_ai, one request to Gemini, words only, for all of them together.
+        they were. `near` asks Pinecone which descriptions are close (similar.py), beside the names, words and session known here. A plain rule does it for free. With use_ai, one request to Gemini, words only, for all of them together.
         Suggestions wait in the owner's list of fixes, and change nothing by themselves."""
-        fixed = [(old, self.photo(old["id"])) for old in before]; fixed = [(o, n) for o, n in fixed if self._years(o) != self._years(n)]
+        if (self.cfg.data / "review.json").exists(): return {"suggested": 0, "note": None}      # a copy never suggests anything
+        fixed = [(old, self.photo(old["id"])) for old in before]; fixed = [(o, n) for o, n in fixed if self._years(o) != self._years(n)]; wrong = len(fixed)
+        fixed = [(o, n) for o, n in fixed if not any(x["kind"] == "clash" for x in self.check(n, n["date_from"], n["date_to"], json.loads(n["people"]), n["caption"])["lines"])]; wrong -= len(fixed); notes = []
+        if wrong: notes.append("A new date doesn't fit the rules or your family years, so I suggested nothing from it.")
+        open_ = self.db.one("select 1 from photos where scope='family' and status='saved' and date_to is not null limit 1"); close = [near(n["id"]) for _, n in fixed[:5]] if open_ else []
+        if None in close: notes.append("Pinecone didn't answer, so I only compared names, captions and prints.")
+        close = [c or {} for c in close] + [{}] * len(fixed)
         words = lambda p: {w for w in re.findall(r"\w{4,}", p["caption"].casefold())}; who = lambda p: {n.casefold() for n in json.loads(p["people"])}
         found = []
         for p in self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null and id not in (select photo_id from fixes where status='new' and review_id not in ('again', 'timeline'))"):
             if p["id"] in {o["id"] for o, _ in fixed}: continue
-            near = [(3 * len(who(p) & who(n)) + (k2 if (k2 := len(words(p) & words(n))) > 1 else 0) + bool(p["session_id"] and p["session_id"] == n["session_id"]), k) for k, (_, n) in enumerate(fixed) if p["look"] and json.loads(p["look"]) == json.loads(n["look"] or "{}")]
+            near = [(3 * len(who(p) & who(n)) + (k2 if (k2 := len(words(p) & words(n))) > 1 else 0) + bool(p["session_id"] and p["session_id"] == n["session_id"]) + 2 * (p["id"] in close[k]), k) for k, (_, n) in enumerate(fixed) if p["look"] and json.loads(p["look"]) == json.loads(n["look"] or "{}")]
             if near and max(near)[0]: found.append((*max(near), p))
         found = sorted(found, key=lambda f: -f[0])[:3]
-        if not found: return {"suggested": 0, "note": None}
-        got, note = None, None
+        if not found: return {"suggested": 0, "note": " ".join(notes) or None}
+        got = None
         if use_ai:
-            if self.db.take([("ai-owner", "", self.cfg.owner_ai_per_day)]): note = "Today's AI limit is reached, so I only used the plain rule."
+            if self.db.take([("ai-owner", "", self.cfg.owner_ai_per_day)]): notes.append("Today's AI limit is reached, so I only used the plain rule.")
             else:
                 about = lambda p, y: {"print": ", ".join(json.loads(p["look"]).values()), "from": y[0], "to": y[1], "people": json.loads(p["people"]), "caption": p["caption"], "clues": json.loads(p["guess"] or "{}").get("clues", [])}
                 try: got = self.ai.again([{**about(n, self._years(o)), "real_from": self._years(n)[0], "real_to": self._years(n)[1]} for o, n in (fixed[k] for k in sorted({k for _, k, _ in found}))], [about(p, self._years(p)) for *_, p in found])
-                except ServiceError as e: note = f"{e}, so I only used the plain rule."
-        if got is None:
+                except ServiceError as e: notes.append(f"{e}, so I only used the plain rule.")
+        got_plain = got is None
+        if got_plain:
             got = []
-            for n, (_, k, p) in enumerate(found):
-                (lo, hi), (a, b), new = self._years(p), self._years(fixed[k][1]), fixed[k][1]; share = who(p) & who(new)
-                got.append({"n": n, "from": max(lo, a - 3), "to": min(hi, b + 3), "why": f"The same kind of print{', with ' + next(x for x in json.loads(p['people']) if x.casefold() in share) + ' in it too' if share else ''}, turned out to be {metadata.in_words(new['date_from'], new['date_to'])}"})
+            for n, (score, k, p) in enumerate(found):
+                new = fixed[k][1]; share = who(p) & who(new); by = close[k].get(p["id"]); a, b = rules.beside(self._years(p), self._years(new), 5 if by and score == 2 else 3)      # only alike in words: a wider guess
+                got.append({"n": n, "from": a, "to": b, "why": f"The same kind of print{', with ' + next(x for x in json.loads(p['people']) if x.casefold() in share) + ' in it too' if share else ''}, turned out to be {metadata.in_words(new['date_from'], new['date_to'])}" + (f". Pinecone found their descriptions close. {by}" if by else "")})
         done = 0
         for g in got:
-            p = found[g["n"]][2]; lo, hi = self._years(p); a, b = g["from"], g["to"]
-            if a > b or b - a > hi - lo or (a, b) == (lo, hi): continue
-            c = self.check(p, str(a), str(b), json.loads(p["people"]), p["caption"])
-            if any(x["kind"] == "clash" for x in c["lines"]): continue            # the family's own years win
-            if c["narrow"]: a, b = c["narrow"]
+            p = found[g["n"]][2]; r = rules.learn(self.facts(), json.loads(p["look"] or "{}"), self._years(p), (g["from"], g["to"]), json.loads(p["people"]), p["caption"])
+            if not r: continue
+            a, b, limit = r
+            if limit and got_plain: g["why"] += ("" if g["why"].endswith(".") else ".") + " " + limit
             date = (str(a), str(b) if b != a else None); had = self.db.one("select * from fixes where photo_id=? and review_id='again'", p["id"])
             if had and had["status"] != "new" and (had["date_from"], had["date_to"]) == date: continue      # already answered
             self.db.run("delete from fixes where photo_id=? and review_id='again'", p["id"])
             self.db.insert("fixes", photo_id=p["id"], who="Shoebox", date_from=date[0], date_to=date[1], caption=p["caption"], people=p["people"], note=g["why"], at=now(), review_id="again"); done += 1
-        return {"suggested": done, "note": note}
+        return {"suggested": done, "note": " ".join(notes) or None}
 
     def years_changed(self, old):
         """The family's years were changed: `old` is how they were. Runs the fixed rules again on every saved photo and suggests new
@@ -337,7 +343,7 @@ class Archive:
         new = self._finish(p, *v)
         with self.db.tx():
             self.db.update("photos", id, **new); self._note(id, why, new)
-            if v[:2] != (p["date_from"], p["date_to"]): self.db.run("delete from fixes where photo_id=? and review_id='timeline' and status='new'", id)      # it was about the old years
+            if v[:2] != (p["date_from"], p["date_to"]): self.db.run("delete from fixes where photo_id=? and review_id in ('timeline', 'again') and status='new'", id)      # it was about the old years
             if p["scope"] == "family":
                 self.db.remember_people([n for n in v[4] if n not in json.loads(p["people"])])
                 self._learn({**p, "guess": p["guess"] or json.dumps({"from": int(p["taken_at"][:4]), "to": int(p["taken_at"][:4]), "clues": [], "caption": p["caption"]})}, *v)

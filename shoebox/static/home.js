@@ -104,5 +104,27 @@ async function ripple() {
   fill(el, h('div.two', {}, h('div.stack', {}, h('div.chips', {}, s.presets.map((p, i) => h('button', { className: i ? '' : 'on', onclick: () => set(put(s.text, p.lines)) }, p.label)), h('button', { onclick: () => set(s.text) }, 'Start again')), h('label', {}, 'Family timeline.md', file), diff, h('div.row', {}, yes)), h('div.stack', {}, out, photos)));
   preview();
 }
+// ---- one correction, and what it suggests. Yes and no stay in this page --------------------------------------------
+
+const SAID = { 'lee-county-wagon': 'That was the summer of 1935.', 'proctor-family': 'It was 1940.', 'logging-camp': 'It was 1926.' };
+$('#learn-photo').addEventListener('change', e => { $('#learn-said').value = SAID[e.target.value]; fill($('#learn-out')); });
+$('#learn-form').addEventListener('submit', e => { e.preventDefault(); busy($('#learn-go'), learn, 'Working it out'); });
+async function learn() {
+  const el = $('#learn-out'); let r; fill(el);
+  try { r = await api('/api/learn', { id: $('#learn-photo').value, said: $('#learn-said').value }); } catch (e) { return fill(el, h('p.say.warn', {}, e.message)); }
+  const tally = h('p.soft'), done = new Map(), count_ = () => { const n = v => [...done.values()].filter(x => x === v).length; tally.textContent = `${n(true)} approved, ${n(false)} dismissed. Only on this page: nothing was saved or filed.`; };
+  const one = p => {
+    const box = h('article.ripple'), draw = () => {
+      const yes = done.get(p.id), pick = v => () => { v === undefined ? done.delete(p.id) : done.set(p.id, v); draw(); count_(); box.querySelector('button').focus({ preventScroll: true }); }, fits = yes ? p.holds : p.held; box.className = yes ? 'ripple hit' : 'ripple';
+      fill(box, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('div.stack', { style: 'gap:6px' }, h('b', {}, p.caption),
+        yes === false ? h('div.found', {}, p.before) : h('div.turned', {}, h('div', {}, h('span', {}, 'Now'), h('del', {}, p.before)), h('div', {}, h('span', {}, yes ? 'Approved' : 'Suggested'), h('b', {}, p.after))), h('p.soft', {}, p.why),
+        yes !== undefined && h('p', { className: fits ? 'good' : 'bad' }, `${fits ? '✓ Fits' : '✗ Misses'} the real date: ${p.known}`),
+        yes && h('p.soft', {}, p.decades[0] === p.decades[1] ? `For the family, a new dated copy would go to Box, still in ${p.decades[1]}.` : `For the family, a new dated copy would go to Box in ${p.decades[1]} instead of ${p.decades[0]}. The old copy would stay.`),
+        h('div.row', {}, yes === undefined ? [h('button.main', { onclick: pick(true) }, 'Approve'), h('button', { onclick: pick(false) }, 'Dismiss')] : h('button', { onclick: pick(undefined) }, 'Undo'))));
+    }; draw(); return box;
+  };
+  count_(); fill(el, h('p', {}, h('b', {}, `Shoebox read ${r.date} in that.`), ' ', r.clash ? `${r.clash} So it suggests nothing from it.` : r.photos.length ? 'These are only suggestions, and one can be wrong.' : 'No similar sample gets better years from it.'), r.photos.map(one), r.photos.length > 0 && tally);
+}
+
 const drawn = ripple().catch(e => fill($('#ripple-try'), h('p.say.warn', {}, e.message)));
 Promise.all([drawn, new Promise(r => document.addEventListener('settled', r, { once: true }))]).then(settle);

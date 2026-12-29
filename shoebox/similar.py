@@ -89,10 +89,10 @@ def decades(text):
     return {f"{m[0][:3]}0s" for m in re.finditer(r"\b(?:18[3-9]|19\d|20[0-2])\d(?=s?\b)", text)} | {f"19{m[1]}0s" for m in re.finditer(r"(?<!\d)(\d)0s\b", text)}
 
 
-def describe(p):
-    """What Pinecone reads about a photo."""
+def describe(p, dated=True):
+    """What Pinecone reads about a photo. To learn from a corrected date the search leaves the date out, or it would only find its own answer."""
     said = [p["caption"], p["saw"] if p["saw"] != p["caption"] else ""]; out = " ".join(s.rstrip(".") + "." for s in said if s)
-    out += f" Taken {metadata.in_words(p['from'], p['to'])}, in the {p['decade']}." + (f" In the photo: {', '.join(p['people'])}." if p["people"] else "") + (f" Clues: {'; '.join(p['clues'])}." if p["clues"] else "")
+    out += (f" Taken {metadata.in_words(p['from'], p['to'])}, in the {p['decade']}." if dated else "") + (f" In the photo: {', '.join(p['people'])}." if p["people"] else "") + (f" Clues: {'; '.join(p['clues'])}." if p["clues"] else "")
     return metadata.clean(out, 1500)
 
 
@@ -125,6 +125,11 @@ def reason(p, q):
     if (at := place(p, q)): out.append(f"were taken in {at}")
     same = [f"are from the {p['decade']}"] if p["decade"] == q["decade"] else []; out += same + what if out else what[:1] + same + what[1:]; first = f"{listed(names[:3])} {'are' if len(names) > 1 else 'is'} in both photos." if names else ""
     return " ".join(x for x in (first, "Both " + (", and " if "," in out[0] else " and ").join(out[:1 if first else 2]) + "." if out else "") if x) or f"Close in meaning, though it’s from the {q['decade']}."
+
+
+def common(p, q):
+    """What two photos share apart from their dates, or "" if the catalog shows nothing."""
+    r = reason(p, {**q, "decade": ""}); return "" if r.startswith("Close in meaning") else r
 
 
 def why(text, q):
@@ -236,6 +241,20 @@ class Similar:
     def like(self, id, space, n=4):
         p = (self.samples() if space == PUBLIC else self.family())[id]; hits, ms = self._find(space, describe(p), n + 1)
         return self._show(space, [(q, reason(p, q)) for q in hits if q["id"] != id][:n], ms)
+
+    def near(self, id, n=8):
+        """Family photos to learn from a corrected date: {id: what they share}. A nearest photo is always found, however far off, so one only
+        counts if the catalog shows something in common too. None if Pinecone didn't answer or today's searches are used up."""
+        if (self.cfg.data / "review.json").exists() or not self.on(): return {}      # never on Grandma's copy
+        if self.db.take([("search-owner", "", self.cfg.owner_searches_per_day)]): return None
+        p = self.family()[id]
+        try: hits, _ = self._find(FAMILY, describe(p, dated=False), n + 1)
+        except ServiceError: return None
+        return {q["id"]: c for q in hits if q["id"] != id and (c := common(p, q))}
+
+    def afresh(self):
+        """After an Undo the catalog is older than what Pinecone was told, so the family's descriptions are sent again."""
+        self.db.run("update photos set indexed=null where scope='family'"); self.soon()
 
     def search(self, text, space, n=6):
         """A few more than are shown, so that a decade somebody typed can come first."""

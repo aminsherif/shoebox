@@ -1,4 +1,5 @@
 """Fixed rules that check a date against years the owner entered and against the type of print. No AI, and nothing is sent anywhere."""
+import datetime
 import re
 
 KINDS = ("birth", "wedding")
@@ -38,6 +39,39 @@ def check(facts, look, lo, hi, people=(), caption=""):
         if not named and len(inside) == 1 and lo != hi: say("maybe", f"The wedding of {inside[0]['who']} was in {inside[0]['year']}. Could this be it?", year=inside[0]["year"])
     if not lines: say("ok", "Fits the type of print" + (" and the family years you entered." if used else "."))
     return {"lines": lines, "narrow": [low, hi] if low != lo else None}
+
+
+YEAR = r"((?:18[3-9]|19\d|20\d)\d)"
+NOT_THIS = re.compile(rf"(?:\bnot|n't|\bnever|\bborn|\bmarried|\bdied)\b(?:\s+[a-z]+){{0,3}}?\s+{YEAR}s?\b")
+UNCLEAR = re.compile(rf"\b(?:before|after|until|till|since|by)\s+(?:[a-z]+\s+){{0,2}}{YEAR}")
+
+
+def spoken(text):
+    """The years somebody gives in a sentence, as (from, to), or None unless there is exactly one clear answer. "It was 1935", "between 1930 and
+    1934" and "the 1930s" are clear. "Before 1940", "not 1940" and two different years are not. No AI is asked, and a person confirms it."""
+    t = NOT_THIS.sub(" ", str(text or "").casefold().replace("’", "'"))
+    if UNCLEAR.search(t): return None
+    years = {int(y) for y in re.findall(rf"\b{YEAR}\b", t)}; tens = {int(y) for y in re.findall(rf"\b{YEAR}'?s\b", t)}; last = datetime.date.today().year
+    m = re.search(rf"\b{YEAR}\s*(?:-|–|to|and|or)\s*{YEAR}\b", t)
+    if m and years == {int(m[1]), int(m[2])} and not tens: r = int(m[1]), int(m[2])
+    elif len(years) == 1 and not tens: y, = years; near = 2 if re.search(rf"\b(?:about|around|maybe|roughly|circa|perhaps)\s+(?:in\s+)?{y}\b", t) else 0; r = y - near, min(y + near, max(y, last))
+    elif len(tens) == 1 and not years and not (y := next(iter(tens))) % 10: r = y, y + 9
+    else: return None
+    return r if r[0] <= r[1] <= last + 9 and r[0] <= last and r[1] - r[0] <= 30 else None
+
+
+def learn(facts, look, now, years, people=(), caption=""):
+    """New years for a photo dated `now`, suggested from a similar one: (from, to, why the family years changed it), or None if they
+    wouldn't help. The rules and the family's own years always win."""
+    a, b = years
+    if a > b or b - a > now[1] - now[0] or (a, b) == tuple(now): return None
+    c = check(facts, look, a, b, people, caption)
+    if any(x["kind"] == "clash" for x in c["lines"]): return None
+    if c["narrow"]: a, b = c["narrow"]
+    return a, b, " ".join(x["text"] for x in c["lines"] if x["kind"] == "narrow")
+
+
+def beside(now, real, margin): return max(now[0], real[0] - margin), min(now[1], real[1] + margin)      # the part of `now` close to a date somebody was sure of
 
 
 def rejected(check):

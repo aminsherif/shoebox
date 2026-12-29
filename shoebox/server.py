@@ -383,7 +383,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     @owner_only
     def undo_finish():
         r = undo.finish(body().get("ticket", ""))
-        if not r["again"]: papers.record(again=True)
+        if not r["again"]: papers.record(again=True); similar.afresh()
         return jsonify(r)
 
     # ---- Ask Grandma ----------------------------------------------------------------------------------------------
@@ -408,8 +408,8 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
         b = body(); ids = [i for i in b.get("ids", []) if isinstance(i, int)]
         if b.get("accept") and ids: undo.ensure()
         with machine.held():
-            done, before = review.decide(ids, bool(b.get("accept")), b["words"] if isinstance(b.get("words"), dict) else None); papers.record()
-            return jsonify(done=done, **(archive.look_again(before, b.get("ai") is True) if before else {"suggested": 0, "note": None}))
+            done, before = review.decide(ids, bool(b.get("accept")), b["words"] if isinstance(b.get("words"), dict) else None, b["dates"] if isinstance(b.get("dates"), dict) else None); papers.record()
+            return jsonify(done=done, **(archive.look_again(before, b.get("ai") is True, similar.near) if before else {"suggested": 0, "note": None}))
 
     # ---- Grandma's voice, for the owner alone ----------------------------------------------------------------------
 

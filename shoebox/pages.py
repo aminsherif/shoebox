@@ -54,6 +54,9 @@ def public(app, cfg, site, here, demo=None):
         """The sample timeline. Nothing is kept: the page sends the file as it was and as it is now."""
         b = body(); return jsonify(ripple.run(b.get("was"), b.get("text"), b.get("approve") is True))
 
+    @app.post("/api/learn")
+    def learn(): b = body(); return jsonify(ripple.learn(b.get("id"), b.get("said")))      # practice with the samples. It has no way to the catalog, Box or Pinecone
+
     @app.get("/static/<path:name>")
     def static_file(name):
         if not (got := shell.text(name, request.headers.get("Accept-Encoding", ""))): return send_from_directory(config.HERE / "static", name, max_age=300)

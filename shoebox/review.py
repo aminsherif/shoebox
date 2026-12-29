@@ -154,15 +154,23 @@ class Review:
                 f["caption"], f["people"] = p["caption"], p["people"]
             v = self.voice.one(f["photo_id"], f.pop("voice")); f["recording"] = self.voice.card(v) if v and v["status"] != "dismissed" else None
             f["photo"] = p; f["changed"] = [k for k in ("date_from", "date_to", "caption", "people") if f[k] != p[k]]
+            if f["recording"] and not {"date_from", "date_to"} & set(f["changed"]):      # she typed no new date, so perhaps she says one. Years in Amharic may be in the Ethiopian calendar, so those are left to the owner
+                y = rules.spoken(v["words"] or v["heard"]) if v["lang"] == "en" else None; f["says"] = {"from": str(y[0]), "to": str(y[1]) if y[1] != y[0] else ""} if y and y != self.archive._years(p) else {"from": "", "to": ""}
             out.append(f)
         return out
 
-    def decide(self, ids, accept, said=None):
-        """How many were decided, and how the photos a relative fixed looked before. `said` has the owner's words for a recording, by fix."""
-        n, before = 0, []
+    def decide(self, ids, accept, said=None, dates=None):
+        """How many were decided, and how the photos a relative fixed looked before. `said` has the owner's words for a recording, by fix, and
+        `dates` the date they agreed that she says in it. What Shoebox learned from another photo is only ever accepted one at a time."""
+        n, before, says = 0, [], {}
+        for id in ids[:200] if accept else ():
+            d = (dates or {}).get(str(id)); a, b = (str(d.get(k) or "").strip() for k in ("from", "to")) if isinstance(d, dict) else ("", "")
+            if a or b: says[id] = self.archive._checked(a, b, "", [])[:2]
         for id in ids[:200]:
             f = self.db.one("select * from fixes where id=? and status='new'", id)
             if not f: continue
+            if accept and f["review_id"] == "again" and len(set(ids)) > 1: continue
+            if id in says and f["voice"] and f["review_id"] not in OWN: f["date_from"], f["date_to"] = says[id]; self.db.update("fixes", id, date_from=says[id][0], date_to=says[id][1])
             own = OWN.get(f["review_id"]); p = self.archive.photo(f["photo_id"])
             if accept and own and (p["date_to"] or f["review_id"] == "timeline"): self.archive.edit(p["id"], f["date_from"], f["date_to"], p["caption"], json.loads(p["people"]), why=own)
             elif accept and not own: before.append(p); self.archive.edit(p["id"], f["date_from"], f["date_to"], f["caption"], json.loads(f["people"]), why=f"Fixed by {f['who'] or 'a relative'}")

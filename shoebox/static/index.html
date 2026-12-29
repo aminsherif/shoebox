@@ -13,7 +13,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><link rel="modulepreload" href="/static/common.js">
 <link rel="preload" href="/static/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<noscript><style>#scan,#ripple,#similar,.tour,.theme,#try,#judge-off,#stops-more,#go,.ask-bar{display:none}.tree button{pointer-events:none}</style></noscript>
+<noscript><style>#scan,#ripple,#learn,#similar,.tour,.theme,#try,#judge-off,#stops-more,#go,.ask-bar{display:none}.tree button{pointer-events:none}</style></noscript>
 <script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script><script type="module" src="/static/batch.js"></script>
 </head>
 <body>
@@ -33,7 +33,7 @@
   <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><a class="btn" id="refused" href="#proof">See the proof</a></p>
   {{strip}}
   <p class="sub guest" id="score">{{score}}</p>
-  <p class="sub guest" id="begin-note"><b>Live:</b> Gemini and Pinecone, once you press. <span id="box-line">{{box-line}}</span> <b>Practice:</b> the Box batch, the timeline and Grandma’s page.</p></div>
+  <p class="sub guest" id="begin-note"><b>Live:</b> Gemini and Pinecone, once you press. <span id="box-line">{{box-line}}</span> <b>Practice:</b> the Box batch, the timeline, the similar dates and Grandma’s page.</p></div>
   <figure class="hero guest"><img src="/static/hero.webp" width="880" height="682" fetchpriority="high" alt="Jack Whinery, his wife and their youngest child in their cabin in Pie Town, New Mexico. A calendar hangs on the wall behind them.">
     <figcaption><details><summary>Have a guess, then see the clue</summary><img class="clue" src="/static/calendar.webp" width="780" height="198" loading="lazy" alt="The calendar on the wall, up close. It says Greetings 1940."><p><span class="badge">Saved answer</span> <b>1940.</b> Gemini looked closer at the calendar on the wall and read “Greetings 1940”.</p></details></figcaption></figure>
   <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
@@ -71,6 +71,15 @@
     <h2>Fix one year in a file, and a photo gets a better date</h2>
     <p style="margin:10px 0 18px">This is practice, with a stand-in for Family timeline.md, the file in Box with birth and wedding years. <b>One year is wrong on purpose.</b> Fix it and approve the change, and fixed rules check every photo again, with no AI. The people’s years are made up. The photos and their real dates are real.</p>
     <div id="ripple-try">{{ripple}}</div>
+  </div></section>
+  <section id="learn" class="guest"><div class="table stack">
+    <div class="top"><h2>One answer helps similar photos</h2><span class="badge practice">Practice: nothing is saved</span></div>
+    <p>For the family, Grandma types a date or says it in a voice note, which Deepgram writes out. Once the owner accepts it, Pinecone finds photos with similar descriptions (it never gets a picture), and fixed rules suggest years for them. Each one waits for the owner’s yes.</p>
+    <p><b>Here you play both.</b> It uses the public samples, Gemini’s saved ranges and made-up birth years. No recording is made, and similar photos are picked by words their descriptions share, not by Pinecone.</p>
+    <form class="stack" id="learn-form"><label>Which photo does she correct?<select id="learn-photo"><option value="proctor-family">The Proctors and the horse</option><option value="lee-county-wagon">Everybody in the wagon</option><option value="logging-camp">Sunday best on a very big log</option></select></label>
+      <label>What does she say or type?<input id="learn-said" maxlength="300" autocomplete="off" value="It was 1940."></label>
+      <p class="row"><button class="main" id="learn-go">Suggest dates for similar photos</button></p></form>
+    <div id="learn-out" class="stack" role="status"></div>
   </div></section>
   <section id="similar"><div class="table">
     <div class="top"><h2>Find photos like this one</h2></div>

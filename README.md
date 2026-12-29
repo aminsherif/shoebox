@@ -1,32 +1,31 @@
 # Shoebox
 
-**When was this photo taken?** Shoebox is a personal AI agent for old family prints. Hold one up to your webcam.
-It zooms in where it wants to, checks its answer against fixed rules, and asks Grandma when it isn't sure.
-Then it writes the date into the photo file and files it in the family's own Box.
-Grandma gets a forked copy of the whole computer to fix dates on, and that copy can't open the family's things: on December 29, 2026, a real one was refused by Gemini, Box, Pinecone, Tigris and Deepgram.
-Undo rewinds the entire Sprite to before the batch.
+## For judges in 60 seconds
+
+**When was this photo taken?** Shoebox is a personal AI agent for old family prints, living on a Fly.io Sprite. It finds the clues in a photo, checks the date against fixed rules,
+asks Grandma when it isn't sure, writes the date into the file and files it in the family's own Box.
 
 **[Try it live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app)**, no sign-in. If the Sprite is asleep, the first page takes a few seconds.
-<!-- DEMO VIDEO: when it is ready, put this line here:  **[Watch the demo](PASTE-THE-LINK-HERE)** -->
 
-## Try in 60 seconds
+**Demo video:** _link coming soon_ <!-- replace "_link coming soon_" with [Watch the demo](THE-LINK) -->
 
-The strip at the top of the page has the same three steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
+1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Press **Run it live** and Gemini finds the clue in a 1940 family photo. There are 40 live runs a day for everybody, 2 for each visitor.
+   After that you get the saved answer, marked as one. Opening a link never starts a run.
+2. **[See Grandma's copy refused](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof),** then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
+3. **[Look in Box, then Undo](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** Just below it, [date a practice folder and undo it](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) in your browser. The real thing ran on the live Sprite on December 29, 2026: [read the log](demo/live-batch-undo.log).
 
-1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 40 live runs a day
-   for everybody together, and 2 for each visitor; after that you get the saved answer, and the page says so. To save a live run for others, press **See the saved answer** instead.
-2. **[See Grandma's copy refused](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use, and the five connectors that refused a real fork, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
-3. **[Look in Box, then Undo](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read, marked "Live from Box" once Box has confirmed them. Just below it, [practice a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo):
-   date a folder of four samples, correct or approve them, and undo it all with one click. It runs in your browser with saved answers: no AI runs, and nothing changes on the Sprite or in Box.
-   The real thing ran on the live Sprite on December 29, 2026: three photos from a Box folder were dated and filed, and Undo restored the catalog. [Read the log](demo/live-batch-undo.log).
+With more time, as practice: [one answer helps similar photos](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#learn), and [fix a planted wrong year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple). Or [search the samples](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar) with Pinecone.
 
-With more time: [fix the planted wrong year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple) in a practice timeline, and fixed rules date the photo again with no AI. Or [search](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar) for "a family with their horse".
-If Pinecone doesn't answer, the page tries again a few times, then says so.
+| Connector | What it does here |
+|---|---|
+| Gemini | looks at the photo, chooses where to look closer, and gives a date with its clues |
+| Box | the family archive: untouched originals, dated copies by decade, and files the family can read |
+| Pinecone | finds similar photos from descriptions in words. It never gets a picture, and never a visitor's photo |
+| Deepgram | writes out Grandma's voice notes |
+| Tigris | the fallback archive, only when Box isn't connected |
 
-**Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search), Deepgram (writes out Grandma's voice notes) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
-
-**Find photos like this one:** the samples and the family's own finished photos have a button for it, and a search box takes plain words like "wedding at the beach in the 70s".
-A visitor's own photo has no such button, because it is never sent to Pinecone.
+**The fork proof:** Grandma gets a forked copy of the whole computer. On December 29, 2026, a real one was refused by Gemini, Box, Pinecone, Tigris and Deepgram (403 from all five), while the main Sprite was allowed through to each.
+Both have a deny-all network policy, and no API key is on either. [Read the proof](demo/fork-proof.log) ([JSON](demo/fork-proof.json)).
 
 ![Shoebox dating an old family photo. Gemini chose to look closer at the calendar on the wall, read "Greetings 1940" on it, and gave 1940 as the date.](docs/shoebox.jpg)
 
@@ -38,17 +37,19 @@ More proof: [how good the dates are](#how-good-are-the-dates) (9 of 12 right, mi
 
 ## Why this needs Sprites
 
-Shoebox lives on a [Fly.io Sprite](https://sprites.dev), a small computer that can save itself, rewind and be copied. Two parts
+Shoebox lives on a [Fly.io Sprite](https://sprites.dev), a small computer that can save itself, rewind and be copied. These parts
 of it would be hard to build anywhere else:
 
 - **Grandma gets her own copy of the computer.** Shoebox copies its whole Sprite and gives the copy a private link. She fixes
   dates and names there on her phone. The copy can't open the family archive, and nothing changes at home until the owner
   accepts her fixes. If talking is easier than typing, she can record a voice note. Grandma's copy still holds no keys; the main Sprite transcribes.
+- **One answer helps other photos.** When the owner accepts a date she typed or said, Pinecone finds photos with similar descriptions, and
+  Shoebox suggests years for up to three that are still unsure. Each waits for its own yes. An accepted one gets a new dated copy in the right decade, and Undo takes it back here.
 - **Undo rewinds the computer.** Shoebox saves a checkpoint of its own Sprite before each batch of photos. Press Undo and the
   whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
 
-Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
-and [date and undo a practice folder](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) on the live site, above what the live Sprite did on December 28, 2026. Her page there is only a sample and copies nothing: just the owner's
+All of this needs the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
+and [date and undo a practice folder](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) on the live site, above a record of what the live Sprite did. Her page there is only a sample and copies nothing: just the owner's
 **Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. **The clip of the owner's screen there is practice:**
 it was recorded on one computer with stand-ins, not on the live Sprite. There is no public Undo, because it goes back for everyone.
 <!-- UNDO CLIP: for a live recording, replace shoebox/static/undo.mp4 and undo.webp, change UNDO_CAPTION in shoebox/shell.py, and change the sentence above. -->
@@ -115,7 +116,7 @@ Visitors' photos never go to Box. They download theirs, and Shoebox clears it af
 4. **Checks and remembers.** Fixed rules, with no AI, compare each date with the type of print and with birth and wedding years the
    owner entered. The years stay here. If the rules reject Gemini's first answer, it hears only "too early" or "too late", with its own
    answer repeated. That is a tiny hint about a family year, and nothing more is sent: no year, no name and no reason. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
-   better years. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
+   better years. They must be the same kind of print and share a name, a scan session or words, or be close in Pinecone and have something in common in the catalog. The family years always win. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
    clean-up only changes colour and contrast, so no face is ever redrawn.
 5. **Keeps it safe.** The untouched capture and the finished copy go to the owner's Box, in a folder for each decade. A private
    Tigris bucket is the fallback, used only when Box isn't connected. It is not a second copy.
@@ -173,6 +174,7 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | Visitors' photos go to no archive | `test_visitors_photos_go_to_neither_archive` | by hand, passed December 28, 2026: downloaded with its date inside, nothing in Box or Tigris |
 | Nothing changes at home until the owner accepts | `test_ask_grandma` | by hand, passed December 28, 2026: copied, fixed, accepted, link ended |
 | Her voice notes stay on her copy until the owner fetches them, go to Box only after a yes, and are never public | `tests/test_voice.py` | by hand, December 29, 2026: Deepgram transcribed a short synthetic English clip on the main Sprite, as both WebM and M4A, using a temporary catalog and saving nothing to Box. Anonymous requests for voice notes were refused. Amharic transcription and the full trip from Grandma's copy haven't been tested live |
+| A date Grandma types or says leads to suggestions for similar photos, never past the family years, and each needs the owner's yes. Her copy can't do it, and the practice on the front page keeps nothing | `tests/test_learn.py` | not run there yet |
 | Undo rewinds the whole computer | `test_rewind_restarts_and_reconnects` | a live folder batch of three photos, passed December 29, 2026, in [demo/live-batch-undo.log](demo/live-batch-undo.log). `scripts/smoke.sh` with a photo in it, passed December 27, 2026 |
 | The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |
 | The clean-up never redraws a face | `tests/test_imaging.py` | not needed: each pixel changes only by its own old value |
@@ -216,11 +218,12 @@ The safety proof, the fork's own check, the later look at the connectors and the
   reprint can fool them.
 - **Undo goes back for everyone,** can't cross an update of Shoebox, and never deletes files from the archive.
 - **Pinecone holds words about the family's photos, never a picture.** For each finished family photo, its caption, names, date, clues and Box path go to
-  the owner's own Pinecone project, in a namespace that visitors' searches never ask. Family years aren't sent. After an Undo the description
-  stays in the index, but Shoebox shows only photos that are in its catalog. To remove it all, delete the index in Pinecone's console. Don't connect Pinecone if
+  the owner's own Pinecone project, in a namespace that visitors' searches never ask. Family years aren't sent. After an Undo the descriptions of photos
+  still in the catalog are sent again, and those of undone photos stay in the index, but Shoebox shows only photos that are in its catalog. To remove it all, delete the index in Pinecone's console. Don't connect Pinecone if
   you don't want this: everything else works without it. What someone types in the search box goes to Pinecone too.
 - **Voice notes go to Deepgram,** from the main Sprite, when the owner fetches them, whether or not they are accepted later. Her page says so before she
   records. Accepted ones and their words go to `Shoebox/Grandma's voice` in Box. Her browser stops at 60 seconds, but the server only checks the size (3 MB).
+  A year she says in English is read from the words by fixed rules, and the owner checks it before it counts. In Amharic the owner writes it down, because it may be in the Ethiopian calendar.
   An Undo takes a fetched recording away here as well, so fetch it again before ending her link.
 - **Google may use what is sent to Gemini,** since this uses the free tier. Nothing is sent unless someone ticks the box.
 
@@ -289,7 +292,7 @@ sprites** off. Grandma's copy is called `grandma-review` and has the same label 
 | `shoebox/start.py`, `shell.py` | the quick start: the front page first, then the program |
 | `shoebox/web.py`, `pages.py` | the optional front door, and the pages that need no catalog |
 | `shoebox/folder.py` | dating the whole folder in one batch |
-| `shoebox/ripple.py` | the sample timeline on the front page |
+| `shoebox/ripple.py` | the sample timeline and the practice corrections on the front page |
 | `shoebox/voice.py` | Grandma's voice notes: checked, kept, transcribed and filed |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |
 | `shoebox/static/` | the pages, in plain HTML and JavaScript |

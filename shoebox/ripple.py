@@ -7,15 +7,18 @@ import difflib
 import functools
 import time
 
-from . import imaging, papers, rules
+from . import imaging, papers, rules, similar
 from .archive import Refused
-from .metadata import in_words
+from .metadata import clean, in_words, taken_at
 
 MOST = 4000                        # letters in the file
 IN = {"proctor-family": ["The baby"], "lee-county-wagon": ["The girl in the wagon"], "logging-camp": ["The boy on the log"]}      # described, never named: these were real people
 BABY, GIRL, BOY = "- The baby: 1939", "- The girl in the wagon: 1931", "- The boy on the log: 1921"
 PRESETS = [{"label": "Fix the wrong year (1938 → 1931)", "lines": [GIRL]}, {"label": "Add the baby, born in 1939", "lines": [BABY]},
            {"label": "Do both, and add the boy", "lines": [BABY, GIRL, BOY]}, {"label": "Make a typo, and see it caught", "lines": ["- The baby: 19x9"]}]
+
+
+LEARN = f"## Births\n{BABY}\n{GIRL}\n{BOY}\n"      # the family years for the practice corrections, made up as well
 
 
 def words(r): return str(r[0]) if r[0] == r[1] else f"{r[0]} to {r[1]}"
@@ -39,6 +42,23 @@ class Ripple:
     def start(self):
         text = (self.demo.root / "Family timeline.md").read_text(encoding="utf-8"); facts = list(papers.read(text).values())
         return {"text": text, "presets": PRESETS, "photos": [self._photo(id, self._now(id, facts)) for id in IN], "of": len(self.demo.items)}
+
+    def learn(self, id, said):
+        """Practice for one correction of Grandma's: the samples like it, and the years the same rules as for the family would suggest. Similar
+        here means words the descriptions share. Pinecone isn't asked, nothing is kept, and Gemini's saved ranges are where it starts."""
+        if not isinstance(id, str) or id not in self.demo.items or not isinstance(said, str): raise Refused("I didn't understand that.", 400)
+        real = rules.spoken(clean(said, 300))
+        if not real: raise Refused("I can’t read one clear year in that. Try “It was 1935”.", 400)
+        facts = list(papers.read(LEARN).values()); all_ = similar.Similar(None, None, self.demo, None).samples(); me = all_[id]; mine = similar.words(similar.describe(me, dated=False)); photos = []
+        out = {"photo": {"id": id, "caption": me["caption"]}, "date": words(real), "pinecone": False}
+        bad = [x["text"] for x in rules.check(facts, self._looks[id], *real, IN.get(id, ()), me["caption"])["lines"] if x["kind"] == "clash"]
+        if bad: return {**out, "clash": " ".join(bad), "photos": []}
+        for q in all_.values():
+            g = self.demo.items[q["id"]]["guess"]; now = g["from"], g["to"]; both = sorted(mine & similar.words(similar.describe(q, dated=False)))
+            if q["id"] == id or now[0] == now[1] or self._looks[q["id"]] != self._looks[id] or not both or not (c := similar.common(me, q)): continue
+            r = rules.learn(facts, self._looks[q["id"]], now, rules.beside(now, real, 5), IN.get(q["id"], ()), q["caption"])
+            if r: photos.append((len(both), self._photo(q["id"], now, after=r[:2], why=f"The same kind of print. {c}" + (f" {r[2]}" if r[2] else ""), decades=[f"{taken_at(str(a), str(b))[:3]}0s" for a, b in (now, r[:2])])))
+        return {**out, "photos": [p for _, p in sorted(photos, key=lambda x: -x[0])[:3]]}
 
     def run(self, was, text, approve):
         """The difference between two versions of the file, and with `approve` what it does to the samples."""

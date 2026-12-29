@@ -52,6 +52,7 @@ class Config:
     guest_searches_per_visitor: int = 40      # each search is one small request to Pinecone's free plan
     guest_searches_per_day: int = 800
     owner_searches_per_day: int = 500
+    voices_per_day: int = 100                 # recordings sent to Deepgram, all of them from Grandma's page
     guest_scans_per_visitor: int = 12
     guest_scans_per_day: int = 150
     guest_samples_per_visitor: int = 100      # the samples use no Gemini, so they have their own, higher limits

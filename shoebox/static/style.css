@@ -186,3 +186,8 @@ button.hit,button.hit:hover{display:flex;flex-direction:column;align-items:stret
 @media (max-width:350px){:root[data-tour]{--tour:128px}:root[data-tour] #tour{min-height:128px}#begin :is(button,.btn){font-size:.96rem;padding-inline:9px}.hello .sizelabel{gap:10px;padding:6px 10px}.hello .sizelabel h1{font-size:1.6rem}.table{padding:12px}.prints{gap:10px}}
 @media (max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.sheet .id{white-space:normal;overflow-wrap:anywhere}.asked tbody th span::before{content:"\00a0· "}#scan :is(.clues,ol,ul){padding-left:1.3em}#scan img{max-width:100%;height:auto}}
+
+/* voice notes */
+.voice{display:grid;gap:10px;justify-items:start}.voice>*{max-width:100%}.voice audio{width:100%;max-width:440px;min-height:54px}.voice label,.voice .player{width:100%}.voice .player:not([hidden]){display:grid;gap:10px;justify-items:start}.voice .player:empty{display:none}.voice p:empty{display:none}
+.voice .record{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:72px;width:100%;max-width:440px;font-size:1.35rem;font-weight:600}.voice .dot{flex:none;width:22px;height:22px;border-radius:50%;background:var(--stamp)}.voice .record.on .dot{border-radius:4px}.voice .record.on{outline:4px solid var(--stamp);outline-offset:2px}.voice .time{font-variant-numeric:tabular-nums;font-weight:400}
+.speak{border:0;padding:0;margin:20px 0 0;display:flex;flex-wrap:wrap;gap:10px}.speak legend{font-weight:600;padding:0;margin-bottom:8px}.speak label{display:inline-flex;align-items:center;gap:12px;border:2px solid var(--edge);border-radius:8px;padding:6px 18px;min-height:56px;background:var(--field)}.review .speak input{width:24px;height:24px;min-height:0;margin:0}

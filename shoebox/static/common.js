@@ -15,7 +15,7 @@ export const fill = (e, ...kids) => { e.replaceChildren(...kids.flat(9).filter(k
 let heard = Date.now();                                    // when the Sprite last answered
 export async function api(url, body, opt = {}) {
   const o = { headers: { 'X-Shoebox': '1', ...opt.headers }, credentials: 'same-origin' };
-  if (body !== undefined) { o.method = 'POST'; if (body instanceof FormData) o.body = body; else { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; } }
+  if (body !== undefined) { o.method = 'POST'; if (body instanceof FormData || body instanceof Blob) o.body = body; else { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; } }
   const slept = Date.now() - heard > 60000 && !/\/(date|again|album|undo|create|pull)$/.test(url) && setTimeout(() => toast('Waking up the Sprite (a few seconds)'), 1200);      // it sleeps when the page is left alone
   let r, j;
   try {

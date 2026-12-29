@@ -40,7 +40,7 @@ of it would be hard to build anywhere else:
 
 - **Grandma gets her own copy of the computer.** Shoebox copies its whole Sprite and gives the copy a private link. She fixes
   dates and names there on her phone. The copy can't open the family archive, and nothing changes at home until the owner
-  accepts her fixes.
+  accepts her fixes. If talking is easier than typing, she can record a voice note. Grandma's copy still holds no keys; the main Sprite transcribes.
 - **Undo rewinds the computer.** Shoebox saves a checkpoint of its own Sprite before each batch of photos. Press Undo and the
   whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
 
@@ -61,6 +61,7 @@ it was recorded on one computer with stand-ins, not on the live Sprite. There is
 | Sleep when idle | nothing runs while nobody is here. A long batch keeps the Sprite awake only until it is done |
 | Box API 2.0, folders and files | lists, adds, reads and updates files, and checks each one by its SHA-1 |
 | Gemini `generateContent` | looks at the photo, and chooses where to look closer |
+| Deepgram `/v1/listen`, Nova-3 | writes out Grandma's voice notes in English or Amharic, once the owner has fetched them |
 | Pinecone records with integrated embedding, and search | gets descriptions in words, never pictures, turns them into vectors itself and finds the closest |
 | Tigris, S3 files | the fallback archive when Box isn't connected |
 
@@ -167,6 +168,7 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The front page is sent before the program has loaded | `tests/test_start.py` | not run there yet |
 | Visitors' photos go to no archive | `test_visitors_photos_go_to_neither_archive` | by hand, passed December 28, 2026: downloaded with its date inside, nothing in Box or Tigris |
 | Nothing changes at home until the owner accepts | `test_ask_grandma` | by hand, passed December 28, 2026: copied, fixed, accepted, link ended |
+| Her voice notes stay on her copy until the owner fetches them, go to Box only after a yes, and are never public | `tests/test_voice.py` | not run there yet, and her copy hasn't been tested against Deepgram |
 | Undo rewinds the whole computer | `test_rewind_restarts_and_reconnects` | `scripts/prove.sh` with an empty batch, passed December 28, 2026, in `demo/safety-proof.log`. `scripts/smoke.sh` with a photo in it, passed December 27, 2026 |
 | The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |
 | The clean-up never redraws a face | `tests/test_imaging.py` | not needed: each pixel changes only by its own old value |
@@ -213,6 +215,9 @@ Only the safety proof and the separate Pinecone check have a log in this reposit
   the owner's own Pinecone project, in a namespace that visitors' searches never ask. Family years aren't sent. After an Undo the description
   stays in the index, but Shoebox shows only photos that are in its catalog. To remove it all, delete the index in Pinecone's console. Don't connect Pinecone if
   you don't want this: everything else works without it. What someone types in the search box goes to Pinecone too.
+- **Voice notes go to Deepgram,** from the main Sprite, when the owner fetches them, whether or not they are accepted later. Her page says so before she
+  records. Accepted ones and their words go to `Shoebox/Grandma's voice` in Box. Her browser stops at 60 seconds, but the server only checks the size (3 MB).
+  An Undo takes a fetched recording away here as well, so fetch it again before ending her link.
 - **Google may use what is sent to Gemini,** since this uses the free tier. Nothing is sent unless someone ticks the box.
 
 [SETUP.md](SETUP.md) has the setup and operations guide.
@@ -255,6 +260,7 @@ again with `close`.
 |---|---|---|
 | Gemini | a free key from [Google AI Studio](https://aistudio.google.com/apikey) | live |
 | Pinecone | a free key, optional. [SETUP.md](SETUP.md#set-up-pinecone-optional) | live |
+| Deepgram | an API key, optional. It writes out Grandma's voice notes, and only the main Sprite asks it | connected, not used live yet |
 | Tigris | a **private** bucket, and an access key for only that bucket. Deploy once with `SHOEBOX_BUCKET=its-name` in front | live |
 | Box | a Box account with nothing else in it. The free one is enough | live |
 
@@ -280,6 +286,7 @@ sprites** off. Grandma's copy is called `grandma-review` and has the same label 
 | `shoebox/web.py`, `pages.py` | the optional front door, and the pages that need no catalog |
 | `shoebox/folder.py` | dating the whole folder in one batch |
 | `shoebox/ripple.py` | the sample timeline on the front page |
+| `shoebox/voice.py` | Grandma's voice notes: checked, kept, transcribed and filed |
 | `shoebox/undo.py`, `review.py`, `sprite.py` | rewinding, the review copy, and talking to the Sprite |
 | `shoebox/static/` | the pages, in plain HTML and JavaScript |
 | `demo/` | the public domain sample photos, with credits in `photos.json`. `scripts/dated.py` makes the dated copies |

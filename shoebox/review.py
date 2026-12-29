@@ -10,6 +10,7 @@ import re
 import secrets
 
 from . import rules
+from . import voice as vo
 from .archive import Refused, stamp
 from .db import now
 from .gateway import ServiceError, request
@@ -20,8 +21,8 @@ OWN = {"again": "Looked at again", "timeline": "The family years changed"}      
 
 
 class Review:
-    def __init__(self, cfg, db, sprite, archive, undo):
-        self.cfg, self.db, self.sprite, self.archive, self.undo = cfg, db, sprite, archive, undo
+    def __init__(self, cfg, db, sprite, archive, undo, voice):
+        self.cfg, self.db, self.sprite, self.archive, self.undo, self.voice = cfg, db, sprite, archive, undo, voice
         self.file = cfg.data / "review.json"
 
     # ---- which computer am I? -------------------------------------------------------------------------------------
@@ -42,6 +43,7 @@ class Review:
                 if f.exists(): f.write_text(json.dumps({**json.loads(f.read_text()), "owner_hash": ""}))
                 self.cfg.owner_hash = ""
                 self.archive.sweep(0)                               # visitors' scans and drafts came along with the disk, and have no business here
+                self.voice.clear()
             return True
         if name in (self.cfg.main_name, self.cfg.fallback_name): return False
         raise Refused("This copy is still being set up. Try again in a moment.", 503)
@@ -95,22 +97,42 @@ class Review:
     def _id(self, r): return hashlib.sha256(r["token"].encode()).hexdigest()[:16]
 
     def pull(self):
-        """Fetch the relative's fixes. The copy is public, so what it says is checked like any stranger's upload."""
+        """Fetch the relative's fixes: how many are new, and how many recordings didn't come over. The copy is public, so what it says is
+        checked like any stranger's upload. A recording is saved here before the fix that belongs to it, and one is never lost to a failure."""
         r = self.db.get("review")
         if not r or r["mode"] != "fork": raise Refused("There is no review copy to ask.")
         base = r["url"].rsplit("/r/", 1)[0]
         try: got = json.loads(request(f"{base}/api/review/export", headers={"X-Review-Token": r["token"], "Accept": "application/json"}, timeout=70))
         except (ServiceError, ValueError) as e: print("review pull:", e, flush=True); raise Refused("The review copy isn't answering. Try again in a moment.", 502) from None
-        n = 0
+        n = missing = 0
         for f in (got.get("fixes") if isinstance(got, dict) else None) or []:
-            try: v = self._fix(f)
+            try: v = self._fix(f); voice, lang = self._voice(f)
             except (Refused, AttributeError, TypeError): continue
             if not self.db.one("select 1 from photos where id=? and scope='family' and status='saved'", v["photo_id"]): continue
             old = self.db.one("select * from fixes where photo_id=? and review_id=?", v["photo_id"], self._id(r))
-            if old and all(old[k] == v[k] for k in v if k != "at"): continue
+            same = old and all(old[k] == v[k] for k in v if k != "at")
+            if same and old["voice"] == voice: n += bool(voice and self.voice.speak(v["photo_id"], voice, lang)); continue
+            if voice and not ((had := self.voice.one(v["photo_id"], voice)) and self.voice.path(had).exists()):
+                try:
+                    data = request(f"{base}/api/review/voice/{v['photo_id']}", headers={"X-Review-Token": r["token"]}, timeout=70, limit=vo.MOST)
+                    if hashlib.sha256(data).hexdigest() != voice: raise ServiceError("the recording didn't come over whole")
+                    self.voice.keep(v["photo_id"], data, v["who"], lang)
+                except (ServiceError, Refused, OSError) as e:
+                    print("review recording:", e, flush=True); missing += 1; voice = old and old["voice"]      # the one from before stays, and the next fetch tries again
+                    if same: continue
+            elif voice: self.voice.speak(v["photo_id"], voice, lang)
+            if old and old["voice"] != voice: self.voice.drop(v["photo_id"], old["voice"])      # she recorded it again, or took it away
             self.db.run("delete from fixes where photo_id=? and review_id=?", v["photo_id"], self._id(r))
-            self.db.insert("fixes", **v, review_id=self._id(r)); n += 1
-        return n
+            self.db.insert("fixes", **v, voice=voice, review_id=self._id(r)); n += 1
+        self.voice.hear(); return n, missing
+
+    @staticmethod
+    def _voice(f):
+        """Which recording belongs to a fix, by its SHA-256, and its language."""
+        v = f.get("voice")
+        if v is None: return None, "en"
+        if not isinstance(v, dict) or not re.fullmatch("[0-9a-f]{64}", str(v.get("sha"))) or v.get("lang") not in vo.LANGS: raise Refused("I can't use that recording.", 400)
+        return v["sha"], v["lang"]
 
     @staticmethod
     def _fix(f):
@@ -130,12 +152,13 @@ class Review:
             if f["review_id"] in OWN:                              # only the years are a suggestion, and after a look again only while the photo is unsure
                 if f["review_id"] == "again" and not p["date_to"]: continue
                 f["caption"], f["people"] = p["caption"], p["people"]
+            v = self.voice.one(f["photo_id"], f.pop("voice")); f["recording"] = self.voice.card(v) if v and v["status"] != "dismissed" else None
             f["photo"] = p; f["changed"] = [k for k in ("date_from", "date_to", "caption", "people") if f[k] != p[k]]
             out.append(f)
         return out
 
-    def decide(self, ids, accept):
-        """How many were decided, and how the photos a relative fixed looked before."""
+    def decide(self, ids, accept, said=None):
+        """How many were decided, and how the photos a relative fixed looked before. `said` has the owner's words for a recording, by fix."""
         n, before = 0, []
         for id in ids[:200]:
             f = self.db.one("select * from fixes where id=? and status='new'", id)
@@ -144,6 +167,7 @@ class Review:
             if accept and own and (p["date_to"] or f["review_id"] == "timeline"): self.archive.edit(p["id"], f["date_from"], f["date_to"], p["caption"], json.loads(p["people"]), why=own)
             elif accept and not own: before.append(p); self.archive.edit(p["id"], f["date_from"], f["date_to"], f["caption"], json.loads(f["people"]), why=f"Fixed by {f['who'] or 'a relative'}")
             self.db.update("fixes", id, status="accepted" if accept else "dismissed"); n += 1
+            if f["voice"]: self.voice.decide(f["photo_id"], f["voice"], accept, (said or {}).get(str(id)))
         return n, before
 
     # ---- on the copy ----------------------------------------------------------------------------------------------
@@ -154,16 +178,36 @@ class Review:
         return bool(want and token and hmac.compare_digest(want.encode(), str(token).encode()))
 
     def show(self):
-        fixes = {f["photo_id"]: {**f, "people": json.loads(f["people"])} for f in self.db.all("select * from fixes where review_id='copy'")}
+        voices = {v["photo_id"]: v["lang"] for v in self.db.all("select v.photo_id, v.lang from voices v join fixes f on f.photo_id=v.photo_id and f.voice=v.sha where f.review_id='copy'")}
+        fixes = {f["photo_id"]: {**f, "people": json.loads(f["people"]), "lang": voices.get(f["photo_id"])} for f in self.db.all("select * from fixes where review_id='copy'")}
         asked = {p["id"]: json.loads(p["guess"] or "{}").get("question", "") for p in self.db.all("select id, guess from photos where scope='family' and date_to is not null")}      # only while the year is still open
         ready = [q for q in (self.db.get("questions") or {}).get("items", []) if q["id"] in asked]; first = [q["id"] for q in ready]      # the ones prepared for her come first
         asked.update({q["id"]: q["question"] for q in ready})
         return [{**{k: c[k] for k in ("id", "date_from", "date_to", "date", "decade", "caption", "people", "thumb", "view")}, "fix": fixes.get(c["id"]), "question": asked.get(c["id"], "")} for c in sorted(self.archive.cards("family"), key=lambda c: first.index(c["id"]) if c["id"] in first else len(first))]
 
     def fix(self, f):
-        v = self._fix(f)
-        if not self.db.one("select 1 from photos where id=? and scope='family' and status='saved'", v["photo_id"]): raise Refused("I can't find that photo.", 404)
-        self.db.run("delete from fixes where photo_id=? and review_id='copy'", v["photo_id"])
-        self.db.insert("fixes", **v, review_id="copy")
+        v = self._fix(f); self._ours(v["photo_id"]); voice, lang = self._voice(f)
+        if voice and not self.voice.one(v["photo_id"], voice): raise Refused("The recording didn't arrive. Please send it again.")
+        if voice: self.voice.speak(v["photo_id"], voice, lang)
+        with self.db.tx():
+            self.db.run("delete from fixes where photo_id=? and review_id='copy'", v["photo_id"])
+            self.db.insert("fixes", **v, voice=voice, review_id="copy")
+        self.voice.only(v["photo_id"], voice)
 
-    def export(self): return self.db.all("select photo_id,who,date_from,date_to,caption,people,note from fixes where review_id='copy' order by id")
+    def _ours(self, id):
+        if not self.db.one("select 1 from photos where id=? and scope='family' and status='saved'", id): raise Refused("I can't find that photo.", 404)
+
+    def _sent(self, id): f = self.db.one("select voice from fixes where photo_id=? and review_id='copy'", id); return f and f["voice"]
+
+    def record(self, id, data):
+        """Her recording, kept on the copy and sent nowhere. It counts once she presses Send, and until then the one from before stays too."""
+        self._ours(id); sha = self.voice.keep(id, data); self.voice.only(id, sha, self._sent(id)); return sha
+
+    def recording(self, id):
+        v = self.voice.one(id, self._sent(id))
+        if not v or not self.voice.path(v).exists(): raise Refused("There is no recording for that photo.", 404)
+        return self.voice.path(v), vo.KINDS[v["ext"]]
+
+    def export(self):
+        out = self.db.all("select f.photo_id,f.who,f.date_from,f.date_to,f.caption,f.people,f.note,f.voice,v.lang from fixes f left join voices v on v.photo_id=f.photo_id and v.sha=f.voice where f.review_id='copy' order by f.id")
+        return [{**f, "voice": {"sha": f["voice"], "lang": lang or "en"} if f["voice"] else None} for f in out for lang in [f.pop("lang")]]

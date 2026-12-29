@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import metadata, rules
 from .archive import Refused
-from .box import sha1
+from .box import VOICES, sha1
 from .gateway import ServiceError
 from .shelf import split
 
@@ -215,7 +215,12 @@ class Papers:
             elif (g := json.loads(p["guess"] or "{}")) and (g["from"], g["to"]) != self.archive._years(p): how.append("The owner changed the guess before saving.")
             when = metadata.in_words(p["date_from"], p["date_to"])
             out += ["", f"### {when[0].upper()}{when[1:]}", "", f"- Caption: {plain(p['caption']) or 'none yet'}", f"- In it: {plain(', '.join(json.loads(p['people']))) or 'no names yet'}", f"- How the date was found: {plain(' '.join(how))}", f"- File: {plain(p['finished_name'])}"]
+            out += [f"- Grandma's voice: {f['audio']['name']}" + (f" and {f['words']['name']}" if "words" in f else "") + f", in the folder {VOICES}" for _, f in self._voices(p["id"])]
         return "\n".join(out) + "\n"
+
+    def _voices(self, id):
+        """The recordings of a photo that are in Box, with their files there."""
+        return [(v, f) for v in self.db.all("select * from voices where photo_id=? and status='accepted' order by sha", id) if "audio" in (f := json.loads(v["filed"]))]
 
     # ---- what is still unsure, and the index ----------------------------------------------------------------------
 
@@ -248,6 +253,8 @@ class Papers:
                "the photos themselves, a new Shoebox can rebuild its catalog, with no AI: `python -m shoebox sync --from-box`"]
         out = ["", "## How each print was cut out", "", "The four corners, as parts of the picture's width and height."]
         out += ["", *(f"- `{p['raw']}`: {' '.join(f'{x:.5f},{y:.5f}' for x, y in json.loads(p['corners']))}, turned {p['turn'] or 0}, {'colours lifted' if p['clean'] else 'colours as they were'}" for p in rows)] if rows else []
+        said = [f"- `{p['raw']}`: `{f['audio']['name']}` `{f['audio']['id']}` `{f['audio']['sha1']}`" + (f", in words `{f['words']['name']}` `{f['words']['id']}` `{f['words']['sha1']}`" if "words" in f else "") for p in rows for _, f in self._voices(p["id"])]
+        out += ["", "## Grandma's voice", "", f"Recordings that the owner accepted, in the folder {VOICES}, by file ID and SHA-1, with their words.", "", *said] if said else []
         return index_text([(p["raw"], split(p["box_raw"])[1], p["raw_sha1"], p["finished_name"], split(p["box_finished"])[1], p["taken_at"][:10].replace(":", "-"), self._why(p)) for p in rows], about, out)
 
     # ---- writing them ---------------------------------------------------------------------------------------------

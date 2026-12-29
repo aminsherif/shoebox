@@ -19,6 +19,7 @@ from . import box as bx
 from . import config, imaging, metadata, papers
 from . import shelf as sh
 from . import similar
+from . import voice as vo
 from .archive import Archive, Refused
 from .db import Db, now
 from .demo import Demo
@@ -29,6 +30,8 @@ ROW = re.compile(r"\|" + CELL * 5 + r" (\d{4}-\d\d-\d\d) \| (.{0,900}) \|")
 CUT = re.compile(r"- `([^`|]{1,200})`: ((?:[01]\.\d{5},[01]\.\d{5} ?){4}), turned (0|90|180|270), (colours lifted|colours as they were)")
 RAW = re.compile(r"(\d{4}-\d\d-\d\d)_raw_([0-9a-f]{16})\.(jpg|png|webp)")
 DATED = re.compile(r"(\d{4}(?:-\d\d){0,2})(?:_to_(\d{4}(?:-\d\d){0,2}))?_.*_\d{8}-\d{6}-[0-9a-f]{6}\.jpg")
+FILE = r"`([^`|]{1,400})` `([^`|]{1,400})` `([0-9a-f]{40})`"
+SAID = re.compile(rf"- `([^`|]{{1,200}})`: {FILE}(?:, in words {FILE})?")
 FINISHED_MOST = 60_000_000
 ODD = (*papers.ODD, Refused, BadImage, RuntimeError, OSError)
 
@@ -65,7 +68,7 @@ class Rebuild:
 
     def run(self):
         if self.shelf.current() != "box": raise Refused("Box isn't connected here, so there is nothing to read.")
-        out = {"years": 0, "photos": 0, "had": 0, "wrong": [], "of": 0, "same": None}
+        out = {"years": 0, "photos": 0, "voices": 0, "had": 0, "wrong": [], "of": 0, "same": None}
         f, text, _ = self.papers._look()
         if f and not self.archive.facts():
             years = papers.read(text).values()
@@ -84,8 +87,26 @@ class Rebuild:
             if self.db.one("select 1 from photos where id=?", id): out["had"] += 1; continue
             try: self._one(id, r); out["photos"] += 1
             except ODD as e: out["wrong"].append(f"{r['name']}: {e}"); self._drop(id)
+        for m in filter(None, map(SAID.fullmatch, text.split("\n"))):
+            try: out["voices"] += self._said(*m.groups())
+            except ODD as e: out["wrong"].append(f"{m[2]}: {e}")
         out["same"] = self.papers._index() == text
         return out
+
+    def _said(self, raw, *files):
+        """One of Grandma's recordings, with its words. It is checked like a new one."""
+        id = (m := RAW.fullmatch(raw)) and m[2]; audio, page = files[:3], files[3:]; keep = vo.Voice(self.cfg, self.db, self.shelf, None)
+        if not id or not self.db.one("select 1 from photos where id=?", id) or not re.fullmatch(id + r"-[0-9a-f]{12}\.(webm|m4a)", audio[0]) or page[0] and not re.fullmatch(id + r"-[0-9a-f]{12}-[0-9a-f]{8}\.txt", page[0]): raise Refused("it doesn't belong to a photo here")
+        got = []
+        for name, there, sha in (audio, page) if page[0] else (audio,):
+            f = self._there([bx.VOICES], there, name)
+            if f["sha1"] != sha: raise Refused("it isn't the file in the index any more")
+            got.append(self._get(f, vo.MOST))
+        sha = hashlib.sha256(got[0]).hexdigest(); said = vo.HEAD.fullmatch(got[1].decode()) if page[0] else None
+        if f"{id}-{sha[:12]}.{vo.check(got[0])}" != audio[0] or page[0] and not said: raise Refused("it isn't what its name says")
+        if keep.one(id, sha): return 0
+        who, lang, at, text = said.groups() if said else ("", "en", now()[:10], None); keep.keep(id, got[0], "" if who == "a relative" else who, lang)
+        self.db.update("voices", keep.one(id, sha)["id"], at=at, status="accepted", heard=text, words=text, filed=json.dumps({k: dict(zip(("name", "id", "sha1"), f)) for k, f in (("audio", audio), ("words", page)) if f[0]})); return 1
 
     def _drop(self, id):
         if self.db.one("select 1 from photos where id=?", id): self.archive.discard(id)
@@ -128,6 +149,7 @@ def run(args) -> int:
         except ODD as e: print("sync:", e); return 1
         finally: db.close()
     print(f"  {r['years']} family years and {r['photos']} of {r['of']} photos were rebuilt from Box alone{', in a temporary folder that is gone again' if check else ''}. 0 AI calls.")
+    if r["voices"]: print(f"  {r['voices']} of Grandma's recordings came back too.")
     if r["had"]: print(f"  {r['had']} photos were here already and were left as they are.")
     if not check:
         db = Db(cfg.db)

@@ -25,7 +25,10 @@ create table if not exists usage(day text, kind text, who text, n integer not nu
 create table if not exists ai_cache(key text primary key, answer text not null, at text not null);
 create table if not exists fixes(
   id integer primary key, photo_id text not null, who text, date_from text, date_to text, caption text, people text, note text, at text not null,
-  review_id text, status text not null default 'new', unique(photo_id, review_id));
+  review_id text, status text not null default 'new', voice text, unique(photo_id, review_id));
+create table if not exists voices(
+  id integer primary key, photo_id text not null, sha text not null, ext text not null, who text, lang text not null default 'en', at text not null,
+  status text not null default 'new', heard text, words text, filed text not null default '{}', unique(photo_id, sha));
 create table if not exists stored(
   archive text not null, ref text primary key, folders text not null, name text not null, bytes integer not null, sha text, at text not null);
 create index if not exists stored_name on stored(name);
@@ -47,6 +50,7 @@ class Db:
         self.con.row_factory = sqlite3.Row
         self.con.executescript("pragma journal_mode=delete; pragma synchronous=full;" + SCHEMA)
         for new in {"raw_sha1", "indexed"} - {c["name"] for c in self.all("pragma table_info(photos)")}: self.run(f"alter table photos add column {new} text")      # a catalog from before the archive index, or before Pinecone
+        if "voice" not in {c["name"] for c in self.all("pragma table_info(fixes)")}: self.run("alter table fixes add column voice text")      # from before voice notes
 
     def all(self, sql, *a):
         with self.lock: return [dict(r) for r in self.con.execute(sql, a)]

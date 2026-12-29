@@ -15,6 +15,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from . import album, config
 from . import box as bx
 from . import dating, gateway, metadata, pages, shelf, shell, sprite, web
+from . import voice as vo
 from .archive import Archive, Refused, stamp
 from .db import Db
 from .demo import Demo
@@ -46,7 +47,7 @@ def check_passcode(code: str, kept: str) -> bool:
     return hmac.compare_digest(hashlib.scrypt(code.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex(), want)
 
 
-def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None) -> Flask:
+def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None, deepgram=None) -> Flask:
     cfg = cfg or config.load()
     cfg.photos.mkdir(parents=True, exist_ok=True)
     key = cfg.data / "secret"
@@ -55,7 +56,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     signer = lambda what: URLSafeTimedSerializer(secret, salt=what)
     db = Db(cfg.db); box = shelf.Shelf(cfg, db, box, tigris) if box or tigris else shelf.make(cfg, db); ai = ai or dating.make(cfg); machine = machine or sprite.make(cfg); demo = Demo(cfg.demo)
     archive = Archive(cfg, db, box, ai, demo)
-    undo = Undo(cfg, db, machine, box, archive, signer("undo")); review = Review(cfg, db, machine, archive, undo)
+    undo = Undo(cfg, db, machine, box, archive, signer("undo")); voice = vo.Voice(cfg, db, box, deepgram or vo.make(cfg)); review = Review(cfg, db, machine, archive, undo, voice)
     papers = Papers(db, box, archive); todate = ToDate(cfg, db, box); samples = Samples(demo, db, box); inside = Inside(demo, db, box); folder = Folder(db, archive, todate, undo, papers, machine)
     similar = Similar(cfg, db, demo, pinecone or make_pinecone(cfg)); archive.finished = similar.soon
     if not review.mark(): undo.boot(); folder.boot()
@@ -66,7 +67,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     app.config["MAX_CONTENT_LENGTH"] = 2 * cfg.max_upload + 200_000
     app.config["MAX_FORM_MEMORY_SIZE"] = 200_000
     app.json.ensure_ascii = False
-    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs, folder=folder, demo=demo, similar=similar)
+    app.shoebox = dict(cfg=cfg, db=db, box=box, ai=ai, machine=machine, archive=archive, undo=undo, review=review, jobs=jobs, folder=folder, demo=demo, similar=similar, voice=voice)
 
     # ---- who is asking, and which computer is this ----------------------------------------------------------------
 
@@ -81,7 +82,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
             if host.endswith(".sprites.app") and first.startswith(n + "-"): return n
         return request.headers.get("x-sprite-name", "")
 
-    COPY_MAY = ("/r/", "/static/", "/api/health", "/api/review/photos", "/api/review/fix", "/api/review/export", "/photo/")
+    COPY_MAY = ("/r/", "/static/", "/api/health", "/api/review/photos", "/api/review/fix", "/api/review/export", "/api/review/voice/", "/photo/")
 
     def from_web():
         """Whether this came in on the internal port, which only the front door's Sprite may reach. It goes by the port the server
@@ -230,7 +231,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
             cfg.load_platform()
             r = db.get("review")
             out.update(family=archive.cards("family"), names=archive.names(), memory=archive.memory(), questions=db.get("questions"), batch=undo.last(), waiting=len(archive.waiting()), corrections=len(archive.corrections(limit=60)), undone=db.get("undone", [])[-5:],
-                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), album=jobs["album"], undo_mode=cfg.undo_mode(), papers=papers.state(), folder=folder.state())
+                       review=r and {k: r.get(k) for k in ("url", "at", "mode", "why")}, fixes=review.fixes(), voices=[voice.card(v) for v in voice.waiting()], album=jobs["album"], undo_mode=cfg.undo_mode(), papers=papers.state(), folder=folder.state())
             out["archive"] = box.status()
             out["ai"]["left"] = cfg.owner_ai_per_day - db.used("ai-owner", "")
         return jsonify(out)
@@ -310,7 +311,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
 
     @app.post("/api/archive/retry")
     @owner_only
-    def retry(): n = archive.file_waiting(); papers.push(); papers.record(); return jsonify(waiting=n, papers=papers.state())
+    def retry(): n = archive.file_waiting(); voice.file_waiting(); papers.push(); papers.record(); return jsonify(waiting=n, papers=papers.state())
 
     @app.get("/api/archive")
     @owner_only
@@ -398,7 +399,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
 
     @app.post("/api/review/pull")
     @owner_only
-    def review_pull(): n = review.pull(); return jsonify(new=n, fixes=review.fixes())
+    def review_pull(): n, missing = review.pull(); return jsonify(new=n, missing=missing, fixes=review.fixes())
 
     @app.post("/api/review/decide")
     @owner_only
@@ -406,8 +407,26 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
         b = body(); ids = [i for i in b.get("ids", []) if isinstance(i, int)]
         if b.get("accept") and ids: undo.ensure()
         with machine.held():
-            done, before = review.decide(ids, bool(b.get("accept"))); papers.record()
+            done, before = review.decide(ids, bool(b.get("accept")), b["words"] if isinstance(b.get("words"), dict) else None); papers.record()
             return jsonify(done=done, **(archive.look_again(before, b.get("ai") is True) if before else {"suggested": 0, "note": None}))
+
+    # ---- Grandma's voice, for the owner alone ----------------------------------------------------------------------
+
+    @app.get("/api/voice/<int:id>")
+    @owner_only
+    def voice_file(id): v = voice.by_id(id); return send_file(voice.path(v), mimetype=vo.KINDS[v["ext"]])
+
+    @app.get("/api/photo/<id>/voices")
+    @owner_only
+    def voices_of(id): return jsonify(voice.of(id))
+
+    @app.post("/api/voice/<int:id>/again")
+    @owner_only
+    def voice_again(id): voice.by_id(id); voice.hear(id); voice.file(id); papers.record(); return jsonify(voice.card(voice.by_id(id)))
+
+    @app.post("/api/voice/<int:id>/words")
+    @owner_only
+    def voice_words(id): undo.ensure(); voice.approve(id, body().get("text")); papers.record(); return jsonify(voice.card(voice.by_id(id)))
 
     # ---- what it remembers, and the weekly check ------------------------------------------------------------------
 
@@ -453,6 +472,19 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
         if not g.copy: raise Refused("This page is for looking only.", 403)
         if db.take([("fix", "", 500)]): raise Refused("That's a lot of fixes for one day. Please carry on tomorrow.", 429)
         review.fix(body()); return jsonify(ok=True)
+
+    def on_the_copy():
+        link_holder()
+        if not g.copy: raise Refused("This page is only for looking.", 403)
+
+    @app.post("/api/review/voice/<id>")
+    def review_voice(id):
+        on_the_copy()
+        if (request.content_length or 0) > vo.MOST: raise Refused("That recording is too big. Please make a shorter one.", 413)
+        return jsonify(sha=review.record(id, request.get_data(cache=False)))
+
+    @app.get("/api/review/voice/<id>")
+    def review_voice_file(id): on_the_copy(); f, kind = review.recording(id); return send_file(f, mimetype=kind)
 
     @app.get("/api/review/export")
     def review_export(): link_holder(); return jsonify(fixes=review.export() if g.copy else [])

@@ -15,6 +15,7 @@ from .gateway import ServiceError
 TOP = "Shoebox"
 RAW, FINISHED, ALBUMS, UNDO, OLD = "Raw captures", "Finished", "Albums", "Undo history", "Earlier copies"
 TO_DATE, SAMPLES = "To date", "Public samples"
+VOICES = "Grandma's voice"        # recordings the owner accepted, and their words (voice.py)
 GUESTS = "Guest scans"             # visitors' photos used to go here. Nothing is added to it any more
 MOST = 5000                        # files looked through in one folder
 

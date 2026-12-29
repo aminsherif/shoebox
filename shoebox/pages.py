@@ -14,6 +14,7 @@ DAY = 86400
 def safe(r):
     """The headers every answer gets."""
     for k, v in shell.SAFE.items(): r.headers[k] = v
+    if request.path.startswith(("/r/", "/try/grandma")): r.headers["Content-Security-Policy"] += "; media-src 'self' blob:"      # so that she can listen to her own recording
     if request.path.startswith("/api/") or request.path == "/": r.headers["Cache-Control"] = "no-store"
     return r
 

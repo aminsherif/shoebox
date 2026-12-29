@@ -71,6 +71,13 @@ Visitors' old scans are not copied.
 
 If Box is connected but not answering, photos wait for Box. They don't go to Tigris instead.
 
+## Set up Deepgram (optional)
+
+It writes out Grandma's voice notes. Only the main Sprite asks it, and only when you press **Fetch the fixes** or **Transcribe it now**. In
+**Sprites**, **Connectors**, add **Deepgram** with an API key from [Deepgram](https://deepgram.com). In its access settings turn **Allow all
+sprites** off, set **Name Prefix** to exactly `shoebox-main` and leave **Sprite Labels** empty. Without it she can still record, and you can
+listen and write the words yourself.
+
 ## Set up Pinecone (optional)
 
 It adds "Find photos like this" and the search box. It sends the captions, names, dates and clues of the family's finished photos, in words, to

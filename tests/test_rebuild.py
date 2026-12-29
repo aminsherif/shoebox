@@ -136,4 +136,4 @@ def test_a_public_box_link_only_when_the_owner_gave_one(kit, monkeypatch, tmp_pa
     monkeypatch.setenv("SHOEBOX_DATA", str(tmp_path / "other"))
     for url, ok in (("https://app.box.com/s/abc123", True), ("https://ada.app.box.com/s/abc", True), ("http://app.box.com/s/a", False), ("https://box.com.evil.example/s/a", False), ('https://app.box.com/s/a"><script>', False), ("javascript:alert(1)", False)):
         monkeypatch.setenv("SHOEBOX_PUBLIC_BOX_URL", url); kit.cfg.public_box_url = config.load().public_box_url
-        assert (f'href="{url}" target="_blank" rel="noopener noreferrer">Inspect real Box folder ↗</a>' in page()) is ok and ("box.com" in page()) is ok
+        assert (f'href="{url}" target="_blank" rel="noopener noreferrer">The real Box folder ↗</a>' in page()) is ok and ("box.com" in page()) is ok

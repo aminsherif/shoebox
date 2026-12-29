@@ -24,7 +24,7 @@ def test_the_page_goes_out_before_the_program_is_ready(door):
     s, h, b = ask(door, "/"); assert s == 200 and b"Waking up the Sprite (a few seconds)" in b and b"{{" not in b and h["Cache-Control"] == "no-store" and h["Content-Security-Policy"].startswith("default-src 'self'")
     for path in re.findall(r'(?:src|href)="(/static/[^"]+)"', b.decode()): assert ask(door, path)[0] == 200, path      # all it needs to be drawn
     s, h, b = ask(door, "/static/app.js", HTTP_ACCEPT_ENCODING="gzip, br"); assert h["Content-Encoding"] == "gzip" and gzip.decompress(b) == (config.HERE / "static/app.js").read_bytes() and len(b) < 25_000
-    assert ask(door, "/demo/thumb/whinery-family.jpg")[2][:2] == b"\xff\xd8"
+    assert ask(door, "/demo/thumb/whinery-family.jpg")[2][:2] == b"\xff\xd8" and b"Greetings 1940" in ask(door, "/")[2] and b"Refused (403)" in ask(door, "/")[2]      # the photo, its saved answer and the proof don't wait
 
 
 def test_everything_else_waits_and_a_crowd_is_asked_to_come_back(door):

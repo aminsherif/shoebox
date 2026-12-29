@@ -96,33 +96,49 @@ def describe(p):
     return metadata.clean(out, 1500)
 
 
+THEMES = (                   # what a description says, in words people use. The first that fits is told
+    (r"weddings?|brides?|grooms?", "show a wedding", "a wedding"), (r"birthdays?", "show a birthday", "a birthday"), (r"horses?|mules?|pon(?:y|ies)", "have a horse in them", "a horse"), (r"dogs?|pupp(?:y|ies)", "have a dog in them", "a dog"),
+    (r"beach|seaside|sea|lake|swim\w*|by the water", "are by the water", "a day by the water"), (r"studio", "are studio portraits", "a studio portrait"), (r"wagons?|farms?|rural|homestead\w*|cabins?", "show life in the country", "life in the country"),
+    (r"(?:on|in|down) (?:a|the) streets?|city|graffiti", "show a street", "a street"), (r"child(?:ren)?|kids?|bab(?:y|ies)|boys?|girls?|youngest|school\w*", "have children in them", "children"), (r"famil(?:y|ies)|wife|husband|couple|parents", "are family photos", "a family"))
+
+
+def themes(text): return [(both, one) for pattern, both, one in THEMES if re.search(rf"\b(?:{pattern})\b", text, re.I)]
+
+
+def place(p, q):
+    """The longest name in both captions, like "Pie Town, New Mexico", if one of them says that it was taken there."""
+    runs = lambda s: [m[0] for m in re.finditer(r"[^\W\d_a-z]\w+(?:,? [^\W\d_a-z]\w+)*", s)]; best = ""
+    for a in runs(p["caption"]):
+        for b in runs(q["caption"]):
+            x, y = a.split(), b.split()
+            for m in range(len(x)):
+                for n in range(len(y)):
+                    k = 0
+                    while m + k < len(x) and n + k < len(y) and x[m + k].strip(",") == y[n + k].strip(","): k += 1
+                    best = max(best, " ".join(x[m:m + k]).strip(","), key=len)
+    return best if best and any(re.search(rf"\b(?:in|at|near) {re.escape(best)}\b", c["caption"]) for c in (p, q)) else ""
+
+
 def reason(p, q):
-    """In a few words, why two photos are alike. It only says what the catalog here really shows."""
-    names = [n for n in p["people"] if n.casefold() in {m.casefold() for m in q["people"]}]; both = words(p["said"]) & words(q["said"]); out = []
-    if names: out.append(f"{' and '.join(names[:3])} {'are' if len(names) > 1 else 'is'} in both")
-    if p["decade"] == q["decade"]: out.append(f"both are from the {p['decade']}")
-    if both: out.append("both mention " + listed(q["said"], both))
-    return sentence(out)
+    """In a few words, why two photos are alike. It only says what the catalog here really shows, and no AI is asked."""
+    names = [n for n in p["people"] if n.casefold() in {m.casefold() for m in q["people"]}]; there = {t[0] for t in themes(q["said"])}; what = [t[0] for t in themes(p["said"]) if t[0] in there]; out = []
+    if (at := place(p, q)): out.append(f"were taken in {at}")
+    same = [f"are from the {p['decade']}"] if p["decade"] == q["decade"] else []; out += same + what if out else what[:1] + same + what[1:]; first = f"{listed(names[:3])} {'are' if len(names) > 1 else 'is'} in both photos." if names else ""
+    return " ".join(x for x in (first, "Both " + (", and " if "," in out[0] else " and ").join(out[:1 if first else 2]) + "." if out else "") if x) or f"Close in meaning, though it’s from the {q['decade']}."
 
 
 def why(text, q):
     """The same for something typed in the search box."""
-    want = words(text); out = [f"it is from the {q['decade']}"] if q["decade"] in decades(text) else []
-    names = [n for n in q["people"] if words(n) & want]; both = want & words(q["said"])
-    if names: out.insert(0, f"{' and '.join(names[:3])} {'are' if len(names) > 1 else 'is'} in it")
-    if both: out.insert(0, "it mentions " + listed(q["said"], both))
-    return sentence(out)
+    want = words(text); names = [n for n in q["people"] if words(n) & want]; there = {t[1] for t in themes(q["said"])}; what = [t[1] for t in themes(text) if t[1] in there]
+    same = list(dict.fromkeys(w for w in re.findall(r"[^\W\d_]{4,}", text) if words(w) & words(q["said"]) and not any(words(w) & words(n) for n in names))); ten = q["decade"] in decades(text)
+    out = [f"{listed(names[:3])} {'are' if len(names) > 1 else 'is'} in it"] if names else []
+    if what: out.append("it shows " + listed(what[:2]))
+    elif same: out.append("its description says " + listed([f"“{w}”" for w in same[:3]]))
+    if ten: out.append(f"it is from the {q['decade']}")
+    t = ", and ".join(out[:2]); return t[0].upper() + t[1:] + "." if t else f"Close in meaning, from the {q['decade']}."
 
 
-def listed(said, some):
-    """Up to three of the words, as they stand in the text and in that order."""
-    found = dict.fromkeys(w for w in re.findall(r"[^\W\d_]{4,}", said) if words(w) & some); seen, out = set(), []
-    for w in found:
-        if not words(w) <= seen: seen |= words(w); out.append(w)
-    return ", ".join(out[:3])
-
-
-def sentence(parts): t = " and ".join(parts[:2]); return t[0].upper() + t[1:] + "." if t else "Closest in meaning."
+def listed(l): return " and ".join(", ".join(l).rsplit(", ", 1)) if len(l) > 1 else "".join(l)
 
 
 class Similar:
@@ -210,7 +226,7 @@ class Similar:
     def search(self, text, space, n=6):
         """A few more than are shown, so that a decade somebody typed can come first."""
         want = decades(text); hits, ms = self._find(space, f"{text} {' '.join(sorted(want))}".strip(), n * 2, want)
-        return self._show(space, [(q, why(text, q)) for q in hits[:n]], ms)
+        return {**self._show(space, [(q, why(text, q)) for q in hits[:n]], ms), "first": sorted(want & {q["decade"] for q in hits[:n]})}
 
 
 def run(args) -> int:

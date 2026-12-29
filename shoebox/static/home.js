@@ -1,12 +1,26 @@
-// What a visitor can try without signing in: the sample timeline and the safety proof. None of it touches the owner's Box.
+// What a visitor can try without signing in: the tour, Inside Box and the sample timeline. None of it touches the owner's files.
 import { $, h, fill, api, toast, busy } from './common.js';
 
-// ---- the judges' strip -------------------------------------------------------------------------------------------
+// ---- the 60-second tour ------------------------------------------------------------------------------------------
 
 $('#judge-off').onclick = () => { document.documentElement.dataset.judge = 'off'; try { localStorage.setItem('shoebox-judge', 'off'); } catch { } };
-const openProof = () => { if (location.hash === '#proof') $('#proof details').open = true; };
-addEventListener('hashchange', openProof); openProof();
-document.querySelector('.judge a[href="#proof"]').addEventListener('click', () => $('#proof details').open = true);      // also when the address already ends in #proof
+const KEPT = 'shoebox-tour', stops = () => [...document.querySelectorAll('.judge .stops a[data-say]')].filter(a => !a.hidden);      // the search is a stop only while Pinecone answers
+let stop = '#live', started = false, touched = false;
+function tour(to) {                                         // it only says where you are. The links do what they do
+  if (to) { stop = to; started = true; try { sessionStorage.setItem(KEPT, to); } catch { } }
+  const all = stops(), at = Math.max(0, all.findIndex(a => a.hash === stop)), text = all[at].textContent.replace(/^\d+\. /, '');
+  all.forEach((a, n) => n === at && started ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'));
+  $('#tour').classList.toggle('on', started); fill($('#tour-say'), h('b', {}, `Step ${at + 1} of ${all.length}${started ? `, ${text[0].toLowerCase() + text.slice(1)}` : ''}.`), ` ${all[at].dataset.say}`);
+  $('#tour-back').disabled = at === 0; $('#tour-next').disabled = at === all.length - 1; document.documentElement.style.setProperty('--tour', started ? `${$('#tour').offsetHeight}px` : '0px');
+}
+const move = by => { const all = stops(); all[all.findIndex(a => a.hash === stop) + by]?.click(); };
+$('#tour-back').onclick = () => move(-1); $('#tour-next').onclick = () => move(1);
+const known = (to = location.hash) => [...document.querySelectorAll('.judge .stops a[data-say]')].some(a => a.hash === to);
+document.querySelectorAll('a[href^="#"]').forEach(a => a.id !== 'go' && known(a.hash) && a.addEventListener('click', () => { touched = true; tour(a.hash); }));      // before the browser goes there, so that the bar covers nothing
+addEventListener('hashchange', () => known() && tour(location.hash)); addEventListener('resize', () => tour()); document.addEventListener('stops', () => tour());
+let kept = null; try { kept = sessionStorage.getItem(KEPT); } catch { } tour(known() ? location.hash : kept);
+['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(k => addEventListener(k, () => touched = true, { once: true, passive: true }));
+const settle = () => { if (!touched && known()) $(location.hash)?.scrollIntoView(); };      // the page above grew after the browser went to the link's place
 
 // ---- inside Box --------------------------------------------------------------------------------------------------
 
@@ -15,7 +29,7 @@ function inside(s, asking) {
   const el = $('#inside-box'), by = {}; for (const p of s.photos) (by[p.decade] ??= []).push(p);
   const unsure = s.photos.filter(p => p.range), pane = h('div.pane.stack', { role: 'region', ariaLabel: 'What is in it', tabIndex: -1 }), home = 'Shoebox / Public samples';
   const badge = live => h('span', { className: live ? 'badge live' : 'badge' }, live ? 'Live from Box' : 'Saved copy');
-  const says = (live, what) => h('p.soft', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}. The SHA-1 fingerprints match Shoebox’s own copies, which are shown here.` : asking ? 'Asking Box for the live folder.' : `This is what Shoebox puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
+  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}. The SHA-1 fingerprints match Shoebox’s own copies, which are shown here.` : asking ? 'This is Shoebox’s own copy of what it puts there. Asking Box now.' : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
   const prints = (l, name) => h('div.shots', {}, l.map(p => h('figure', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('figcaption', {}, name(p)))));
   const views = [
     ['To date', '', s.live.to_date, `${home}`, 'the 12 prints', () => [h('p', {}, 'New prints start here, with no date. A family drops theirs in Shoebox / To date. The samples wait on this public shelf instead. The originals are never changed.'), prints(s.photos, p => p.raw)]],
@@ -27,8 +41,10 @@ function inside(s, asking) {
   ];
   const tabs = views.map(([name, kind, live], i) => h('button', { className: kind === 'md' ? 'file' : kind ? 'folder' : 'folder all', ariaPressed: 'false', onclick: () => open(i) }, h('span', {}, name), h('span.many', {}, kind === 'md' ? '' : kind ? by[kind].length : s.photos.length)));
   const open = i => { inside.at = i; tabs.forEach((t, n) => t.setAttribute('aria-pressed', n === i)); const [, , live, path, what, draw] = views[i]; fill(pane, h('p.path', {}, path), says(live, what), draw()); };
-  fill(el, h('div.box', {}, h('div.tree', { role: 'group', ariaLabel: 'Folders and files' }, h('b.step', {}, '1. New prints'), tabs[0], h('b.step', {}, '2. Finished, by decade'), tabs.slice(1, -2), h('b.step', {}, '3. Files anyone can read'), tabs.slice(-2)), pane)); open(inside.at ?? views.findIndex(v => v[1] === '1940s'));
+  fill(el, h('div.box', {}, h('div.tree', { role: 'group', ariaLabel: 'Folders and files' }, h('b.step', {}, '1. New prints'), tabs[0], h('b.step', {}, '2. Finished, by decade'), tabs.slice(1, -2), h('b.step', {}, '3. Files anyone can read'), tabs.slice(-2)), pane)); inside.names = views.map(v => v[0]); inside.open = open; open(inside.at ?? inside.names.indexOf('1940s'));
+  const all = s.live.to_date && s.live.finished && s.live.index, b = $('#way-badge'); b.textContent = all ? 'Live from Box' : 'Saved copy'; b.className = all ? 'badge live' : 'badge';      // the row under the photo shows these three
 }
+document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => { const n = inside.names?.indexOf(a.dataset.open) ?? -1; if (n >= 0) inside.open(n); }));
 const saved = async () => { const r = await fetch('/demo/inside.json'); if (!r.ok) throw new Error('The folder can’t be shown right now.'); return r.json(); };
 (async () => {                                              // the saved copy first, and Box's own answer when it comes
   const s = await saved(); inside(s, true);
@@ -48,10 +64,10 @@ const put = (text, lines) => {                              // a line for the sa
 const count = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
 function card(p) {
-  const now = p.change === 'clash' ? h('p.say.warn', {}, `No longer fits. ${p.why}`) : p.after ? h('div', {}, h('div.found', {}, h('del', {}, p.before), ' ', p.after), h('p.soft', {}, p.why)) : h('div.found', {}, p.before);
+  const now = p.change === 'clash' ? h('p.say.warn', {}, `No longer fits. ${p.why}`) : p.after ? h('div', {}, h('div.turned', {}, h('div', {}, h('span', {}, 'Before'), h('del', {}, p.before)), h('div', {}, h('span', {}, 'After'), h('b', {}, p.after))), h('p.soft', {}, p.why)) : h('div.found', {}, p.before);
   const right = p.after ? p.holds : p.held;
   return h('article.ripple', { className: p.change ? 'ripple hit' : 'ripple' }, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('div.stack', { style: 'gap:6px' }, h('b', {}, p.caption), p.who.length > 0 && h('p.soft', {}, `In the photo: ${p.who.join(', ')}.`), now,
-    p.change !== 'clash' && h('p', { className: right ? 'good' : 'bad' }, `${right ? '✓ Fits' : '✗ Misses'} the real date: ${p.known}`)));
+    p.change !== 'clash' && h('p', { className: right ? 'good' : 'bad' }, `${right ? '✓ Fits' : '✗ Misses'} the real date: ${p.known}`), !p.change && !p.held && h('p.soft', {}, 'The planted mistake is to blame: the file says she was born in 1938.')));
 }
 
 async function ripple() {
@@ -60,11 +76,11 @@ async function ripple() {
   const yes = h('button.main', { disabled: true, onclick: () => busy(yes, async () => {
     const r = await api('/api/ripple', { was: s.text, text: file.value, approve: true }), wide = r.photos.filter(p => p.change === 'widened').length, clash = r.photos.filter(p => p.change === 'clash').length;
     fill(photos, [...r.photos, ...s.photos.filter(p => !r.photos.some(q => q.id === p.id))].map(card));
-    fill(out, h('p.tally', {}, h('b', {}, `${r.narrowed} of ${r.checked} dates narrowed`), wide > 0 && h('b', {}, `${count(wide, 'range', 'ranges')} reopened`), clash > 0 && h('b', {}, `${count(clash, 'photo', 'photos')} no longer fit${clash === 1 ? 's' : ''}`), h('span', {}, '0 AI calls'), h('span', {}, `${r.ms} ms`), h('span', {}, '$0.00')));
-  }) }, 'Approve & re-date (0 AI calls)');
+    fill(out, h('p.tally', {}, h('b', {}, `${r.photos.length} of ${r.checked} photos dated again`), r.narrowed > 0 && h('b', {}, `${count(r.narrowed, 'range', 'ranges')} narrowed`), wide > 0 && h('b', {}, `${count(wide, 'wrong limit', 'wrong limits')} lifted`), clash > 0 && h('b', {}, `${count(clash, 'photo', 'photos')} no longer fit${clash === 1 ? 's' : ''}`), h('span', {}, '0 AI calls'), h('span', {}, `${r.ms} ms`), h('span', {}, '$0.00')), r.photos.length > 0 && h('p.soft', {}, 'These were worked out by fixed rules, like “nobody is in a photo before they are born”.')); out.scrollIntoView({ block: 'nearest' });
+  }) }, 'Approve, and date again (0 AI calls)');
   const preview = async () => {
     const mine = ++turn; fill(out); fill(photos, s.photos.map(card));
-    if (file.value === s.text) { yes.disabled = true; return fill(diff, h('p.soft', {}, 'No changes yet. Press an edit above, or type in the file.')); }
+    if (file.value === s.text) { yes.disabled = true; return fill(diff, h('p.soft', {}, 'No change yet. Start with “Fix the wrong year”, or type in the file.')); }
     try {
       const r = await api('/api/ripple', { was: s.text, text: file.value }); if (mine !== turn) return;
       yes.disabled = !r.changes.length;
@@ -73,20 +89,8 @@ async function ripple() {
   };
   file.addEventListener('input', () => { yes.disabled = true; clearTimeout(soon); soon = setTimeout(preview, 300); });
   const set = t => { file.value = t; clearTimeout(soon); return preview(); };
-  fill(el, h('div.two', {}, h('div.stack', {}, h('div.chips', {}, s.presets.map(p => h('button', { onclick: () => set(put(s.text, p.lines)) }, p.label)), h('button', { onclick: () => set(s.text) }, 'Start again')), h('label', {}, 'Family timeline.md', file), diff, h('div.row', {}, yes)), h('div.stack', {}, out, photos)));
+  fill(el, h('div.two', {}, h('div.stack', {}, h('div.chips', {}, s.presets.map((p, i) => h('button', { className: i ? '' : 'on', onclick: () => set(put(s.text, p.lines)) }, p.label)), h('button', { onclick: () => set(s.text) }, 'Start again')), h('label', {}, 'Family timeline.md', file), diff, h('div.row', {}, yes)), h('div.stack', {}, out, photos)));
   preview();
 }
-ripple().catch(e => fill($('#ripple-try'), h('p.say.warn', {}, e.message)));
-
-// ---- the safety proof --------------------------------------------------------------------------------------------
-
-async function proof() {
-  const r = await fetch('/demo/safety-proof.log'); if (!r.ok) throw new Error('There is no saved proof to show right now.');
-  const lines = (await r.text()).trimEnd().split('\n'), ok = lines.filter(l => /^  ok /.test(l)).length;
-  $('#proof-count').textContent = `${count(ok, 'check', 'checks')} passed`;
-  document.querySelectorAll('#keys li').forEach(li => {      // only what this log really shows
-    const right = lines.some(l => l.startsWith(`  ok    ${li.dataset.key}: the main Sprite gets`)); li.append(h('span', { className: right ? 'good' : 'soft' }, right ? ' ✓ in this proof' : ' (connected later, not in this proof yet)'));
-  });
-  fill($('#proof-log'), h('div.log', {}, lines.map(l => /^  ok /.test(l) ? h('p.good', {}, `✓ ok  ${l.slice(4).trim()}`) : h('p', { className: /^\S/.test(l) ? 'head' : 'soft' }, l.trim()))));
-}
-proof().catch(e => fill($('#proof-log'), h('p.say.warn', {}, e.message)));
+const drawn = ripple().catch(e => fill($('#ripple-try'), h('p.say.warn', {}, e.message)));
+Promise.all([drawn, new Promise(r => document.addEventListener('settled', r, { once: true }))]).then(settle);

@@ -14,8 +14,8 @@ from .metadata import in_words
 MOST = 4000                        # letters in the file
 IN = {"proctor-family": ["The baby"], "lee-county-wagon": ["The girl in the wagon"], "logging-camp": ["The boy on the log"]}      # described, never named: these were real people
 BABY, GIRL, BOY = "- The baby: 1939", "- The girl in the wagon: 1931", "- The boy on the log: 1921"
-PRESETS = [{"label": "Add the baby’s birth year", "lines": [BABY]}, {"label": "Correct a wrong year", "lines": [GIRL]},
-           {"label": "Do both, and add the boy", "lines": [BABY, GIRL, BOY]}, {"label": "Make a typo", "lines": ["- The baby: 19x9"]}]
+PRESETS = [{"label": "Fix the wrong year (1938 → 1931)", "lines": [GIRL]}, {"label": "Add the baby, born in 1939", "lines": [BABY]},
+           {"label": "Do both, and add the boy", "lines": [BABY, GIRL, BOY]}, {"label": "Make a typo, and see it caught", "lines": ["- The baby: 19x9"]}]
 
 
 def words(r): return str(r[0]) if r[0] == r[1] else f"{r[0]} to {r[1]}"

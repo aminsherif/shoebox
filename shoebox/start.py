@@ -10,6 +10,7 @@ from . import config, shell
 
 WAITING = 6                        # requests that may wait for the program. Two of the eight threads stay free for the page itself
 PICTURE = re.compile(r"/demo/(thumb|small)/([a-z0-9-]{1,60}\.jpg)")
+HERO = re.compile(r"/static/((?:hero|calendar)\.webp)")
 FONT = re.compile(r"/static/fonts/([A-Za-z0-9-]{1,80}\.woff2)")
 
 
@@ -38,8 +39,9 @@ class Door:
         cfg, path = self.cfg, env.get("PATH_INFO", "")
         if env["REQUEST_METHOD"] != "GET" or (cfg.data / "review.json").exists() or (cfg.data / "retired.json").exists(): return None
         if cfg.role == "vault" and env.get("SERVER_PORT") == str(cfg.vault_port): return None
-        if path == "/": return {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}, shell.page(cfg, cfg.base_url if cfg.role == "web" and cfg.base_url else cfg.public_url(cfg.web_name if cfg.role == "web" else cfg.main_name), shell.here(cfg)).encode()
+        if path == "/": return shell.front(cfg, cfg.base_url if cfg.role == "web" and cfg.base_url else cfg.public_url(cfg.web_name if cfg.role == "web" else cfg.main_name), shell.here(cfg), env.get("HTTP_ACCEPT_ENCODING", ""))
         if path.startswith("/static/") and (got := shell.text(path[8:], env.get("HTTP_ACCEPT_ENCODING", ""))): return got
+        if m := HERO.fullmatch(path): return {"Content-Type": "image/webp", "Cache-Control": "public, max-age=300"}, (config.HERE / "static" / m[1]).read_bytes()
         for want, root, kind in ((PICTURE, cfg.demo, "image/jpeg"), (FONT, config.HERE / "static", "font/woff2")):
             if m := want.fullmatch(path):
                 f = Path(root, m[1], m[2]) if want is PICTURE else Path(root, "fonts", m[1])

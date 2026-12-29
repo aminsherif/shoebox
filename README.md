@@ -11,20 +11,19 @@ Undo rewinds the entire Sprite to before the batch.
 
 ## Try in 60 seconds
 
-The strip at the top of the page has the same six steps.
+The strip at the top of the page has the same five steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
 
-1. **[Run it live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini dates a photo of the Whinery family while you watch, zooms and all. A few live runs
-   a day; after that you get the saved answer, and the page says so.
-2. **[Edit the Box timeline](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Change one line in a sample file, and the real rules date the photos again with 0 AI calls.
-3. **[Ask Grandma](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).** A sample of the page she gets on her fork.
-4. **[Safety proof](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** The log from the real Sprites: main is allowed, the fork is refused (403).
-5. **[Inside Box](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** New prints, decade folders and the two readable files, marked "Live from Box" or "Saved copy".
-6. **[Find similar photos](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** Pinecone finds samples that are like the Whinery family's, live. Or type "a family with their horse".
-   This step shows only while Pinecone answers.
+1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 12 live runs a day
+   for everybody together; after that you get the saved answer, and the page says so.
+2. **[See the Box folders](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
+3. **[Edit the family timeline](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
+4. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use and her fork is refused, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
+5. **[Search with Pinecone](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. This step shows only while Pinecone answers.
 
-**Connectors:** Gemini (looks at the photo), Box (the family archive), Tigris (the fallback when Box isn't connected) and Pinecone (the search). No API key is on the Sprite.
+**Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
 
-**Find photos like this one:** every photo has a button for it, and a search box takes plain words like "wedding at the beach in the 70s".
+**Find photos like this one:** the samples and the family's own finished photos have a button for it, and a search box takes plain words like "wedding at the beach in the 70s".
+A visitor's own photo has no such button, because it is never sent to Pinecone.
 
 ![Shoebox dating an old family photo. Gemini chose to look closer at the calendar on the wall, read "Greetings 1940" on it, and gave 1940 as the date.](docs/shoebox.jpg)
 
@@ -150,7 +149,7 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The sample timeline on the front page uses the real rules, keeps nothing and never touches Box | `test_the_sample_timeline_is_worked_out_by_the_rules`, `test_the_sample_timeline_keeps_nothing` | not run there yet |
 | A timeline edited in Box is never written over, and applies only after a yes | `test_sync_shows_first_and_applies_after_a_yes` | by hand, passed December 28, 2026, and an edit not yet synced was not written over |
 | The public shelf shows only exact samples, and reads Box at most once in ten minutes | `test_the_public_shelf` | by hand, passed December 28, 2026: 12 of 12 matched |
-| Inside Box shows only the public samples, and says live only when Box's fingerprints match | `tests/test_inside.py` | not run there yet |
+| Inside Box shows only the public samples, and says live only when Box's fingerprints match | `tests/test_inside.py` | by hand, passed in December 2026: all four parts live from Box |
 | The front page is sent before the program has loaded | `tests/test_start.py` | not run there yet |
 | Visitors' photos go to no archive | `test_visitors_photos_go_to_neither_archive` | by hand, passed December 28, 2026: downloaded with its date inside, nothing in Box or Tigris |
 | Nothing changes at home until the owner accepts | `test_ask_grandma` | by hand, passed December 28, 2026: copied, fixed, accepted, link ended |
@@ -166,8 +165,9 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The catalog can be rebuilt from Box alone, with no AI | `test_the_catalog_can_be_rebuilt_from_box_alone` | by hand, passed December 28, 2026: after **Sync from Box** wrote `Archive Index.md`, `sync --from-box --check` on the main Sprite rebuilt 2 of 2 photos with 0 AI calls, and the index came out the same, letter for letter |
 | With two Sprites, the front door has no catalog and no signing key, and refuses every owner route | `tests/test_web.py` | not set up yet. `scripts/deploy-split.sh` checks it there |
 | The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | **Run it now** passed on the main Sprite, December 28, 2026, with the schedule off. The refusal on a copy: tests only |
-| Similar photos and the search: the index is made once, visitors search only the samples, a visitor's photo is never sent, and it hides when Pinecone doesn't answer | `tests/test_similar.py` | not run there yet. `scripts/pinecone.sh` tries it there |
+| Similar photos and the search: the index is made once, visitors search only the samples, a visitor's photo is never sent, and it hides when Pinecone doesn't answer | `tests/test_similar.py` | by hand, passed in December 2026: 12 samples and 2 family photos in separate namespaces, searches the same as Pinecone's own, and private photos answered 404 to a visitor |
 | Pinecone refuses Grandma's copy | `test_the_safety_proof_with_pinecone` | not in the saved log yet. `scripts/prove.sh` now asks it too |
+| Opening, reloading or coming back to a link starts no live run and no search, and one click is one run | `tests/test_page.py` | not run there yet |
 | Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |
 
 Only the safety proof has its log in this repository. The December 27 runs, and those marked "by hand", left none here.
@@ -238,7 +238,7 @@ again with `close`.
 | Connector | What you need | Status |
 |---|---|---|
 | Gemini | a free key from [Google AI Studio](https://aistudio.google.com/apikey) | live |
-| Pinecone | a free key, optional. [SETUP.md](SETUP.md#set-up-pinecone-optional) | not run there yet |
+| Pinecone | a free key, optional. [SETUP.md](SETUP.md#set-up-pinecone-optional) | live |
 | Tigris | a **private** bucket, and an access key for only that bucket. Deploy once with `SHOEBOX_BUCKET=its-name` in front | live |
 | Box | a Box account with nothing else in it. The free one is enough | live |
 

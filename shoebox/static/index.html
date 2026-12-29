@@ -13,57 +13,69 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231f4a3d' d='M2 8h28v6H2z'/><path fill='%23c9a26f' d='M4 14h24v13H4z'/><path fill='%23fff' d='M10 17h12v6H10z'/></svg>">
 <script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><link rel="modulepreload" href="/static/common.js">
 <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<noscript><style>#scan,#ripple,.tour,.theme,#try,#tour-undo,#judge-off,#go{display:none}.tree button{pointer-events:none}</style></noscript>
 <script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script>
 </head>
 <body>
-<nav class="judge" aria-label="For judges"><div class="wrap"><b>Judge mode</b>
-  <a href="#live">1. Run it live</a><a href="#ripple">2. Edit Box timeline (0 AI)</a><a href="/try/grandma">3. Ask Grandma fork</a><a href="#proof">4. Safety proof</a><a href="#inside">5. Inside Box</a><a href="#similar" id="step-similar" hidden>6. Find similar (Pinecone)</a>{{box}}
-  <span>{{here}}</span><button type="button" id="judge-off" aria-label="Hide this strip">×</button></div></nav>
+<nav class="judge" aria-label="60-second tour"><div class="wrap">
+  <div class="stops"><b>60-second tour</b>
+  <a href="#live" data-say="Press “Run it live”, and watch Gemini find the clue that gives the year away.">1. Date a photo live</a>
+  <a href="#inside" data-say="Open a folder or a file. The photos live in plain Box folders, so nothing is locked inside Shoebox.">2. See the Box folders</a>
+  <a href="#ripple" data-say="Press “Fix the wrong year”, then approve it. Fixed rules date the photos again, with no AI.">3. Edit the family timeline</a>
+  <a href="#proof" data-say="Read the table, then try a sample of her page. She can answer questions, but her copy can’t open your things.">4. Ask Grandma safely</a>
+  <a href="#similar" id="step-similar" data-say="Look at the reasons, then type something you remember. Pinecone finds photos by what they mean, not by file name." hidden>5. Search with Pinecone</a>
+  <button type="button" class="stop" id="tour-undo">Undo clip (practice)</button>{{box}}</div>
+  <button type="button" id="judge-off" aria-label="Hide the tour">Hide</button>
+  <p><b>Live:</b> Gemini, Pinecone, and Box wherever it says so. <b>Practice copies:</b> the timeline, Grandma’s page and the Undo clip. <span>{{here}}</span></p></div></nav>
+<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><p id="tour-say" aria-live="polite"><b>Step 1 of 5.</b> Press “Run it live”, and watch Gemini find the clue that gives the year away.</p><div class="row"><button type="button" id="tour-back" disabled>Previous</button><button type="button" id="tour-next">Next</button></div></div></div>
 <header class="lid"><div class="wrap">
-  <div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
-  <div><p class="pitch" id="pitch">When was this photo taken?</p>
-  <p class="sub" id="sub">A personal AI agent for old family prints. It looks closer, checks its work against your family’s years, and asks Grandma when it isn’t sure. Then it writes the date into the photo file.</p>
-  <p class="sub row" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" class="quiet" id="try">See the saved answer first</button></p>
-  <p class="sub" id="begin-note">Watch Gemini date a real photo of the Whinery family, homesteaders in Pie Town, New Mexico.</p>
-  <p class="sub" id="kept" hidden>Box keeps the untouched originals, the finished photos by decade, a “To date” folder for new ones, and a Family timeline.md the owner can edit. Shoebox applies those edits only after a yes. The samples below are checked against a public shelf there.</p></div>
+  <div class="hello"><div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">&nbsp;</dd></div><div><dt>Photos</dt><dd id="many">&nbsp;</dd></div></dl></div>
+  <p class="pitch" id="pitch">When was this photo taken?</p>
+  <p class="sub" id="sub">Shoebox dates old family photos: Gemini finds the clues, and Box keeps the original and files the dated copy by decade. Grandma answers questions on her own locked copy of the Sprite, and Undo rewinds the whole Sprite.</p>
+  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" id="try">See the saved answer</button><a class="btn" id="refused" href="#proof">See what Grandma’s copy is refused</a></p>
+  <p class="sub guest" id="begin-note">A live run sends this public photo to Gemini. There are {{runs}} a day for everybody together, and after that you get the saved answer.</p></div>
+  <figure class="hero guest"><img src="/static/hero.webp" width="880" height="682" fetchpriority="high" alt="Jack Whinery, his wife and their youngest child in their cabin in Pie Town, New Mexico. A calendar hangs on the wall behind them.">
+    <figcaption><img src="/static/calendar.webp" width="402" height="300" alt="The wall calendar up close. It says Greetings 1940."><span><span class="badge">Saved answer</span> <b>1940.</b> Gemini looked closer at the calendar on the wall and read “Greetings 1940”.</span></figcaption></figure>
   <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
   <div class="peek" id="peek" hidden aria-hidden="true"></div>
+  <ul class="made guest" aria-label="What it runs on"><li><b>Fly.io Sprites</b> the computer it lives on</li><li><b>Box</b> the family archive</li><li><b>Gemini</b> finds the clues</li><li><b>Pinecone</b> finds similar photos</li><li class="note">Every key stays outside the Sprite. Tigris is only the fallback when Box isn’t connected.</li></ul>
 </div></header>
 <main class="wrap">
+  <noscript><section><div class="table stack"><h2>What Shoebox does</h2><p style="max-width:none">Shoebox is a personal AI agent for old family photos. It works out when a print was taken, writes the date into the photo file, and files it in the family’s own Box. The parts you can press need JavaScript, but the photo, the folders and the safety proof on this page don’t.</p>
+    <p style="max-width:none"><a href="/demo/safety-proof.log">The recorded safety proof</a>, <a href="/demo/album.pdf">the samples as a printed album (PDF)</a> and <a href="https://github.com/aminsherif/shoebox">the code on GitHub</a>.</p></div></section></noscript>
+  <section id="folders" class="guest" aria-label="Where a photo goes in Box"><div class="top"><h2>Where it goes in Box</h2><span class="badge" id="way-badge">Saved copy</span>{{box-button}}</div>{{way}}</section>
+  <span id="live"></span>
   <section id="scan" aria-live="polite"><div class="table waking"><h2><span class="busy" aria-hidden="true"></span> Waking up the Sprite (a few seconds)</h2><p>Shoebox sleeps when nobody is here, so it costs nothing while it waits. The rest of this page fills in by itself.</p></div></section>
   <p class="soft" id="sprite" style="margin-top:14px;max-width:none" hidden></p>
   <section id="folder" hidden></section>
   <section id="inside" class="guest"><div class="table">
-    <div class="top"><h2>Inside Box</h2>{{box-button}}</div>
-    <p style="margin-bottom:18px">Box is where the family’s photos live, in plain folders anyone can read without Shoebox. This is the real flow, shown with the 12 public samples only. The family’s own files are never shown here.</p>
-    <div id="inside-box"><p class="soft">Opening the folder.</p></div>
+    <div class="top"><h2>Inside Box</h2></div>
+    <p style="margin-bottom:18px">Box is where the family’s photos live, in plain folders anyone can read without Shoebox. This is the real flow, on a public shelf with the 12 samples only. The family’s own files are never shown here.</p>
+    <div id="inside-box">{{inside}}</div>
+  </div></section>
+  <section id="ripple" class="guest"><div class="table">
+    <h2>Fix one year in a file, and a photo gets a better date</h2>
+    <p style="margin:10px 0 18px">This is a practice copy of Family timeline.md, the file in Box where the owner keeps birth and wedding years. <b>One year in it is wrong on purpose.</b> Fix it, look at the change and approve it. Fixed rules then check every photo again, with no AI. The people’s years are made up, and the photos and their real dates are real.</p>
+    <div id="ripple-try"><p class="soft">Opening the file.</p></div>
+  </div></section>
+  <section id="proof" class="guest"><div class="table stack">
+    <div class="top"><h2>What Grandma’s copy is refused</h2><span class="good" id="proof-count">{{checks}}</span></div>
+    <p>Grandma gets a real copy of the whole computer, so she can’t break anything. To test one, the main Sprite and a real fork made the same requests.</p>
+    {{proof}}
+    <p class="row"><a class="btn" href="/try/grandma">Try a sample of her page</a></p>
   </div></section>
   <section id="similar" hidden><div class="table">
     <div class="top"><h2>Find photos like this one</h2></div>
-    <p id="similar-what">Type what you remember, or open any photo below and press “Find photos like this”. Pinecone compares short descriptions by meaning, not just by word. It never gets a picture.</p>
+    <p id="similar-what">Type what you remember, or open any photo in the box and press “Find photos like this”. Pinecone compares short descriptions by meaning, not just by word. It never gets a picture.</p>
     <form class="row" id="similar-form" role="search"><input id="similar-text" maxlength="200" autocomplete="off" aria-label="What are you looking for?" placeholder="Wedding at the beach in the 70s"><button class="main">Search the box</button></form>
     <div class="chips" id="similar-chips"></div>
     <div id="similar-found" class="stack" role="status"></div>
     <p class="soft" id="similar-note"></p>
   </div></section>
-  <section id="ripple" class="guest"><div class="table">
-    <h2>Change one line in a file, and a photo gets a better date</h2>
-    <p style="margin:10px 0 18px">The owner keeps birth and wedding years in Family timeline.md, a plain file in Box. This is a sample copy just for you: it never touches the owner’s file, and it’s gone when you close the page. The people’s years are made up, and one of them is wrong on purpose. The photos, their real dates and the rules are real.</p>
-    <div id="ripple-try"><p class="soft">Opening the file.</p></div>
-  </div></section>
   <section id="things" hidden></section>
-  <section id="proof" class="guest"><div class="table"><details>
-    <summary><h2>Safety proof</h2> <span class="good" id="proof-count"></span></summary>
-    <p style="margin:12px 0">Recorded on the live Sprites: the main computer may use its connectors, and a real copy made for Grandma is refused by every one that was tested. <a href="/demo/safety-proof.log">Open the raw log</a></p>
-    <ul class="keys" id="keys">
-      <li data-key="gemini"><b>Gemini</b> looks at the photo</li><li data-key="box"><b>Box</b> is the family archive</li><li data-key="tigris"><b>Tigris</b> stands in when Box isn’t connected</li><li data-key="pinecone"><b>Pinecone</b> finds photos that are alike</li></ul>
-    <p style="margin-bottom:12px">Fly.io keeps all four keys and adds them outside the Sprite. None is ever on it.</p>
-    <div id="proof-log"><p class="soft">Opening the log.</p></div>
-  </details></div></section>
   <section id="box"></section>
 </main>
 <footer><div class="wrap" id="foot"></div></footer>
 <dialog id="look"></dialog>
-<noscript><p class="wrap">Shoebox is a personal AI agent that works out when an old family photo was taken and writes the date into the file. This page needs JavaScript.</p></noscript>
 </body>
 </html>

@@ -29,7 +29,7 @@ def public(app, cfg, site, here, demo=None):
     demo = demo or Demo(cfg.demo); ripple = Ripple(demo); inside = Inside(demo)
 
     @app.get("/")
-    def home(): return Response(shell.page(cfg, site(), here), mimetype="text/html")
+    def home(): head, b = shell.front(cfg, site(), here, request.headers.get("Accept-Encoding", "")); return Response(b, headers=head)
 
     @app.get("/demo/inside.json")
     def inside_saved(): return jsonify(**inside.view())

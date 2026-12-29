@@ -102,10 +102,10 @@ def test_the_family_and_visitors_are_kept_apart(kit):
     mine = kit.add(kit.owner, 1, "1974", caption="Wedding at the beach", people=["Almaz"]); two = kit.add(kit.owner, 2, "1975", caption="The beach again", people=["Almaz"]); theirs = kit.add(kit.guest, 3, caption="A visitor's beach")
     s = fill(kit); index = json.loads(s.client.file.read_text()); assert set(index) == {"samples", "family"} and set(index["family"]) == {mine["id"], two["id"]} and "visitor's" not in json.dumps(index)
     assert not {mine["id"], two["id"]} & set(index["samples"]) and index["family"][mine["id"]]["box_path"].startswith("Shoebox/Finished/1970s/1974")
-    r = kit.owner.get(f"/api/similar/{mine['id']}").json; assert [h["id"] for h in r["hits"]] == [two["id"]] and r["hits"][0]["reason"] == "Almaz is in both and both are from the 1970s."
-    r = kit.post(kit.owner, "/api/search", text="wedding at the beach in the 70s").json; assert r["hits"][0]["id"] == mine["id"] and r["hits"][0]["reason"] == "It mentions Wedding, beach and it is from the 1970s."
+    r = kit.owner.get(f"/api/similar/{mine['id']}").json; assert [h["id"] for h in r["hits"]] == [two["id"]] and r["hits"][0]["reason"] == "Almaz is in both photos. Both are by the water."
+    r = kit.post(kit.owner, "/api/search", text="wedding at the beach in the 70s").json; assert r["hits"][0]["id"] == mine["id"] and r["hits"][0]["reason"] == "It shows a wedding and a day by the water, and it is from the 1970s."
     n = len(s.client.log); r = kit.post(kit.guest, "/api/search", text="Almaz wedding beach").json
-    assert all(x[1] == "samples" for x in s.client.log[n:]) and mine["id"] not in json.dumps(r) and "Almaz is" not in json.dumps(r)
+    assert all(x[1] == "samples" for x in s.client.log[n:]) and mine["id"] not in json.dumps(r) and "Almaz" not in json.dumps(r)
     assert kit.guest.get(f"/api/similar/{mine['id']}").status_code == 404 and kit.guest.get(f"/api/similar/{theirs['id']}").status_code == 404 and kit.guest.get("/api/similar/nothing").status_code == 404
     assert kit.guest.get("/api/state").json["sprite"]["connected"][-1] == "Pinecone"
 
@@ -136,13 +136,15 @@ def test_grandmas_copy_has_no_search(kit, tmp_path, monkeypatch):
 
 def test_decades_and_reasons():
     assert similar.decades("the beach in the 70s") == similar.decades("1970s") == similar.decades("in 1973") == {"1970s"} and similar.decades("5 dogs, 12 cats, 3000") == set() and similar.decades("1890s or 2004") == {"1890s", "2000s"}
-    p = lambda **k: {"people": [], "decade": "1940s", "said": "", **k}
-    assert similar.reason(p(said="Two horses"), p(said="A horse", decade="1950s")) == "Both mention horse." and similar.reason(p(), p(decade="1950s")) == "Closest in meaning." and similar.why("a car", p(said="cat")) == "Closest in meaning."
+    p = lambda **k: {"people": [], "caption": "", "decade": "1940s", "said": "", **k}
+    assert similar.reason(p(said="Two horses"), p(said="A horse", decade="1950s")) == "Both have a horse in them." and similar.reason(p(), p(decade="1950s")) == "Close in meaning, though it’s from the 1950s." and similar.why("a car", p(said="cat")) == "Close in meaning, from the 1940s."
+    assert similar.reason(p(caption="At home in Pie Town, New Mexico"), p(caption="Children singing, Pie Town, New Mexico")) == "Both were taken in Pie Town, New Mexico, and are from the 1940s." and similar.why("old radio, 1940s", p(said="A crystal radio")) == "Its description says “radio”, and it is from the 1940s."
+    assert similar.reason(p(caption="Almaz smiling"), p(caption="Almaz again", decade="1950s")).startswith("Close in meaning") and similar.themes("811 Madison Street, Seattle") == []      # a name isn't a place, and an address isn't a street scene
 
 
 def test_the_page(kit):
     page = kit.guest.get("/").text; js = (ROOT / "shoebox/static/app.js").read_text()
-    assert '<a href="#similar" id="step-similar" hidden>6. Find similar (Pinecone)</a>' in page and '<section id="similar" hidden>' in page and 'data-key="pinecone"' in page and "Find photos like this'" in js
+    assert '<a href="#similar" id="step-similar" data-say=' in page and '>5. Search with Pinecone</a>' in page and '<section id="similar" hidden>' in page and "Find photos like this'" in js
     p = json.loads((ROOT / "demo/safety-proof.json").read_text()); t = kit.guest.get("/try/grandma").text; assert "{{" not in t and ("Not in the proof yet" in t) is ("pinecone" not in p)
 
 

@@ -245,4 +245,4 @@ def test_the_original_for_the_proof(kit):
 
 def test_the_page_says_box_only_when_it_is_box():
     js = (ROOT / "shoebox/static/app.js").read_text(encoding="utf-8"); page = (ROOT / "shoebox/static/index.html").read_text(encoding="utf-8")
-    assert "$('#kept').hidden = !inBox()" in js and 'id="kept" hidden' in page and "Tigris and Box, and all three" in (ROOT / "shoebox/static/review.js").read_text(encoding="utf-8")
+    assert "h('span.badge" in js and "Live from Box" not in page.split("<main")[1] and "Box wherever it says so" in page and "Tigris is only the fallback" in page and "Tigris and Box, and all three" in (ROOT / "shoebox/static/review.js").read_text(encoding="utf-8")

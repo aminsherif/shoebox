@@ -1,0 +1,293 @@
+{
+ "live": {
+  "to_date": false,
+  "finished": false,
+  "index": false,
+  "grandma": false
+ },
+ "read_at": null,
+ "photos": [
+  {
+   "id": "temple-yard",
+   "raw": "temple-yard.jpg",
+   "sha1": "8975662ba5bc4df8d9e0e00ddbad69266a490ff5",
+   "file": "1896_to_1898_The-Temple-family-and-friends-in-the-yar.jpg",
+   "decade": "1890s",
+   "when": "between 1896 and 1898",
+   "date": "1897-07-01",
+   "caption": "The Temple family and friends in the yard at 811 Madison Street, Seattle",
+   "thumb": "/demo/thumb/temple-yard.jpg",
+   "why": "The source says between 1896 and 1898. Gemini: looked closer at the top left, then said 1890 to 1900.",
+   "clues": [
+    "gigantic mutton-chop sleeves on women's dresses",
+    "late Victorian hairstyles and bowler hat",
+    "box camera square photo format"
+   ],
+   "question": "Does anyone know who this family or their dog was?",
+   "looked": [
+    "Looked closer at the top left (Check for any visible date stamp in the corner)"
+   ],
+   "range": true,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "gainesville-studio",
+   "raw": "gainesville-studio.jpg",
+   "sha1": "2a4555d4c389d9bbb18f6e3e7de539a27e1e5325",
+   "file": "1895_to_1905_Hampton-and-Emma-Williams-with-their-chi.jpg",
+   "decade": "1900s",
+   "when": "between 1895 and 1905",
+   "date": "1900-07-01",
+   "caption": "Hampton and Emma Williams with their children, Gainesville, Florida",
+   "thumb": "/demo/thumb/gainesville-studio.jpg",
+   "why": "The source says between 1895 and 1905. Gemini: said 1902 to 1912.",
+   "clues": [
+    "Pompadour hairstyle of the woman",
+    "Edwardian high-collar lace blouse",
+    "Man's necktie and suit"
+   ],
+   "question": "Do you remember when this was, or who is in it?",
+   "looked": [],
+   "range": true,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "warren-brothers",
+   "raw": "warren-brothers.jpg",
+   "sha1": "e860899b1f8170168e6981613bf5c5c47c6b59a6",
+   "file": "1905-05-28_The-Warren-family-all-dressed-up-Harvard.jpg",
+   "decade": "1900s",
+   "when": "28 May 1905",
+   "date": "1905-05-28",
+   "caption": "The Warren family, all dressed up. Harvard, Nebraska",
+   "thumb": "/demo/thumb/warren-brothers.jpg",
+   "why": "The source says 28 May 1905. Gemini: looked closer at the bottom right, then said 1900 to 1910.",
+   "clues": [
+    "Men's sack suits with high buttoning waistcoats and narrow ties",
+    "Woman's ruffled bodice and decorated skirt style of the Edwardian era",
+    "Wicker chair typical of late Victorian and Edwardian studio props"
+   ],
+   "question": "Who are the people in this family portrait, and where was it taken?",
+   "looked": [
+    "Looked closer at the bottom right (Check for signature or studio stamp)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "long-beach",
+   "raw": "long-beach.jpg",
+   "sha1": "0d903724641e6f79c1c56f3fdb6f07950b720710",
+   "file": "1915_to_1920_A-hot-day-at-Long-Beach.jpg",
+   "decade": "1910s",
+   "when": "between 1915 and 1920",
+   "date": "1917-07-01",
+   "caption": "A hot day at Long Beach",
+   "thumb": "/demo/thumb/long-beach.jpg",
+   "why": "The source says between 1915 and 1920. Gemini: looked closer at the bottom left, then said 1920 to 1929.",
+   "clues": [
+    "women's sleeveless knee-length one-piece swimsuits",
+    "men's tank-style wool swim shirts",
+    "straw boater hats and cloche hats"
+   ],
+   "question": "Do you know which beach or year this family outing took place?",
+   "looked": [
+    "Looked closer at the bottom left (Check for any writing or stamps at the bottom)"
+   ],
+   "range": true,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "crystal-radio",
+   "raw": "crystal-radio.jpg",
+   "sha1": "30e48349df941d23adfcb36719776a95da585ead",
+   "file": "1922_Listening-to-the-crystal-radio.jpg",
+   "decade": "1920s",
+   "when": "about 1922",
+   "date": "1922-07-01",
+   "caption": "Listening to the crystal radio",
+   "thumb": "/demo/thumb/crystal-radio.jpg",
+   "why": "The source says about 1922. Gemini: looked closer at the top right, then said 1920 to 1925.",
+   "clues": [
+    "Early crystal radio set in wooden box",
+    "Headphones with headband",
+    "Hanging kerosene lantern and interior style"
+   ],
+   "question": "Do you remember when this was, or who is in it?",
+   "looked": [
+    "Looked closer at the top right (Check the wall calendar or details)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "logging-camp",
+   "raw": "logging-camp.jpg",
+   "sha1": "ce4b3df754a7dcd246fd808ee767fe28bd02a4e0",
+   "file": "1926_Sunday-best-on-a-very-big-log-Camp-5-Cle.jpg",
+   "decade": "1920s",
+   "when": "about 1926",
+   "date": "1926-07-01",
+   "caption": "Sunday best on a very big log. Camp 5, Clemons Logging Company",
+   "thumb": "/demo/thumb/logging-camp.jpg",
+   "why": "The source says about 1926. Gemini: looked closer at the bottom left, then said 1920 to 1939.",
+   "clues": [
+    "Clothing and hairstyle of the 1920s or 1930s",
+    "Clemens Logging Co. Camp 3 operation",
+    "Large old-growth timber logging operations"
+   ],
+   "question": "Do you remember when this was, or who is in it?",
+   "looked": [
+    "Looked closer at the bottom left (Read the handwritten caption on the lower left)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "lee-county-wagon",
+   "raw": "lee-county-wagon.jpg",
+   "sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+   "file": "1935-08_Everybody-in-the-wagon-Lee-County-Missis.jpg",
+   "decade": "1930s",
+   "when": "August 1935",
+   "date": "1935-08-15",
+   "caption": "Everybody in the wagon. Lee County, Mississippi",
+   "thumb": "/demo/thumb/lee-county-wagon.jpg",
+   "why": "The source says August 1935. Gemini: looked closer at the top left, then said 1930 to 1940.",
+   "clues": [
+    "wooden farm wagon",
+    "overalls and work clothes",
+    "classic 1930s rural photography style"
+   ],
+   "question": "Do you remember when this was, or who is in it?",
+   "looked": [
+    "Looked closer at the top left (Check for stamps or border markings)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "proctor-family",
+   "raw": "proctor-family.jpg",
+   "sha1": "5d82ed2a09b2ba2b8ec538162c695d66c2221e02",
+   "file": "1940_The-Proctors-and-the-horse-near-Fort-Lou.jpg",
+   "decade": "1940s",
+   "when": "about 1940",
+   "date": "1940-07-01",
+   "caption": "The Proctors and the horse, near Fort Loudoun, Tennessee",
+   "thumb": "/demo/thumb/proctor-family.jpg",
+   "why": "The source says about 1940. Gemini: looked closer at the bottom right, then said 1930 to 1945.",
+   "clues": [
+    "Clothing style from the 1930s or 1940s",
+    "Farm family with horse and children in overalls",
+    "Archival negative number in corner"
+   ],
+   "question": "Who were these family members and where was this farm located?",
+   "looked": [
+    "Looked closer at the bottom right (Check number inscription)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "whinery-family",
+   "raw": "whinery-family.jpg",
+   "sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+   "file": "1940_Jack-Whinery-his-wife-and-their-youngest.jpg",
+   "decade": "1940s",
+   "when": "about 1940",
+   "date": "1940-07-01",
+   "caption": "Jack Whinery, his wife and their youngest, at home in Pie Town, New Mexico",
+   "thumb": "/demo/thumb/whinery-family.jpg",
+   "why": "The source says about 1940. Gemini: looked closer at the top left, then said 1940.",
+   "clues": [
+    "1940 Coca-Cola calendar poster on wall",
+    "Mid-century plaid shirt and hairstyle",
+    "Pencil-checked paper wall covering"
+   ],
+   "question": "Do you remember when this was, or who is in it?",
+   "looked": [
+    "Looked closer at the top left (Check Coca-Cola calendar year text)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "pie-town-singing",
+   "raw": "pie-town-singing.jpg",
+   "sha1": "4796e10b8a7edd7c4b7f31da38fec6b744e4d0ee",
+   "file": "1940-10_School-children-singing-Pie-Town-New-Mex.jpg",
+   "decade": "1940s",
+   "when": "October 1940",
+   "date": "1940-10-15",
+   "caption": "School children singing, Pie Town, New Mexico",
+   "thumb": "/demo/thumb/pie-town-singing.jpg",
+   "why": "The source says October 1940. Gemini: said 1950 to 1960.",
+   "clues": [
+    "Children wearing overalls and simple dresses",
+    "Floral wallpaper pattern typical of mid-century decor",
+    "Kodachrome color slide film look"
+   ],
+   "question": "Do you remember what event or gathering this group of children was attending?",
+   "looked": [],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "florida-trailer",
+   "raw": "florida-trailer.jpg",
+   "sha1": "95ed3e607ad31ebae674fec497c18cd6edf8a428",
+   "file": "1966-02_The-camper-by-the-water-Monroe-County-Fl.jpg",
+   "decade": "1960s",
+   "when": "February 1966",
+   "date": "1966-02-15",
+   "caption": "The camper by the water. Monroe County, Florida",
+   "thumb": "/demo/thumb/florida-trailer.jpg",
+   "why": "The source says February 1966. Gemini: looked closer at the middle, then said 1965 to 1975.",
+   "clues": [
+    "Pop-up tent trailer design",
+    "Clothing and hairstyles",
+    "Bicycles and lawn chairs"
+   ],
+   "question": "Do you remember what year you took this camping trip with the pop-up trailer?",
+   "looked": [
+    "Looked closer at the middle (examine popup camper model and style)"
+   ],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  },
+  {
+   "id": "brooklyn-street",
+   "raw": "brooklyn-street.jpg",
+   "sha1": "9197248cd54d798485664644f979c97fbe8a6f72",
+   "file": "1973-05_Children-and-a-dog-on-a-street-in-East-B.jpg",
+   "decade": "1970s",
+   "when": "May 1973",
+   "date": "1973-05-15",
+   "caption": "Children and a dog on a street in East Brooklyn",
+   "thumb": "/demo/thumb/brooklyn-street.jpg",
+   "why": "The source says May 1973. Gemini: said 1973-05.",
+   "clues": [
+    "MAY 1973 lab date stamp",
+    "Children's 1970s clothing and hairstyles",
+    "Graffiti on wooden panel"
+   ],
+   "question": "Do you remember when this was, or who is in it?",
+   "looked": [],
+   "range": false,
+   "raw_id": null,
+   "file_id": null
+  }
+ ]
+}

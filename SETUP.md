@@ -174,7 +174,7 @@ beside it hold the family's photos and years. Then:
 SHOEBOX_PUBLIC_BOX_URL=https://app.box.com/s/your-link bash scripts/deploy.sh      # "none" takes it away again
 ```
 
-The page then shows **View the real Box folder** under Inside Box, and a link in the strip for judges. Shoebox never makes such a link by itself.
+The page then shows **View the real Box folder** right under the first photo, and a link in the 60-second tour. Shoebox never makes such a link by itself.
 
 *Date photos from Box*
 
@@ -218,7 +218,7 @@ too, but the copy would still wake for a moment each week. End her link when she
 A sleeping Sprite takes a few seconds to answer its first request, and nothing on the Sprite can be faster than that. `docs/index.html` is a
 small page for GitHub Pages, which never sleeps. It shows what Shoebox is, wakes the Sprite, and goes on to the live site when it answers.
 On GitHub, open the repository's Settings, Pages, choose "Deploy from a branch", then `main` and `/docs`. The address is then
-`https://aminsherif.github.io/shoebox/`. Add `#live` to go straight to the live run. If you deploy your own, change the address in that file.
+`https://aminsherif.github.io/shoebox/`. Add `#live` to go straight to the photo for the live run. It starts only when somebody presses the button. If you deploy your own, change the address in that file.
 
 ## 10. Two Sprites (optional)
 

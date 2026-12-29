@@ -57,10 +57,14 @@ def test_putting_it_up_again_changes_nothing_and_spares_an_edit(kit, capsys):
 
 def test_the_page_has_the_section_near_the_top_and_the_real_link_only_when_set(kit):
     page = kit.guest.get("/").get_data(as_text=True); assert page.index('id="scan"') < page.index('id="inside"') < page.index('id="ripple"') and "View the real Box folder" not in page and "{{" not in page
-    kit.cfg.public_box_url = "https://app.box.com/s/abc"; page = kit.guest.get("/").get_data(as_text=True); assert 'href="https://app.box.com/s/abc" target="_blank" rel="noopener noreferrer">View the real Box folder' in page.split('id="inside"')[1]
+    kit.cfg.public_box_url = "https://app.box.com/s/abc"; page = kit.guest.get("/").get_data(as_text=True); assert 'href="https://app.box.com/s/abc" target="_blank" rel="noopener noreferrer">View the real Box folder' in page.split('id="folders"')[1].split("</section>")[0]
+
+
+def test_the_saved_copy_in_the_page_is_what_the_program_makes(kit):
+    assert json.loads((kit.cfg.demo / "inside.json").read_text()) == inside.Inside(kit.k["demo"]).view()      # after a sample changed: python scripts/dated.py
 
 
 def test_live_comes_first_and_answers_are_labelled(kit):
     js = (kit.cfg.demo.parent / "shoebox/static/app.js").read_text(); page = kit.guest.get("/").get_data(as_text=True); strip = page.split('class="judge"')[1].split("</nav>")[0]
-    assert re.findall(r">(\d)\. ", strip) == list("123456") and strip.index("#live") < strip.index("#ripple") and page.split("<main")[0].count('href="#live"') == 2
+    assert re.findall(r">(\d)\. ", strip) == list("12345") and strip.index("#live") < strip.index("#ripple") and strip.count("data-say=") == 6 - 1
     assert "const LIVE = 'whinery-family'" in js and "Saved answer, not live" in js and "Live answer from Gemini, just now" in js and js.count("Practice clip:") == 1 and js.count("/static/undo.mp4") == 1

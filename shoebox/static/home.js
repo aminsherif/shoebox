@@ -20,7 +20,7 @@ document.addEventListener('click', e => { const a = e.target.closest?.('a[href^=
 addEventListener('hashchange', () => known() && tour(location.hash)); addEventListener('resize', () => tour()); document.addEventListener('stops', () => tour());
 let kept = null; try { kept = sessionStorage.getItem(KEPT); } catch { } tour(known() ? location.hash : known(kept) ? kept : null);
 ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(k => addEventListener(k, () => touched = true, { once: true, passive: true }));
-const settle = () => { if (!touched && /^#[a-z]+$/.test(location.hash)) $(location.hash)?.scrollIntoView(); };      // the page above grew after the browser went to the link's place
+const settle = () => { if (!touched && /^#[a-z]+$/.test(location.hash)) (location.hash === '#live' && $('#run-live') ? $('#run-live').scrollIntoView({ block: 'center' }) : $(location.hash)?.scrollIntoView()); };      // the page above grew after the browser went to the link's place
 
 const strip = $('#stops'), more = () => $('.judge').classList.toggle('end', strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 8);      // the arrow shows that the strip goes on
 strip.addEventListener('scroll', more, { passive: true }); addEventListener('resize', more); more();

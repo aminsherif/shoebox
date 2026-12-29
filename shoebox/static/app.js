@@ -103,9 +103,9 @@ async function whinery(how) { if (busyLive) return; busyLive = true; jump(); try
 let busyLive = false;
 $('#go').addEventListener('click', e => { e.preventDefault(); runLive(); });
 function ready() {                                           // what #live shows: the photo, waiting for a click. Nothing is sent
-  if (busyLive || S.owner) return; stopCamera(); $('#try').parentElement.hidden = true; const p = S.demo.find(p => p.id === LIVE);
+  if (busyLive || S.owner) return; stopCamera(); const run = h('button.main', { id: 'run-live', onclick: runLive }, 'Run it live'); $('#try').parentElement.hidden = true; const p = S.demo.find(p => p.id === LIVE);
   put(top('Date a photo live', h('button.quiet', { onclick: () => { document.documentElement.dataset.tour = ''; start(); } }, 'Use another print')), h('div.two', {}, h('div.view', {}, h('img', { src: p.view, alt: p.caption, width: 904, height: 701, style: 'height:auto' })), h('div.stack', {}, h('p', {}, h('b', {}, p.caption), '. When was it taken?'),
-    h('p', {}, 'Gemini looks at the photo and decides for itself where to look closer. Each step shows up here as it happens.'), h('div.row', {}, h('button.main', { onclick: runLive }, 'Run it live'), h('button', { onclick: () => whinery('saved') }, 'See the saved answer')), h('p.soft', {}, S.ai.live > 0 ? 'Nothing is sent until you press it.' : 'Today’s live runs are used up, so you’ll get the saved answer.')))); jump();
+    h('p', {}, 'Gemini looks at the photo and decides for itself where to look closer. Each step shows up here as it happens.'), h('div.row', {}, run, h('button', { onclick: () => whinery('saved') }, 'See the saved answer')), h('p.soft', {}, S.ai.live > 0 ? 'Nothing is sent until you press it.' : 'Today’s live runs are used up, so you’ll get the saved answer.')))); run.scrollIntoView({ block: 'center' }); run.focus({ preventScroll: true });      // the button itself, on a phone too, where the photo stands above it
 }
 const toLive = async () => { await loaded; ready(); };
 document.querySelector('.judge a[href="#live"]').addEventListener('click', toLive);

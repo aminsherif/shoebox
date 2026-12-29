@@ -6,7 +6,7 @@ import pytest
 from test_app import Kit
 from test_box import clock, top  # noqa: F401
 
-from shoebox import inside, metadata, papers
+from shoebox import inside, metadata, papers, shell
 from shoebox.box import sha1
 
 
@@ -57,7 +57,21 @@ def test_putting_it_up_again_changes_nothing_and_spares_an_edit(kit, capsys):
 
 def test_the_page_has_the_section_near_the_top_and_the_real_link_only_when_set(kit):
     page = kit.guest.get("/").get_data(as_text=True); assert page.index('id="scan"') < page.index('id="inside"') < page.index('id="ripple"') and "View the real Box folder" not in page and "{{" not in page
-    kit.cfg.public_box_url = "https://app.box.com/s/abc"; page = kit.guest.get("/").get_data(as_text=True); assert 'href="https://app.box.com/s/abc" target="_blank" rel="noopener noreferrer">View the real Box folder' in page.split('id="folders"')[1].split("</section>")[0]
+    kit.cfg.public_box_url = "https://app.box.com/s/abc"; page = kit.guest.get("/").get_data(as_text=True); assert 'href="https://app.box.com/s/abc" target="_blank" rel="noopener noreferrer">View the real Box folder' in page.split('id="inside"')[1].split("</section>")[0]
+
+
+def test_the_page_is_sent_with_what_box_last_said(kit, monkeypatch):
+    """Before any script runs: live only after a check that confirmed it, less than ten minutes ago. Box is asked nothing for this."""
+    fill(kit); n = len(kit.box.log); top_ = lambda: (lambda p: (p.split('id="way-badge"')[1].split("</span>")[0], p.split('id="box-line">')[1].split("</span>")[0], p.split('class="soft says">')[1].split("</p>")[0], p))(kit.guest.get("/").text)
+    head, line, pane, _ = top_(); assert "Checking Box…" in head and "Checking Box…" in pane and line == "Box is being checked now." and len(kit.box.log) == n
+    assert all(get(kit)["live"].values()); n = len(kit.box.log); head, line, pane, page = top_(); kept = kit.db.get("inside")
+    assert "Live from Box" in head and "badge live" in pane and "Live from Box" in pane and line.startswith("Box is live, and all 4 parts matched on <time") and 'data-live="to_date finished index grandma"' in page and len(kit.box.log) == n and "Checking" not in page and not any(i in page for i in kept["found"]["ids"].values())
+    say = lambda **k: (kit.db.set("inside", {**kept, **k}), top_())[1]; old = "2026-12-01T00:00:00.000+00:00"
+    head, line, pane, page = say(read_at=old); assert "Checking" in head + pane and "last confirmed this folder on" in pane and "being checked" in line and "Live from Box" not in page and 'data-live=""' in page
+    head, line, pane, page = say(found={**kept["found"], "index": False}); assert "Saved copy" in head and "Live from Box" in pane and "partly live, and 3 of 4 parts" in line
+    head, line, pane, page = say(ok=False, soon=False); assert "Saved copy" in head and "Saved copy" in pane and "couldn’t be confirmed" in line and "Live from Box" not in page
+    head, line, pane, page = say(ok=False, soon=True); assert "Checking" in head + pane and "Live from Box" not in page
+    assert shell.FRESH == inside.EVERY and set(shell.PARTS) == set(kept["found"]) - {"ids"}
 
 
 def test_the_saved_copy_in_the_page_is_what_the_program_makes(kit):
@@ -66,5 +80,5 @@ def test_the_saved_copy_in_the_page_is_what_the_program_makes(kit):
 
 def test_live_comes_first_and_answers_are_labelled(kit):
     js = (kit.cfg.demo.parent / "shoebox/static/app.js").read_text(); page = kit.guest.get("/").get_data(as_text=True); strip = page.split('class="judge"')[1].split("</nav>")[0]
-    assert re.findall(r">(\d)\. ", strip) == list("123456") and strip.index("#live") < strip.index("#ripple") and strip.count("data-say=") == 6
-    assert "const LIVE = 'whinery-family'" in js and "Saved answer, not live" in js and "Live answer from Gemini, just now" in js and page.count("Practice clip:") == 1 + page.count('aria-label="An Undo. Practice clip:') == 2 and page.count("/static/undo.mp4") == 1 and "undo.mp4" not in js
+    assert re.findall(r">(\d)\. ", strip) == list("123") and strip.index("#live") < strip.index("#proof") < strip.index("#inside") and strip.count("data-say=") == 3
+    assert "const LIVE = 'whinery-family'" in js and "Saved answer, not live" in js and "Live answer from Gemini, just now" in js and page.count("Practice: recorded on one computer with stand-ins") == 1 + page.count('aria-label="An Undo. Practice: recorded') == 2 and page.count("/static/undo.mp4") == 1 and "undo.mp4" not in js

@@ -18,8 +18,8 @@ const { chromium } = require('playwright'); const base = process.argv[2];
   for (const h of ['live', 'similar']) { await p.goto(base + '/try/grandma'); await p.goto(base + '/#' + h); await rest(); await p.reload(); await rest(); await p.goto(base + '/try/grandma'); await p.goBack(); await rest(); }
   is('loading asked something', runs === 0 && finds === 0);
   await p.goto(base + '/try/grandma'); await p.goto(base + '/#live'); await rest(); is('no photo ready', await p.isVisible('#scan >> text=Nothing is sent until you press it.'));
-  await p.click('#tour-next'); is('next', /Step 2 of 6/.test(await p.innerText('#tour-say'))); await p.click('#tour-back'); await p.waitForTimeout(500); is('the tour ran it', runs === 0);
-  await p.click('#step-similar'); await p.waitForSelector('.hit'); is('the step did not search', finds === 1 && runs === 0);
+  await p.click('#tour-next'); is('next', /Step 2 of 3/.test(await p.innerText('#tour-say'))); await p.click('#tour-back'); await p.waitForTimeout(500); is('the tour ran it', runs === 0);
+  await p.click('#similar-like'); await p.waitForSelector('.hit'); is('the button did not search', finds === 1 && runs === 0);
   is('the button waits for words', await p.isDisabled('#similar-form button') && /Type or tap a suggestion/.test(await p.innerText('#similar-say'))); await p.fill('#similar-text', 'h'); is('words are enough', await p.isEnabled('#similar-form button')); await p.fill('#similar-text', ' '); is('a space is not', await p.isDisabled('#similar-form button'));
   await p.click('#similar-chips button:text-is("Children at school")'); await p.waitForSelector('#similar-found h3:has-text("Children at school")'); is('a suggestion is one search', finds === 2 && await p.inputValue('#similar-text') === 'Children at school'); finds = 1;
   await p.evaluate(() => { const g = document.querySelector('#go'); g.click(); g.click(); }); await p.waitForSelector('#scan .badge.live'); is('one click is one run, not ' + runs, runs === 1);

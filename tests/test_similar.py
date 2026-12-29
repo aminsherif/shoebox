@@ -144,7 +144,7 @@ def test_decades_and_reasons():
 
 def test_the_page(kit):
     page = kit.guest.get("/").text; js = (ROOT / "shoebox/static/app.js").read_text()
-    assert '<a href="#similar" id="step-similar" data-say=' in page and '>6. Search</a>' in page and '<section id="similar"><div' in page and "Find photos like this'" in js
+    assert 'id="similar-like">Find photos like the 1940 family photo' in page and '<section id="similar"><div' in page and "Find photos like this'" in js
     p = json.loads((ROOT / "demo/safety-proof.json").read_text()); t = kit.guest.get("/try/grandma").text; assert "{{" not in t and "pinecone" not in p and "Type or tap a suggestion." in page
 
 

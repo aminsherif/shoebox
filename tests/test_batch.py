@@ -20,7 +20,7 @@ def test_it_is_in_the_page_from_the_start(kit):  # noqa: F811
     real = {p["id"]: p for p in json.loads((ROOT / "demo/photos.json").read_text(encoding="utf-8"))}
     for p in data: g = real[p["raw"][:-4]]["guess"]; assert (p["from"], p["to"]) == (g["from"], g["to"]) and p["ask"] == (not g["exact"] and g["to"] - g["from"] > folder.WIDE)      # the saved answers, sorted as the real folder sorts them
     assert [p["ask"] for p in data] == [False, False, False, True] and data[3]["question"] and shell.WIDE == folder.WIDE
-    assert ">Practice a Box batch</h2>" in undo and "In your browser: nothing changes on the Sprite or in Box" in undo and "no AI runs" in undo and "nothing in the real Box changes" in html.unescape(undo) and undo.index("Recorded on the live Sprite") < undo.index("<video") and undo.index("<summary>Watch an Undo (practice clip") < undo.index("<b>Practice clip:") < undo.index("See the real restore") < undo.index("<video") and undo.index("batch-go") < undo.index("Recorded on the live Sprite")
+    assert ">Practice a Box batch, then undo it</h2>" in undo and "In your browser: nothing changes on the Sprite or in Box" in undo and "no AI runs" in undo and "nothing in the real Box changes" in html.unescape(undo) and undo.index("Recorded on the live Sprite") < undo.index("<video") and undo.index("<summary>Watch an Undo (practice, with stand-ins)") < undo.index("<b>Practice: recorded") < undo.index("See the real restore") < undo.index("<video") and undo.index("batch-go") < undo.index("Recorded on the live Sprite")
     js = (ROOT / "shoebox/static/batch.js").read_text(encoding="utf-8"); assert not re.search(r"fetch|\bapi\(|/api|localStorage|sessionStorage|setInterval|XMLHttp|sendBeacon", js) and "prefers-reduced-motion" in js
 
 
@@ -39,7 +39,7 @@ const { chromium } = require('playwright'); const base = process.argv[2];
     p.on('request', r => { if (r.method() !== 'GET' || /\/api\/(?!inside$)/.test(r.url())) asked.push(r.url()); });      // /api/inside is the shelf above asking Box while the page opens
     const go = p.locator('#batch-go'), rows = p.locator('#batch-rows li'), at = Date.now();
     const until = t => p.waitForFunction(t => { const b = document.querySelector('#batch-go'); return !b.disabled && b.textContent.startsWith(t); }, t);
-    is('tour', /Step 2 of 6/.test(await p.innerText('#tour-say'))); await until('Date'); is('it started by itself', await p.getAttribute('#batch', 'data-stage') === '0'); await go.focus(); await p.keyboard.press('Enter'); await until('Approve'); const clock = await p.innerText('#batch-clock');
+    await until('Date'); is('it started by itself', await p.getAttribute('#batch', 'data-stage') === '0'); await go.focus(); await p.keyboard.press('Enter'); await until('Approve'); const clock = await p.innerText('#batch-clock');
     is('counted', /0 waiting, 4 drafted, 0 filed/.test(await p.innerText('#batch-count')));
     is('drafts', /1940/.test(await rows.nth(0).innerText()) && /May 1973/.test(await rows.nth(1).innerText()) && /Set aside for Grandma/.test(await rows.nth(3).innerText()) && /No dated copies/.test(await p.innerText('#batch-done')) && /^\d\d:\d\d:\d\d$/.test(clock)); is('focus', await go.evaluate(e => e === document.activeElement));
     await rows.nth(2).locator('button').click(); const year = rows.nth(2).locator('input'); for (const bad of ['1', '1700', '2999', '1950 to 1940']) { await year.fill(bad); await year.press('Enter'); is(bad, /Write a year/.test(await rows.nth(2).innerText())); }

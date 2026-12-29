@@ -37,7 +37,7 @@ def test_a_first_failure_of_box_is_forgotten_in_seconds(kit, clock, code, said):
     for path in ("/api/inside", "/api/samples"): r = kit.guest.get(path).json; assert r["retry"] is True
     assert not any(kit.guest.get("/api/inside").json["live"].values()); n = len(asked); kit.box.files = lambda *a, **k: asked.append(1) or files(*a, **k)
     assert kit.guest.get("/api/inside").json["retry"] and len(asked) == n; clock["now"] += 4                # within three seconds nobody asks Box twice
-    r = kit.guest.get("/api/inside").json; assert all(r["live"].values()) and r["retry"] is False; s = kit.guest.get("/api/samples").json; assert s["badge"] == "Live Box" and s["retry"] is False
+    r = kit.guest.get("/api/inside").json; assert all(r["live"].values()) and r["retry"] is False; s = kit.guest.get("/api/samples").json; assert s["badge"] == "Live from Box" and s["retry"] is False
 
 
 def test_the_gateway_can_be_down_for_a_minute_after_a_deploy(kit, clock, monkeypatch):  # noqa: F811
@@ -51,7 +51,7 @@ def test_the_gateway_can_be_down_for_a_minute_after_a_deploy(kit, clock, monkeyp
     while clock["now"] - began < 60:
         for path in ("/api/inside", "/api/samples"): assert kit.guest.get(path).json["retry"] is True
         clock["now"] += 10
-    assert all(kit.guest.get("/api/inside").json["live"].values()) and kit.guest.get("/api/samples").json["badge"] == "Live Box"; assert inside.SOON <= 30 and samples.SOON <= 30
+    assert all(kit.guest.get("/api/inside").json["live"].values()) and kit.guest.get("/api/samples").json["badge"] == "Live from Box"; assert inside.SOON <= 30 and samples.SOON <= 30
 
 
 @pytest.mark.parametrize("code", [401, 403, 404])
@@ -95,8 +95,8 @@ def test_a_later_full_check_fills_the_gap_and_keeps_the_old_proof(tmp_path):
     for n in ("safety-proof", "pinecone-check"): [shutil.copy(ROOT / f"demo/{n}.{e}", tmp_path) for e in ("json", "log")]
     f = tmp_path / "connectors-proof.json"; (tmp_path / "connectors-proof.log").write_text("  ok    <i>\n"); p = {"at": "2026-12-30T01:02:03Z", "passed": True, "complete": True, **{k: {"main": 200, "copy": 403} for k in ("gemini", "box", "pinecone")}}
     f.write_text(json.dumps(p)); shell.proven.cache_clear(); n, t = shell.proven(tmp_path)
-    assert n == "17 checks passed" and "28 December 2026, 12:41 UTC" in t and t.count("Not tested yet") == 2 and "not tested yet" not in t and t.count("Refused (403)") == 4 and "30 December 2026, 01:02 UTC" in t.split("<table")[0] and "28 December" not in t.split("<table")[0] and "<i>" not in t
-    f.write_text(json.dumps({**p, "complete": False, "pinecone": {"main": 200}})); shell.proven.cache_clear(); t = shell.proven(tmp_path)[1]; assert "Not tested yet" in t and "Only the main Sprite was asked" in t
+    assert n == "1 checks passed" and "28 December 2026, 12:41 UTC" in t and t.count("Not tested yet") == 2 and "not tested yet" not in t and t.count("Refused (403)") == 4 and "30 December 2026, 01:02 UTC" in t.split("<table")[0] and "28 December" not in t.split("<table")[0] and "<i>" not in t and t.index("The raw log") < t.index("Earlier runs") < t.index("The first proof, with an Undo")
+    f.write_text(json.dumps({**p, "complete": False, **{k: {"main": 200} for k in ("gemini", "box", "pinecone")}})); shell.proven.cache_clear(); t = shell.proven(tmp_path)[1]; assert "Not tested yet" in t and "Only the main Sprite was asked" in t
     f.write_text(json.dumps({**p, "passed": False})); shell.proven.cache_clear(); assert "30 December" not in shell.proven(tmp_path)[1]; shell.proven.cache_clear()
 
 
@@ -104,7 +104,7 @@ def test_the_page_is_full_before_it_wakes(kit):  # noqa: F811
     page = kit.guest.get("/").text; assert json.loads((ROOT / "demo/ripple.json").read_text()) == Ripple(kit.k["demo"]).start()      # after a change: python scripts/dated.py
     assert "Opening the file" not in page and "Fix the wrong year (1938 → 1931)" in page and "1897–1973" in page and page.count("Scan this sample:") == 6
     undo = page.split('<section id="undo"')[1].split("</section>")[0]
-    assert all(w in undo for w in ("Practice clip: recorded on one computer", "28 December 2026, 12:41 UTC", "rewound itself and came back", "same fingerprint, same version, same time", "The batch was empty", "hasn’t been recorded yet", "originals stay in Box"))
+    assert all(w in undo for w in ("Practice: recorded on one computer", "28 December 2026, 12:41 UTC", "rewound itself and came back", "same fingerprint, same version, same time", "The batch was empty", "hasn’t been recorded yet", "originals stay in Box"))
 
 
 WALK = r"""
@@ -116,14 +116,14 @@ const { chromium } = require('playwright'); const base = process.argv[2];
     await p.route('**' + path, async r => { const a = plan(seen.push(r.request().method()), r); a ? r.fulfill({ status: a[0], json: a[1] }) : r.continue(); }); return [p, seen];
   }; const down = [502, { error: 'x' }], step = async (p, n) => { for (let i = 0; i < n; i++) { await p.clock.runFor(1000); await new Promise(r => setTimeout(r, 25)); } };
 
-  const box = async () => { const [p, n] = await open('/api/inside', k => k < 4 ? down : null); await p.goto(base); await p.waitForSelector('text=Box isn’t answering yet'); is('the saved copy stays', await p.locator('#inside-box .badge').first().innerText() === 'Saved copy');
+  const box = async () => { const [p, n] = await open('/api/inside', k => k < 4 ? down : null); await p.goto(base); await p.waitForSelector('text=Box isn’t answering yet'); is('it says it is checking', await p.locator('#inside-box .badge').first().innerText() === 'Checking Box…' && /being checked/.test(await p.innerText('#box-line')));
     await step(p, 15); is('box was asked ' + n.length, n.length === 4); await step(p, 60); is('it went on asking', n.length === 4); };
-  const boxGone = async () => { let up = false; const [p, n] = await open('/api/inside', () => up ? null : down); await p.goto(base); await p.waitForSelector('text=Box isn’t answering yet'); await step(p, 60); await p.waitForSelector('#inside-box >> text=Try again'); is('tries ' + n.length, n.length === 7);
+  const boxGone = async () => { let up = false; const [p, n] = await open('/api/inside', () => up ? null : down); await p.goto(base); await p.waitForSelector('text=Box isn’t answering yet'); await step(p, 60); await p.waitForSelector('#inside-box >> text=Try again'); is('tries ' + n.length, n.length === 7); is('a saved copy, once Box failed', await p.innerText('#way-badge') === 'Saved copy' && await p.locator('#inside-box .badge').first().innerText() === 'Saved copy' && /couldn’t be confirmed/.test(await p.innerText('#box-line')));
     await step(p, 60); is('it polls', n.length === 7); up = true; await p.click('#inside-box >> text=Try again'); await step(p, 3); is('the button', n.length === 8); };
   const refused = async () => { const [p, n] = await open('/api/inside', () => [403, { error: 'x' }]); await p.goto(base); await p.waitForSelector('#inside-box >> text=Try again'); await step(p, 30); is('a refusal was asked again', n.length === 1); };
-  const find = async () => { const [p, n] = await open('/api/similar/*', k => k < 3 ? [503, { error: 'x', retry: true }] : null); await p.goto(base); await p.waitForSelector('#box .print'); is('searched by itself', n.length === 0); await p.click('#step-similar'); await p.waitForSelector('#similar >> text=Trying again by itself'); await step(p, 8); await p.waitForSelector('.hit'); is('searches ' + n.length, n.length === 3); };
-  const findNo = async () => { const [p, n] = await open('/api/similar/*', () => [503, { error: 'x', retry: false }]); await p.goto(base); await p.waitForSelector('#box .print'); await p.click('#step-similar'); await step(p, 30); is('a refused search was repeated', n.length === 1); };
-  const findGone = async () => { const [p, n] = await open('/api/similar/*', () => [503, { error: 'x', retry: true }]); await p.goto(base); await p.waitForSelector('#box .print'); await p.click('#step-similar'); await p.waitForSelector('#similar >> text=Trying again by itself'); await step(p, 60); await p.waitForSelector('#similar >> text=Pinecone didn’t answer just now'); is('it is still there', n.length === 7 && await p.isEnabled('#similar-text')); };
+  const find = async () => { const [p, n] = await open('/api/similar/*', k => k < 3 ? [503, { error: 'x', retry: true }] : null); await p.goto(base); await p.waitForSelector('#box .print'); is('searched by itself', n.length === 0); await p.click('#similar-like'); await p.waitForSelector('#similar >> text=Trying again by itself'); await step(p, 8); await p.waitForSelector('.hit'); is('searches ' + n.length, n.length === 3); };
+  const findNo = async () => { const [p, n] = await open('/api/similar/*', () => [503, { error: 'x', retry: false }]); await p.goto(base); await p.waitForSelector('#box .print'); await p.click('#similar-like'); await step(p, 30); is('a refused search was repeated', n.length === 1); };
+  const findGone = async () => { const [p, n] = await open('/api/similar/*', () => [503, { error: 'x', retry: true }]); await p.goto(base); await p.waitForSelector('#box .print'); await p.click('#similar-like'); await p.waitForSelector('#similar >> text=Trying again by itself'); await step(p, 60); await p.waitForSelector('#similar >> text=Pinecone didn’t answer just now'); is('it is still there', n.length === 7 && await p.isEnabled('#similar-text')); };
   const back = async () => { const [p, n] = await open('/api/search', k => k < 3 ? [200, { search: false, soon: true }] : null); await p.route('**/api/state', async r => { const g = await r.fetch(); r.fulfill({ response: g, json: { ...await g.json(), search: false, search_soon: true } }); });
     await p.goto(base); await p.waitForSelector('#similar >> text=Trying again by itself'); is('off', await p.isDisabled('#similar-form button')); await step(p, 10); await p.waitForSelector('#similar-form input:enabled'); is('nothing to look for', await p.isDisabled('#similar-form button')); await p.fill('#similar-text', 'horse'); is('text is enough', await p.isEnabled('#similar-form button')); is('only looks', n.length === 3 && n.every(m => m === 'GET')); };
   const once = async () => { const [p, n] = await open('/api/scan/*/date', () => [503, { error: 'x' }]); await p.goto(base); await p.waitForSelector('#box .print'); await p.click('#go'); for (let i = 0; i < 40 && !n.length; i++) { await step(p, 1); await new Promise(r => setTimeout(r, 100)); } await step(p, 40); is('a Gemini run was repeated ' + n.length, n.length === 1); };

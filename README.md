@@ -11,15 +11,16 @@ Undo rewinds the entire Sprite to before the batch.
 
 ## Try in 60 seconds
 
-The strip at the top of the page has the same six steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
+The strip at the top of the page has the same three steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
 
-1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 12 live runs a day
-   for everybody together; after that you get the saved answer, and the page says so. To save a live run for others, press **See the saved answer** instead.
-2. **[Practice a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo).** Date a folder of four samples, correct or approve them, and undo it all with one click. It is a practice in your browser with saved answers: no AI runs, and nothing changes on the Sprite or in Box.
-3. **[Look in Box](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
-4. **[Fix a family year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
-5. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use, and the five connectors that refused a real fork, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
-6. **[Search](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. If Pinecone doesn't answer, the page tries again a few times, then says so.
+1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 40 live runs a day
+   for everybody together, and 2 for each visitor; after that you get the saved answer, and the page says so. To save a live run for others, press **See the saved answer** instead.
+2. **[See Grandma's copy refused](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use, and the five connectors that refused a real fork, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
+3. **[Look in Box, then Undo](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read, marked "Live from Box" once Box has confirmed them. Just below it, [practice a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo):
+   date a folder of four samples, correct or approve them, and undo it all with one click. It runs in your browser with saved answers: no AI runs, and nothing changes on the Sprite or in Box.
+
+With more time: [fix the planted wrong year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple) in a practice timeline, and fixed rules date the photo again with no AI. Or [search](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar) for "a family with their horse".
+If Pinecone doesn't answer, the page tries again a few times, then says so.
 
 **Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search), Deepgram (writes out Grandma's voice notes) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
 
@@ -47,7 +48,7 @@ of it would be hard to build anywhere else:
 
 Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
 and [date and undo a practice folder](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) on the live site, above what the live Sprite did on December 28, 2026. Her page there is only a sample and copies nothing: just the owner's
-**Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. **The clip of the owner's screen there is a practice clip:**
+**Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. **The clip of the owner's screen there is practice:**
 it was recorded on one computer with stand-ins, not on the live Sprite. There is no public Undo, because it goes back for everyone.
 <!-- UNDO CLIP: for a live recording, replace shoebox/static/undo.mp4 and undo.webp, change UNDO_CAPTION in shoebox/shell.py, and change the sentence above. -->
 
@@ -94,10 +95,11 @@ folders that anyone in the family can be shown without this program:
 - **A public shelf** with the 12 public domain samples. At most once every ten minutes, while someone is on the page, Shoebox reads the
   shelf's list from Box and shows only the samples whose fingerprint there is that of the copy in this repository. The picture itself is
   then sent from that copy. If Box is down, the page shows what was there last time and
-  says **Cached snapshot** instead of **Live Box**. If none match, all of them are shown from here.
+  says **Saved copy** instead of **Live from Box**. If none match, all of them are shown from here.
 - **Inside Box** on the front page shows the whole way of a photo with those same samples: the untouched originals, the dated copies by decade,
   `Archive Index.md` and `Needs Grandma.md`. All of it is made from this repository's 12 sample IDs. Box is asked only for file names and
-  SHA-1 fingerprints, at most once every ten minutes. A part says **Live from Box** only if every file in it matches. Otherwise it says **Saved copy**.
+  SHA-1 fingerprints, at most once every ten minutes. A part says **Live from Box** only if every file in it matches. It says **Checking Box…** until Box has answered, and **Saved copy** if Box couldn't confirm it.
+  The page is sent with the last answer already in it, if that is less than ten minutes old.
 
 Visitors' photos never go to Box. They download theirs, and Shoebox clears it after a day. Grandma's copy can't reach Box at all.
 

@@ -16,11 +16,11 @@ function tour(to) {                                         // it only says wher
 const move = by => { const all = stops(); all[all.findIndex(a => a.hash === stop) + by]?.click(); };
 $('#tour-back').onclick = () => move(-1); $('#tour-next').onclick = () => move(1);
 const known = (to = location.hash) => [...document.querySelectorAll('.judge .stops a[data-say]')].some(a => a.hash === to);
-document.querySelectorAll('a[href^="#"]').forEach(a => a.id !== 'go' && known(a.hash) && a.addEventListener('click', () => { touched = true; tour(a.hash); }));      // before the browser goes there, so that the bar covers nothing
+document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#"]'); if (a && a.id !== 'go' && known(a.hash)) { touched = true; tour(a.hash); } });      // before the browser goes there, so that the bar covers nothing. Also for links drawn later
 addEventListener('hashchange', () => known() && tour(location.hash)); addEventListener('resize', () => tour()); document.addEventListener('stops', () => tour());
-let kept = null; try { kept = sessionStorage.getItem(KEPT); } catch { } tour(known() ? location.hash : kept);
+let kept = null; try { kept = sessionStorage.getItem(KEPT); } catch { } tour(known() ? location.hash : known(kept) ? kept : null);
 ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(k => addEventListener(k, () => touched = true, { once: true, passive: true }));
-const settle = () => { if (!touched && known()) $(location.hash)?.scrollIntoView(); };      // the page above grew after the browser went to the link's place
+const settle = () => { if (!touched && /^#[a-z]+$/.test(location.hash)) $(location.hash)?.scrollIntoView(); };      // the page above grew after the browser went to the link's place
 
 const strip = $('#stops'), more = () => $('.judge').classList.toggle('end', strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 8);      // the arrow shows that the strip goes on
 strip.addEventListener('scroll', more, { passive: true }); addEventListener('resize', more); more();
@@ -34,8 +34,8 @@ const TRYING = { asking: () => 'Asking Box now.', again: () => 'Box isn’t answ
 function inside(s, how) {                                   // how: where the asking is, as in TRYING, or nothing once Box has answered
   const el = $('#inside-box'), by = {}; for (const p of s.photos) (by[p.decade] ??= []).push(p);
   const unsure = s.photos.filter(p => p.range), pane = h('div.pane.stack', { role: 'region', ariaLabel: 'What is in it', tabIndex: -1 }), home = 'Shoebox / Public samples';
-  const badge = live => h('span', { className: live ? 'badge live' : 'badge' }, live ? 'Live from Box' : 'Saved copy');
-  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}, and the fingerprints match. The pictures come from Shoebox’s own copies.` : how ? ['This is Shoebox’s own copy of what it puts there. ', TRYING[how]()] : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
+  const badge = live => h('span', { className: live ? 'badge live' : 'badge' }, live ? 'Live from Box' : how === 'asking' || how === 'again' ? 'Checking Box…' : 'Saved copy');
+  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}, and the fingerprints match. The pictures come from Shoebox’s own copies.` : how ? ['The pictures are Shoebox’s own copies. ', TRYING[how]()] : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
   const prints = (l, name) => h('div.shots', {}, l.map(p => h('figure', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('figcaption', {}, name(p)))));
   const views = [
     ['To date', '', s.live.to_date, `${home}`, 'the 12 prints', () => [h('p', {}, 'New prints wait here, with no date. The originals are never changed.'), prints(s.photos, p => pieces(p.raw))]],
@@ -48,18 +48,23 @@ function inside(s, how) {                                   // how: where the as
   const tabs = views.map(([name, kind, live], i) => h('button', { className: kind === 'md' ? 'file' : kind ? 'folder' : 'folder all', ariaPressed: 'false', onclick: () => open(i) }, h('span', {}, name), h('span.many', {}, kind === 'md' ? '' : kind ? by[kind].length : s.photos.length)));
   const open = i => { inside.at = i; inside.now = [views[i][2], views[i][4]]; tabs.forEach((t, n) => t.setAttribute('aria-pressed', n === i)); const strip = tabs[i].parentElement; requestAnimationFrame(() => strip && (strip.scrollLeft = tabs[i].offsetLeft - 40)); const [, , live, path, what, draw] = views[i]; fill(pane, h('p.path', {}, path), says(live, what), draw()); };
   fill(el, h('div.box', {}, h('div.tree', { role: 'group', ariaLabel: 'Folders and files' }, h('b.step', {}, '1. New prints'), tabs[0], h('b.step', {}, '2. Finished, by decade'), tabs.slice(1, -2), h('b.step', {}, '3. Files anyone can read'), tabs.slice(-2)), pane)); inside.names = views.map(v => v[0]); inside.open = open; open(inside.at ?? inside.names.indexOf('1940s'));
-  inside.how = to => { how = to; $('#inside-box .says').replaceWith(says(...inside.now)); };
-  const all = s.live.to_date && s.live.finished && s.live.index, b = $('#way-badge'); b.textContent = all ? 'Live from Box' : 'Saved copy'; b.className = all ? 'badge live' : 'badge';      // the row under the photo shows these three
+  inside.how = to => { how = to; $('#inside-box .says').replaceWith(says(...inside.now)); marks(); };
+  const marks = () => {                                     // the heading, and the line at the top of the page. shell.py says the same before any script runs
+    const b = badge(s.live.to_date && s.live.finished && s.live.index); b.id = 'way-badge'; $('#way-badge').replaceWith(b); const n = Object.values(s.live).filter(Boolean).length, all = Object.keys(s.live).length;
+    $('#box-line').textContent = n ? `Box is ${n === all ? 'live, and all' : `partly live, and ${n} of`} ${all} parts matched at ${clock(s.read_at)}.` : how === 'asking' || how === 'again' ? 'Box is being checked now.' : 'Box couldn’t be confirmed just now, so a saved copy is shown.';
+  }; marks();
 }
-document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => { const n = inside.names?.indexOf(a.dataset.open) ?? -1; if (n >= 0) inside.open(n); }));
 const saved = async () => { const r = await fetch('/demo/inside.json'); if (!r.ok) throw Object.assign(new Error('The folder can’t be shown right now.'), { status: r.status }); return r.json(); };
 let first = null;                                           // the saved copy, once it is drawn
 async function askBox() {                                   // Box's own answer when it comes. If it doesn't, the saved copy stays, and says so
   inside.how('asking'); let r = null;
   try { r = await patiently(async () => { const r = await api('/api/inside'); return { ...r, retry: r.reading || r.retry }; }, { wait: () => inside.how('again') }); } catch { }
-  if (r && Object.values(r.live).some(Boolean)) inside(r, r.retry ? 'stopped' : ''); else if (r && !r.retry) inside(r); else inside.how('stopped');
+  if (r && Object.values(r.live).some(Boolean)) inside(r, r.retry ? 'stopped' : ''); else if (r && !r.retry) inside(r); else inside({ ...first, live: none(first), read_at: r?.read_at ?? first.read_at }, 'stopped');
 }
-patiently(saved).then(s => { first = s; inside(s, 'asking'); return askBox(); }).catch(e => first || fill($('#inside-box'), h('p.say.warn', {}, e.message)));
+const none = s => Object.fromEntries(Object.keys(s.live).map(k => [k, false]));
+patiently(saved).then(s => {                                // what the server already knew from Box, in the last ten minutes, stays on the page while Box is asked again
+  const { live, at } = $('#inside-box').dataset, l = live.split(' '); first = { ...s, live: Object.fromEntries(Object.keys(s.live).map(k => [k, l.includes(k)])), read_at: at || null }; inside(first, 'asking'); return askBox();
+}).catch(e => first || fill($('#inside-box'), h('p.say.warn', {}, e.message)));
 
 // ---- one line in a file ------------------------------------------------------------------------------------------
 

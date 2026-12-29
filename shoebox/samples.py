@@ -33,7 +33,7 @@ class Samples:
             try: kept = self._read(kept)
             finally: self.lock.release()
         ok, found = bool(kept.get("ok")), [i for i in kept.get("ids") or [] if i in self.demo.items]; live = ok and bool(found)
-        return {"from": "Box" if live else None, "answered": ok, "cached": bool(found) and not ok, "badge": "Live Box" if live else "Shoebox’s copies" if ok else "Cached snapshot", "ids": found or list(self.demo.items), "read_at": kept.get("read_at"), "of": len(self.demo.items), "retry": bool(kept.get("soon"))}
+        return {"from": "Box" if live else None, "answered": ok, "cached": bool(found) and not ok, "badge": "Live from Box" if live else "Saved copy", "ids": found or list(self.demo.items), "read_at": kept.get("read_at"), "of": len(self.demo.items), "retry": bool(kept.get("soon"))}
 
     def _read(self, kept):
         kept = {**kept, "tried": time.time()}; self.db.set("samples", kept); kept.update(ok=False, soon=False)      # a failure counts as a try too. Until it is over, others see the last result

@@ -66,8 +66,7 @@ function look(p) {
 
 const alikeButton = (p, close) => S.search && h('button', { onclick: () => { close(); alike(p); } }, 'Find photos like this');
 function finder() {
-  $('#similar').hidden = S.owner && !S.search; const step = $('#step-similar'), off = !S.search; step.dataset.on ??= step.dataset.say; step.classList.toggle('off', off);
-  step.dataset.say = off ? 'Pinecone isn’t answering right now, so the search is off. Everything else works.' : step.dataset.on; document.dispatchEvent(new Event('stops')); $('#similar-text').disabled = off; canFind();
+  const off = !S.search, like = $('#similar-like'); $('#similar').hidden = S.owner && off; like.hidden = !!S.owner; like.disabled = off; $('#similar-text').disabled = off; canFind();
   $('#similar-note').textContent = S.owner ? 'This searches your own photos. Their captions, names, dates and clues are kept in your Pinecone index, apart from the public samples.' : 'Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.';
   if (off && !S.owner) fill($('#similar-note'), asking ? 'Pinecone isn’t answering yet. Trying again by itself.' : ['The search is off, because Pinecone isn’t answering or isn’t connected. Everything else works. ', h('button.quiet.small', { type: 'button', onclick: searchBack }, 'Try again')]);
   $('#similar-chips').hidden = !!S.owner; $('#similar-chips').querySelectorAll('button').forEach(b => b.disabled = off); const say = $('#similar-say'); say.hidden = off; say.textContent = S.owner ? 'Type what you remember.' : 'Type or tap a suggestion.';
@@ -91,8 +90,8 @@ const find = async text => { fill($('#similar-found'), h('p', {}, h('span.busy',
 function alike(p) { $('#similar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return results(`Photos like “${p.caption || cap(p.date)}”`, () => api(`/api/similar/${p.id}`)); }
 $('#similar-form').addEventListener('submit', e => { e.preventDefault(); const t = $('#similar-text').value.trim(); if (t) find(t); });
 $('#similar-chips').addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') return; $('#similar-text').value = e.target.textContent; canFind(); find(e.target.textContent); });
-const showAlike = async () => { await loaded; if (S.search && !S.owner) alike(S.demo.find(p => p.id === LIVE)); };      // only a click on the step asks Pinecone, never opening the page
-$('#step-similar').addEventListener('click', showAlike);
+const showAlike = async () => { await loaded; if (S.search && !S.owner) alike(S.demo.find(p => p.id === LIVE)); };      // only a click asks Pinecone, never opening the page
+$('#similar-like').addEventListener('click', showAlike);
 
 // ---- scanning ----------------------------------------------------------------------------------------------------
 
@@ -104,8 +103,8 @@ async function whinery(how) { if (busyLive) return; busyLive = true; jump(); try
 let busyLive = false;
 $('#go').addEventListener('click', e => { e.preventDefault(); runLive(); });
 function ready() {                                           // what #live shows: the photo, waiting for a click. Nothing is sent
-  if (busyLive || S.owner) return; stopCamera(); const p = S.demo.find(p => p.id === LIVE);
-  put(top('Date a photo live', h('button.quiet', { onclick: start }, 'Use another print')), h('div.two', {}, h('div.view', {}, h('img', { src: p.view, alt: p.caption, width: 904, height: 701, style: 'height:auto' })), h('div.stack', {}, h('p', {}, h('b', {}, p.caption), '. When was it taken?'),
+  if (busyLive || S.owner) return; stopCamera(); $('#try').parentElement.hidden = true; const p = S.demo.find(p => p.id === LIVE);
+  put(top('Date a photo live', h('button.quiet', { onclick: () => { document.documentElement.dataset.tour = ''; start(); } }, 'Use another print')), h('div.two', {}, h('div.view', {}, h('img', { src: p.view, alt: p.caption, width: 904, height: 701, style: 'height:auto' })), h('div.stack', {}, h('p', {}, h('b', {}, p.caption), '. When was it taken?'),
     h('p', {}, 'Gemini looks at the photo and decides for itself where to look closer. Each step shows up here as it happens.'), h('div.row', {}, h('button.main', { onclick: runLive }, 'Run it live'), h('button', { onclick: () => whinery('saved') }, 'See the saved answer')), h('p.soft', {}, S.ai.live > 0 ? 'Nothing is sent until you press it.' : 'Today’s live runs are used up, so you’ll get the saved answer.')))); jump();
 }
 const toLive = async () => { await loaded; ready(); };
@@ -113,7 +112,7 @@ document.querySelector('.judge a[href="#live"]').addEventListener('click', toLiv
 addEventListener('hashchange', () => { if (location.hash === '#live') toLive(); });
 function stopCamera() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
 function start() {
-  stopCamera();
+  stopCamera(); $('#try').parentElement.hidden = false;
   const file = pick(f => send(f));
   put(top(S.owner ? 'Scan a print' : 'Try it with a print'),
     h('div.row', {}, h('button.main', { onclick: () => camera('Hold the print flat, fill the frame, and keep your fingers on the edges.', send) }, 'Hold it up to the camera'), h('button', { onclick: () => file.click() }, 'Choose a photo of it'), file),
@@ -224,7 +223,7 @@ function details(scan, pts, how) {
     const lead = onIt ? ['The print says ', h('b', {}, `“${guess.stamp_text}”`), '.'] : back_ ? ['The back says ', h('b', {}, `“${guess.back_text}”`), '.'] : guess.clues.length > 0 && ['One clue: ', guess.clues[0], '.'];
     fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note),
       h('div.result', {}, h('span', {}, guess.exact ? 'Shoebox found' : guess.from === guess.to ? 'Shoebox thinks' : 'Shoebox’s best answer'), h('div.found', {}, line), lead && h('p.lead', {}, lead), guess.how !== 'back' && clueUp(scan, guess, asked), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`)),
-      scan.demo && h('div.row', {}, h('a.btn.main', { href: '#undo' }, 'Next: practice a Box batch'), S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one')), why,
+      scan.demo && h('div.row', {}, h('a.btn.main', { href: '#proof' }, 'Next: see Grandma’s copy refused'), S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one')), why,
       did.children.length > 0 && h('div.path', {}, h('b', {}, 'Where Gemini looked'), did), guess.stamp_text && !onIt && h('p', {}, 'The print says ', h('b', {}, `“${guess.stamp_text}”`)), guess.back_text && !back_ && h('p', { style: 'font-family:var(--hand)' }, `“${guess.back_text}”`), guess.clues.length > (onIt || back_ ? 0 : 1) && h('div', {}, h('b', {}, 'Other clues'), h('ul.clues', {}, guess.clues.slice(onIt || back_ ? 0 : 1).map(c => h('li', {}, c)))),
       h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`),
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),
@@ -407,7 +406,7 @@ function fixRow(f) {
 }
 function foot() {
   const code = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Passcode', ariaLabel: 'Owner passcode', style: 'width:220px' });
-  fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is a practice run on one computer. The archive, Gemini and the Sprites are stand-ins.'),
+  fill($('#foot'), [S.stand_ins && h('p.say', {}, 'This is practice, on one computer. The archive, Gemini and the Sprites are stand-ins.'),
     S.owner ? h('div.row', {}, h('span', {}, `${S.corrections} correction${S.corrections === 1 ? '' : 's'} and ${S.names.length} name${S.names.length === 1 ? '' : 's'} remembered.`), h('button.quiet', { onclick: async () => { await api('/api/logout', {}); waiting = edits = null; await load(); fromBox(); start(); } }, 'Sign out')) :
       S.front ? h('p.soft', {}, 'The owner opens the box at its own private address, not here.') : h('form.row', { onsubmit: async e => { e.preventDefault(); try { await api('/api/login', { passcode: code.value }); await load(); fromBox(); await comeBack(); start(); scrollTo(0, 0); } catch (x) { toast(x.message); } } }, h('span', {}, 'Is this your box?'), code, h('button', {}, 'Open it'))]);
 }

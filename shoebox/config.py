@@ -47,7 +47,7 @@ class Config:
     guest_ai_per_visitor: int = 3
     guest_ai_per_day: int = 40
     guest_live_per_visitor: int = 2           # live runs on the samples have their own small count, apart from the one for visitors' photos
-    guest_live_per_day: int = 12
+    guest_live_per_day: int = 40
     owner_ai_per_day: int = 200
     guest_searches_per_visitor: int = 40      # each search is one small request to Pinecone's free plan
     guest_searches_per_day: int = 800

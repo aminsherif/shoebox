@@ -20,22 +20,20 @@
 <nav class="judge" aria-label="60-second tour"><div class="wrap">
   <div class="stops" id="stops"><b>60-second tour</b>
   <a href="#live" data-say="Press “Run it live”, and watch Gemini find the clue that gives the year away.">1. Date a photo live</a>
-  <a href="#undo" data-say="It’s a practice in your browser: nothing changes on the Sprite or in Box. Date a folder, approve it, then undo it.">2. Practice a Box batch</a>
-  <a href="#inside" data-say="Open a folder or a file. The photos live in plain Box folders, so nothing is locked inside Shoebox.">3. Look in Box</a>
-  <a href="#ripple" data-say="Press “Fix the wrong year”, then approve it. Fixed rules date the photos again, with no AI.">4. Fix a family year</a>
-  <a href="#proof" data-say="Read the table, then try a sample of her page. Her copy can’t open your things.">5. Ask Grandma safely</a>
-  <a href="#similar" id="step-similar" data-say="Type something you remember. Pinecone finds photos by meaning, not by file name.">6. Search</a>
+  <a href="#proof" data-say="A real copy of the whole computer asked for the family’s things. Read what it was told, then try a sample of her page.">2. See Grandma’s copy refused</a>
+  <a href="#inside" data-say="Open a Box folder. Just below it, date a batch as practice, in your browser, and undo it.">3. Look in Box, then Undo</a>
   <span class="more">{{box}}<span>{{here}}</span></span></div>
   <button type="button" id="stops-more" aria-label="Show the next steps">›</button>
   <button type="button" id="judge-off" aria-label="Hide the tour">Hide</button></div></nav>
-<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><button type="button" id="tour-back" disabled>Back</button><button type="button" id="tour-next">Next</button></div><p id="tour-say" aria-live="polite"><b>Step 1 of 6.</b> <span class="tip">Press “Run it live”, and watch Gemini find the clue that gives the year away.</span></p></div></div>
+<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><button type="button" id="tour-back" disabled>Back</button><button type="button" id="tour-next">Next</button></div><p id="tour-say" aria-live="polite"><b>Step 1 of 3.</b> <span class="tip">Press “Run it live”, and watch Gemini find the clue that gives the year away.</span></p></div></div>
 <header class="lid"><div class="wrap">
   <div class="hello"><div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">{{span}}</dd></div><div><dt>Photos</dt><dd id="many">{{many}}</dd></div></dl></div>
   <p class="pitch" id="pitch">When was this photo taken?</p>
   <p class="sub" id="sub">Shoebox dates old family photos: Gemini finds the clues, and Box keeps the original and files the dated copy by decade. Grandma answers questions on her own locked copy of the Sprite, and Undo rewinds the whole Sprite.</p>
-  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" id="try">See the saved answer</button><a class="btn" href="#undo">Practice a Box batch</a><a class="btn" id="refused" href="#proof">What Grandma’s copy is refused</a></p>
+  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><a class="btn" id="refused" href="#proof">See the proof</a></p>
+  {{strip}}
   <p class="sub guest" id="score">{{score}}</p>
-  <p class="sub guest" id="begin-note">A live run sends this public photo to Gemini. There are {{runs}} a day for everybody together, then you get the saved answer. <b>Live:</b> Gemini, Pinecone, and Box wherever it says so. <b>Practice copies:</b> the Box batch, the timeline and Grandma’s page.</p></div>
+  <p class="sub guest" id="begin-note"><b>Live:</b> Gemini and Pinecone, once you press. <span id="box-line">{{box-line}}</span> <b>Practice:</b> the Box batch, the timeline and Grandma’s page.</p></div>
   <figure class="hero guest"><img src="/static/hero.webp" width="880" height="682" fetchpriority="high" alt="Jack Whinery, his wife and their youngest child in their cabin in Pie Town, New Mexico. A calendar hangs on the wall behind them.">
     <figcaption><details><summary>Have a guess, then see the clue</summary><img class="clue" src="/static/calendar.webp" width="780" height="198" loading="lazy" alt="The calendar on the wall, up close. It says Greetings 1940."><p><span class="badge">Saved answer</span> <b>1940.</b> Gemini looked closer at the calendar on the wall and read “Greetings 1940”.</p></details></figcaption></figure>
   <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
@@ -44,34 +42,34 @@
 </div></header>
 <main class="wrap">
   <noscript><section><div class="table stack"><h2>What Shoebox does</h2><p style="max-width:none">Shoebox is a personal AI agent for old family photos. It works out when a print was taken, writes the date into the photo file, and files it in the family’s own Box. The parts you can press need JavaScript, but the photo, the folders and the safety proof on this page don’t.</p>
-    <p style="max-width:none"><a href="/demo/safety-proof.log">The recorded safety proof</a>, <a href="/demo/album.pdf">the samples as a printed album (PDF)</a> and <a href="https://github.com/aminsherif/shoebox">the code on GitHub</a>.</p></div></section></noscript>
-  <section id="folders" class="guest" aria-label="Where a photo goes in Box"><div class="top"><h2>Where it goes in Box</h2><span class="badge" id="way-badge">Saved copy</span>{{box-button}}</div>{{way}}</section>
+    <p style="max-width:none"><a href="/demo/fork-proof.log">The recorded safety proof</a>, <a href="/demo/album.pdf">the samples as a printed album (PDF)</a> and <a href="https://github.com/aminsherif/shoebox">the code on GitHub</a>.</p></div></section></noscript>
   <span id="live"></span>
+  <div class="guest stack" id="runs"><p>A live run sends this public photo to Gemini. There are {{runs}} live runs a day for everybody together, and {{each}} for each visitor. After that you get the answer Gemini gave earlier, marked “Saved answer”.</p><p class="row"><button type="button" id="try">See the saved answer</button></p></div>
   <section id="scan" aria-live="polite">{{scan}}</section>
   <p class="soft" id="sprite" style="margin-top:14px;max-width:none"{{asleep}}>{{lives}}</p>
   <section id="folder" hidden></section>
-  <section id="undo" class="guest"><div class="table stack">
-    <div class="top"><h2>Practice a Box batch</h2><span class="badge practice">In your browser: nothing changes on the Sprite or in Box</span></div>
-    <p>Four public photos, with Gemini’s saved answers: no AI runs, and nothing in the real Box changes. What the live Sprite really did is recorded below.</p>
-    {{batch}}
-    {{undo}}
-  </div></section>
-  <section id="inside" class="guest"><div class="table">
-    <div class="top"><h2>Inside Box</h2></div>
-    <p style="margin-bottom:14px">Plain folders on a public shelf, with the 12 samples only.</p>
-    <div id="inside-box">{{inside}}</div>
-    <p style="margin-top:18px"><b>On 28 December 2026, Shoebox rebuilt its catalog from Box alone, with 0 AI calls.</b></p><p>That was a test with the family’s 2 photos, both found again.</p>
-  </div></section>
-  <section id="ripple" class="guest"><div class="table">
-    <h2>Fix one year in a file, and a photo gets a better date</h2>
-    <p style="margin:10px 0 18px">This is a practice copy of Family timeline.md, the file in Box with birth and wedding years. <b>One year is wrong on purpose.</b> Fix it and approve the change, and fixed rules check every photo again, with no AI. The people’s years are made up. The photos and their real dates are real.</p>
-    <div id="ripple-try">{{ripple}}</div>
-  </div></section>
   <section id="proof" class="guest"><div class="table stack">
     <div class="top"><h2>What Grandma’s copy is refused</h2><span class="good" id="proof-count">{{checks}}</span></div>
     <p>Grandma gets a real copy of the whole computer, so she can’t break anything. To test that, the main Sprite and a real fork made the same requests. She can also record a voice note: <b>Grandma’s copy still holds no keys; the main Sprite transcribes.</b></p>
     {{proof}}
     <p class="row"><a class="btn" href="/try/grandma">Try a sample of her page</a></p>
+  </div></section>
+  <section id="inside" class="guest"><div class="table">
+    <div class="top"><h2>Inside Box</h2>{{box-head}}{{box-button}}</div>
+    <p style="margin-bottom:14px">New prints wait in To date. Dated copies go into a folder for each decade, and Archive Index.md says why. This is the public shelf, with the 12 samples only.</p>
+    <div id="inside-box" data-live="{{box-live}}" data-at="{{box-at}}">{{inside}}</div>
+    <p style="margin-top:18px"><b>On 28 December 2026, Shoebox rebuilt its catalog from Box alone, with 0 AI calls.</b></p><p>That was a test with the family’s 2 photos, both found again.</p>
+  </div></section>
+  <section id="undo" class="guest"><div class="table stack">
+    <div class="top"><h2>Practice a Box batch, then undo it</h2><span class="badge practice">In your browser: nothing changes on the Sprite or in Box</span></div>
+    <p>Four public photos, with Gemini’s saved answers: no AI runs, and nothing in the real Box changes. What the live Sprite really did is recorded below.</p>
+    {{batch}}
+    {{undo}}
+  </div></section>
+  <section id="ripple" class="guest"><div class="table">
+    <h2>Fix one year in a file, and a photo gets a better date</h2>
+    <p style="margin:10px 0 18px">This is practice, with a stand-in for Family timeline.md, the file in Box with birth and wedding years. <b>One year is wrong on purpose.</b> Fix it and approve the change, and fixed rules check every photo again, with no AI. The people’s years are made up. The photos and their real dates are real.</p>
+    <div id="ripple-try">{{ripple}}</div>
   </div></section>
   <section id="similar"><div class="table">
     <div class="top"><h2>Find photos like this one</h2></div>
@@ -79,6 +77,7 @@
     <form class="row" id="similar-form" role="search"><input id="similar-text" maxlength="200" autocomplete="off" aria-label="What are you looking for?" placeholder="Wedding at the beach in the 70s"><button class="main" disabled>Search the box</button></form>
     <div class="chips" id="similar-chips"><button type="button">A day at the beach</button><button type="button">Children at school</button><button type="button">A family with their horse</button><button type="button">The city in the 70s</button></div>
     <p id="similar-say">Type or tap a suggestion.</p>
+    <p class="row"><button type="button" id="similar-like">Find photos like the 1940 family photo</button></p>
     <div id="similar-found" class="stack" role="status"></div>
     <p class="soft" id="similar-note">Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.</p>
   </div></section>

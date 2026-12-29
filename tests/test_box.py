@@ -172,12 +172,12 @@ def test_the_public_shelf(kit, clock):
     n = len(kit.box.log); assert get()["from"] is None and len(kit.box.log) == n; clock["now"] += 599; get(); assert len(kit.box.log) == n      # at most once in ten minutes
     clock["now"] += 2; r = get(); assert r["from"] == "Box" and len(r["ids"]) == 11 and "long-beach" not in r["ids"] and "secret" not in str(r) and r["read_at"]
     n = len(kit.box.log); kit.db.close(); kit.boot(); assert get()["from"] == "Box" and len(kit.box.log) == n                               # also after a restart
-    kit.box.broken = True; clock["now"] += 601; was = r["read_at"]; r = get(); assert r["from"] is None and not r["answered"] and r["read_at"] == was and (r["cached"], r["badge"], len(r["ids"])) == (True, "Cached snapshot", 11)      # what was there last time
-    kit.box.broken = False; get(); assert len(kit.box.log) == n; clock["now"] += 601; r = get(); assert (r["from"], r["badge"], r["cached"]) == ("Box", "Live Box", False)
+    kit.box.broken = True; clock["now"] += 601; was = r["read_at"]; r = get(); assert r["from"] is None and not r["answered"] and r["read_at"] == was and (r["cached"], r["badge"], len(r["ids"])) == (True, "Saved copy", 11)      # what was there last time
+    kit.box.broken = False; get(); assert len(kit.box.log) == n; clock["now"] += 601; r = get(); assert (r["from"], r["badge"], r["cached"]) == ("Box", "Live from Box", False)
 
 
 def test_a_box_that_never_answered_is_not_called_live(kit):
-    kit.box.broken = True; r = kit.guest.get("/api/samples").json; assert (r["from"], r["badge"], r["cached"], len(r["ids"])) == (None, "Cached snapshot", False, 12) and r["read_at"] is None
+    kit.box.broken = True; r = kit.guest.get("/api/samples").json; assert (r["from"], r["badge"], r["cached"], len(r["ids"])) == (None, "Saved copy", False, 12) and r["read_at"] is None
 
 
 def test_one_visitor_asks_and_the_others_do_not_wait(kit):
@@ -245,4 +245,4 @@ def test_the_original_for_the_proof(kit):
 
 def test_the_page_says_box_only_when_it_is_box():
     js = (ROOT / "shoebox/static/app.js").read_text(encoding="utf-8"); page = (ROOT / "shoebox/static/index.html").read_text(encoding="utf-8")
-    assert "h('span.badge" in js and "Live from Box" not in page.split("<main")[1] and "Box wherever it says so" in page and "Tigris is only the fallback" in page and "refused it" not in (ROOT / "shoebox/static/review.js").read_text(encoding="utf-8")      # who refused her copy comes from the record, in shell.py
+    assert "h('span.badge" in js and "Live from Box" not in page.split("<main")[1] and "{{box-line}}" in page and "Tigris is only the fallback" in page and "refused it" not in (ROOT / "shoebox/static/review.js").read_text(encoding="utf-8")      # who refused her copy comes from the record, in shell.py

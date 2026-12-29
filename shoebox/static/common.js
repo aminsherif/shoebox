@@ -56,9 +56,20 @@ export function dateFields(v = {}) {                      // years, and a month 
   month.value = m || '';
   const el = h('div.fields', {}, h('label', {}, 'Year', from), h('label', {}, 'Up to ', h('span.hint', {}, 'if unsure'), to), h('label', {}, 'Month', month), h('label', {}, 'Day', day));
   const sync = () => { const range = to.value.trim() && to.value.trim() !== from.value.trim(); month.disabled = !!range; day.disabled = !!range || !month.value; el.dispatchEvent(new Event('change')); };
+  let ours = !!to.value;                                   // the end of the range came with the photo. A new year is a new answer, so that end goes, unless it was typed here
+  from.addEventListener('input', () => { if (ours) { ours = false; to.value = ''; } }); to.addEventListener('input', () => ours = false);
   for (const i of [from, to, month, day]) i.addEventListener('input', sync); sync();
-  return { el, get() { const a = from.value.trim(), b = to.value.trim(); if (b && b !== a) return { date_from: a, date_to: b }; return { date_from: a + (month.value ? '-' + month.value + (day.value.trim() ? '-' + day.value.trim().padStart(2, '0') : '') : ''), date_to: null }; },
-    set(a, b) { const [y, m, d] = a.split('-'); from.value = y; to.value = b && b.slice(0, 4) !== y ? b.slice(0, 4) : ''; month.value = m || ''; day.value = d ? +d : ''; sync(); } };
+  const problem = () => {                                   // what can't be right, and where, by the same rules as metadata.py. Null if it is fine
+    const a = from.value.trim(), b = to.value.trim(), ok = y => /^\d{4}$/.test(y) && +y >= 1826 && +y <= new Date().getFullYear(), years = `between 1826 and ${new Date().getFullYear()}`;
+    if (!ok(a)) return { text: `Please write a year ${years}, like 1966.`, at: from };
+    if (b && !ok(b)) return { text: `“Up to” needs a year ${years}, or leave it empty.`, at: to };
+    if (b && +b < +a) return { text: `“Up to” can’t be before ${a}. Change it, or leave it empty for just one year.`, at: to };
+    if (b && b !== a || !month.value) return null;
+    const n = day.value.trim(), d = new Date(+a, +month.value - 1, +n || 1);
+    return n && !/^\d{1,2}$/.test(n) || n && (+n < 1 || d.getMonth() !== +month.value - 1) ? { text: 'That day doesn’t exist. Please check the month and the day.', at: day } : d > new Date() ? { text: 'That date is still to come. Please check it.', at: n ? day : month } : null;
+  };
+  return { el, problem, get() { const a = from.value.trim(), b = to.value.trim(); if (b && b !== a) return { date_from: a, date_to: b }; return { date_from: a + (month.value ? '-' + month.value + (day.value.trim() ? '-' + day.value.trim().padStart(2, '0') : '') : ''), date_to: null }; },
+    set(a, b) { const [y, m, d] = a.split('-'); from.value = y; to.value = b && b.slice(0, 4) !== y ? b.slice(0, 4) : ''; month.value = m || ''; day.value = d ? +d : ''; ours = !!to.value; sync(); } };
 }
 export function captionField(props = {}) {                 // grows with its text, so the whole caption always shows
   const e = h('textarea.grow', { rows: 1, maxLength: 500, ...props }), fit = () => { e.style.height = 'auto'; e.style.height = e.scrollHeight + e.offsetHeight - e.clientHeight + 'px'; };

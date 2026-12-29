@@ -14,7 +14,7 @@ Undo rewinds the entire Sprite to before the batch.
 The strip at the top of the page has the same six steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
 
 1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 12 live runs a day
-   for everybody together; after that you get the saved answer, and the page says so.
+   for everybody together; after that you get the saved answer, and the page says so. To save a live run for others, press **See the saved answer** instead.
 2. **[Try a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo).** Date a folder of four samples, correct or approve them, and undo it all with one click. It is a practice copy in your browser with saved answers: no AI runs, and nothing in Box changes.
 3. **[Look in Box](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
 4. **[Fix a family year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
@@ -261,7 +261,7 @@ again with `close`.
 |---|---|---|
 | Gemini | a free key from [Google AI Studio](https://aistudio.google.com/apikey) | live |
 | Pinecone | a free key, optional. [SETUP.md](SETUP.md#set-up-pinecone-optional) | live |
-| Deepgram | an API key, optional. It writes out Grandma's voice notes, and only the main Sprite asks it | connected, not used live yet |
+| Deepgram | an API key, optional. It writes out Grandma's voice notes, and only the main Sprite asks it | connected. It has transcribed one short synthetic English clip live, but no real voice note yet |
 | Tigris | a **private** bucket, and an access key for only that bucket. Deploy once with `SHOEBOX_BUCKET=its-name` in front | live |
 | Box | a Box account with nothing else in it. The free one is enough | live |
 

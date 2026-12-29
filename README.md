@@ -168,7 +168,7 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | The front page is sent before the program has loaded | `tests/test_start.py` | not run there yet |
 | Visitors' photos go to no archive | `test_visitors_photos_go_to_neither_archive` | by hand, passed December 28, 2026: downloaded with its date inside, nothing in Box or Tigris |
 | Nothing changes at home until the owner accepts | `test_ask_grandma` | by hand, passed December 28, 2026: copied, fixed, accepted, link ended |
-| Her voice notes stay on her copy until the owner fetches them, go to Box only after a yes, and are never public | `tests/test_voice.py` | not run there yet, and her copy hasn't been tested against Deepgram |
+| Her voice notes stay on her copy until the owner fetches them, go to Box only after a yes, and are never public | `tests/test_voice.py` | by hand, December 29, 2026: Deepgram transcribed a short synthetic English clip on the main Sprite, as both WebM and M4A, using a temporary catalog and saving nothing to Box. Anonymous requests for voice notes were refused. Amharic transcription and the full trip from Grandma's copy haven't been tested live |
 | Undo rewinds the whole computer | `test_rewind_restarts_and_reconnects` | `scripts/prove.sh` with an empty batch, passed December 28, 2026, in `demo/safety-proof.log`. `scripts/smoke.sh` with a photo in it, passed December 27, 2026 |
 | The date is really inside the file | `test_full_scan_for_the_owner` | `scripts/smoke.sh`, passed December 27, 2026 |
 | The clean-up never redraws a face | `tests/test_imaging.py` | not needed: each pixel changes only by its own old value |

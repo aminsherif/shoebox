@@ -1,0 +1,10 @@
+Shoebox, the connectors asked again, 2026-12-29T01:29:24Z
+Only reading: no Undo, no checkpoint, no copy made and no deploy
+        Grandma has no copy that answers, so only the main Sprite is asked. Whether her copy is refused was NOT tested
+The same request, through the connector gateway
+  ok    gemini: the main Sprite gets 200
+        no file was ever filed in Tigris, so this asks for one that isn't there: 404 is the bucket itself answering
+  ok    tigris: the main Sprite gets 404
+  ok    box: the main Sprite gets 200
+  ok    pinecone: the main Sprite gets 200
+Result: passed, for the main Sprite only

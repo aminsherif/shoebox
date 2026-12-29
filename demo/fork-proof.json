@@ -1,0 +1,1 @@
+{"at": "2026-12-29T04:16:37Z", "passed": true, "complete": true, "copy": "grandma-review", "copy_removed_afterwards": true, "gemini": {"main": 200, "copy": 403}, "box": {"main": 200, "copy": 403}, "pinecone": {"main": 200, "copy": 403}, "tigris": {"main": 404, "copy": 403}, "deepgram": {"main": 400, "main_reached_deepgram": true, "copy": 403}, "network": {"deny_all": true}}

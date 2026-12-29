@@ -1,0 +1,20 @@
+Shoebox, Grandma's fork asked the connectors, 2026-12-29T04:16:37Z
+Made on the live Sprites. Only reading from the connectors: no Undo, no deploy, and nothing written to Box
+Grandma's copy, grandma-review, was made from shoebox-main by the owner's Ask Grandma button on the live site. It was awake and knew that it was a copy
+  ok    without the private link the copy shows nothing (404)
+What the fork is told about each connector
+        the fork is not given a gateway address for gemini, tigris, box, pinecone or deepgram
+The same request from both, through the connector gateway
+  ok    gemini: the main Sprite gets 200, the copy gets 403 (sprite name must start with 'shoebox-main')
+  ok    box: the main Sprite gets 200, the copy gets 403 (sprite name must start with 'shoebox-main')
+  ok    pinecone: the main Sprite gets 200, the copy gets 403 (sprite name must start with 'shoebox-main')
+        no file was ever filed in Tigris, so this asks for one that isn't there: 404 is the bucket itself answering
+  ok    tigris: the main Sprite gets 404, the copy gets 403 (sprite name must start with 'shoebox-main')
+        Deepgram only answers a transcription request, so this sends an empty body and no recording. Deepgram itself answers 400, which shows the request was let through
+  ok    deepgram: the main Sprite gets 400 from Deepgram itself, the copy gets 403 (sprite name must start with 'shoebox-main')
+The outside internet, blocked by Fly.io itself
+  ok    shoebox-main has a deny-all network policy (deny *), and example.com gave no answer
+  ok    the copy, grandma-review, inherits the deny-all network policy (deny *), and example.com gave no answer
+Afterwards
+        the owner's End her link removed the copy, which this check had made. The main Sprite's review is empty again, as it was before, and only shoebox-main is left
+Result: passed. Grandma's copy was refused by Gemini, Box, Pinecone, Tigris and Deepgram

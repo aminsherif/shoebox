@@ -3,6 +3,7 @@ import datetime
 import functools
 import gzip
 import json
+import re
 from html import escape
 
 from . import config
@@ -45,10 +46,10 @@ def boxed(root):
     way = (f'<ol class="way"><li>{link("To date", "folder", "To date")}<span>New prints wait here</span></li><li class="wide"><div>' + "".join(link(d, "folder", f"<i>Finished/</i>{d}" if d == "1940s" else d) for d in sorted(by, key=lambda d: d != "1940s"))
            + f'</div><span>Dated copies, by decade</span></li><li>{link("Archive Index.md", "file", "Archive Index.md")}<span>Every original, and why it got its date</span></li></ol>')
     tab = lambda name, kind, n: f'<button type="button" class="{kind}" aria-pressed="{str(name == "1940s").lower()}"><span>{name}</span><span class="many">{n}</span></button>'
-    shots = "".join(f'<figure><img src="{escape(p["thumb"])}" alt="{escape(p["caption"])}" loading="lazy"><figcaption><b>Date taken: {p["when"]}</b><br>{escape(p["file"])}</figcaption></figure>' for p in by.get("1940s", []))
+    shots = "".join(f'<figure><img src="{escape(p["thumb"])}" alt="{escape(p["caption"])}" loading="lazy"><figcaption><b>Date taken: {p["when"]}</b><br>{re.sub('(?<=[_-])', '<wbr>', escape(p['file']))}</figcaption></figure>' for p in by.get("1940s", []))
     return way, ('<div class="box"><div class="tree" role="group" aria-label="Folders and files"><b class="step">1. New prints</b>' + tab("To date", "folder all", len(photos)) + '<b class="step">2. Finished, by decade</b>' + "".join(tab(d, "folder", len(l)) for d, l in by.items())
                  + '<b class="step">3. Files anyone can read</b>' + tab("Archive Index.md", "file", "") + tab("Needs Grandma.md", "file", "") + '</div><div class="pane stack" role="region" aria-label="What is in it"><p class="path">Shoebox / Public samples / Finished / 1940s</p>'
-                 '<p class="soft says"><span class="badge">Saved copy</span> This is Shoebox’s own copy of what it puts there.</p><p>A dated copy goes in the folder of its decade. The date is inside the photo file, where Windows and Google Photos look for it. They need one exact day to sort by, so a year alone is stored as 1 July.</p><div class="shots">' + shots + "</div></div></div>")
+                 '<p class="soft says"><span class="badge">Saved copy</span> This is Shoebox’s own copy of what it puts there.</p><div class="shots">' + shots + '</div><p class="soft">The date is inside each file. Photo apps need one exact day to sort by, so a year alone is stored as 1 July.</p></div></div>')
 
 
 ASKED = (("box", "Box", "the family archive"), ("gemini", "Gemini", "looks at the photo"), ("pinecone", "Pinecone", "finds photos that are alike"), ("tigris", "Tigris", "only when Box isn’t connected"))
@@ -116,12 +117,13 @@ def batch(root):
         g = i["guess"]; e = g["exact"]; step = (g.get("steps") or [None])[0]; title = "-".join("".join(c if c.isalnum() else " " for c in g["caption"]).split())[:32].strip("-")
         out.append({"raw": f"{i['id']}.jpg", "small": f"/demo/small/{i['id']}.jpg", "thumb": f"/demo/thumb/{i['id']}.jpg", "from": g["from"], "to": g["to"], "date": in_words(e, e if len(e) == 4 else None) if e else "", "file": e or "", "title": title, "step": step["did"] if step else "",
                     "why": f"The print says “{g['stamp_text']}”." if e else f"{g['clues'][0][0].upper()}{g['clues'][0][1:]}.", "question": g.get("question") or "", "ask": not e and g["to"] - g["from"] > WIDE, "known": int(i["date_from"][:4]), "source": in_words(i["date_from"], i.get("date_to"))})
-    waiting = "".join(f'<li class="waiting"><img src="{p["small"]}" alt=""><div><b>{escape(p["raw"])}</b><p class="soft">No date yet</p></div></li>' for p in out)
+    waiting = "".join(f'<li class="waiting"><img src="{p["small"]}" alt="" loading="lazy"><div><b>{escape(p["raw"])}</b><p class="soft">No date yet</p></div></li>' for p in out)
     return ('<div id="batch" data-stage="0"><ol class="stages" id="batch-stages" aria-label="The steps"><li aria-current="step">Waiting</li><li>Checkpoint</li><li>Dated</li><li>Approved</li><li>Rewound</li></ol>'
             '<div class="ask-bar"><button type="button" class="main" id="batch-go">Date the whole folder</button><p id="batch-say" role="status">Four prints wait in To date. None has a date.</p></div>'
-            '<div class="bench"><div class="bay"><h3>Practice Box</h3><div class="drawer all"><span>To date</span>' + "".join(f'<img src="{p["small"]}" alt="{escape(p["raw"])}">' for p in out) + '</div><p class="good" id="batch-stay">Untouched originals</p>'
+            f'<div id="batch-after" class="two even" hidden><div><h3>Went back, on the Sprite</h3><ul class="ticks"><li>The catalog, to the checkpoint</li><li>The {len(out)} dates, captions and corrections</li><li>All {len(out)} prints wait to be dated again</li></ul></div><div><h3>Still in Box, which doesn’t rewind</h3><ul class="ticks"><li>The {len(out)} originals, never changed</li><li>The {len(out)} dated copies, until the owner deletes them</li><li>A note in “Undo history” that lists those copies</li></ul></div><p class="row"><a class="btn main" href="#inside">Next: look in Box</a></p></div>'
+            '<div class="bench"><div class="bay"><h3>Practice Box</h3><div class="drawer all"><span>To date</span>' + "".join(f'<img src="{p["small"]}" alt="{escape(p["raw"])}" loading="lazy">' for p in out) + '</div><p class="good" id="batch-stay">Untouched originals</p>'
             '<p class="path">Finished, by decade</p><div id="batch-done"><p class="soft">No dated copies yet</p></div><details id="batch-index"><summary>Archive Index.md: empty</summary><p class="soft">It gets a line for each photo that is filed.</p></details></div>'
-            f'<div class="bay sprite"><h3>Shoebox, on its Sprite</h3><p class="saved">Checkpoint <span class="stamp" id="batch-clock">--:--:--</span> <span id="batch-count">0 dated, {len(out)} waiting</span></p><ul id="batch-rows">{waiting}</ul></div></div>'
+            f'<div class="bay sprite"><h3>Shoebox, on its Sprite</h3><p class="saved">Checkpoint <span class="stamp" id="batch-clock">--:--:--</span> <span id="batch-count">{len(out)} waiting, 0 drafted, 0 filed</span></p><ul id="batch-rows">{waiting}</ul></div></div>'
             '<script type="application/json" id="batch-data">' + json.dumps(out, ensure_ascii=False).replace("<", "\\u003c") + "</script></div>")
 
 
@@ -131,7 +133,7 @@ def rewound(root):
     p, log = records(root).get("safety-proof", ({}, "")); lines = [l[4:].strip() for l in log.split("\n") if l.startswith("  ok ") and any(w in l for w in TOLD)]
     real = (f'<p><span class="badge live">Recorded on the live Sprite</span> {when(p["at"])}</p><ul class="ticks">' + "".join(f"<li>{escape(l[0].upper() + l[1:])}.</li>" for l in lines) + "</ul>"
             '<p class="soft">The batch was empty. This tested the rewind itself, not dating a whole folder. A live folder batch hasn’t been recorded yet.</p>') if len(lines) == len(TOLD) and (p.get("undo") or {}).get("original_unchanged") else '<p class="soft">There is no saved result from the live Sprite right now.</p>'
-    return (f'<div class="also stack"><h3>What the live Sprite did</h3>{real}<details><summary>See the owner’s screen (a clip)</summary><figure class="clip"><video src="/static/undo.mp4" poster="/static/undo.webp" width="1000" height="640" controls muted playsinline preload="none" aria-label="An Undo. {UNDO_CAPTION}"></video><figcaption><b>{UNDO_CAPTION}</b></figcaption></figure></details></div>')
+    return (f'<div class="also stack"><h3>What the live Sprite did</h3>{real}<p>The real Undo takes the whole Sprite back for everyone, so only the owner can press it. The originals stay in Box.</p><details><summary>See the owner’s screen (a clip)</summary><figure class="clip"><video src="/static/undo.mp4" poster="/static/undo.webp" width="1000" height="640" controls muted playsinline preload="none" aria-label="An Undo. {UNDO_CAPTION}"></video><figcaption><b>{UNDO_CAPTION}</b></figcaption></figure></details></div>')
 
 
 @functools.lru_cache(4)

@@ -28,7 +28,7 @@
   <span class="more">{{box}}<span>{{here}}</span></span></div>
   <button type="button" id="stops-more" aria-label="Show the next steps">›</button>
   <button type="button" id="judge-off" aria-label="Hide the tour">Hide</button></div></nav>
-<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><button type="button" id="tour-back" disabled>Previous</button><button type="button" id="tour-next">Next</button></div><p id="tour-say" aria-live="polite"><b>Step 1 of 6.</b> Press “Run it live”, and watch Gemini find the clue that gives the year away.</p></div></div>
+<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><button type="button" id="tour-back" disabled>Back</button><button type="button" id="tour-next">Next</button></div><p id="tour-say" aria-live="polite"><b>Step 1 of 6.</b> <span class="tip">Press “Run it live”, and watch Gemini find the clue that gives the year away.</span></p></div></div>
 <header class="lid"><div class="wrap">
   <div class="hello"><div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">{{span}}</dd></div><div><dt>Photos</dt><dd id="many">{{many}}</dd></div></dl></div>
   <p class="pitch" id="pitch">When was this photo taken?</p>
@@ -51,14 +51,15 @@
   <section id="folder" hidden></section>
   <section id="undo" class="guest"><div class="table stack">
     <div class="top"><h2>Date a Box folder, then undo it</h2><span class="badge">Practice copy</span></div>
-    <p>This is the owner’s best trick, for you to try. The four photos are public and the answers are Gemini’s, saved earlier. It all happens in your browser: no AI runs, and nothing in the real Box changes. The real Undo takes the whole Sprite back for everyone, so only the owner can press it. Even then, the originals stay in Box.</p>
+    <p>Four public photos, with Gemini’s saved answers. It runs in your browser: no AI runs, and nothing in the real Box changes.</p>
     {{batch}}
     {{undo}}
   </div></section>
   <section id="inside" class="guest"><div class="table">
     <div class="top"><h2>Inside Box</h2></div>
-    <p>Plain folders anyone can read without Shoebox. This public shelf has the 12 samples only, never the family’s own files.</p><p><b>On 28 December 2026, Shoebox rebuilt its catalog from Box alone, with 0 AI calls.</b></p><p style="margin-bottom:18px">That was a test with the family’s 2 photos, both found again.</p>
+    <p style="margin-bottom:14px">Plain folders on a public shelf, with the 12 samples only.</p>
     <div id="inside-box">{{inside}}</div>
+    <p style="margin-top:18px"><b>On 28 December 2026, Shoebox rebuilt its catalog from Box alone, with 0 AI calls.</b></p><p>That was a test with the family’s 2 photos, both found again.</p>
   </div></section>
   <section id="ripple" class="guest"><div class="table">
     <h2>Fix one year in a file, and a photo gets a better date</h2>

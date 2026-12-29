@@ -3,6 +3,7 @@ export const $ = s => document.querySelector(s);
 export function h(tag, props = {}, ...kids) {
   const [name, ...cls] = tag.split('.'), e = document.createElement(name || 'div');
   if (cls.length) e.className = cls.join(' ');
+  if (props?.loading) e.loading = props.loading;            // before src, which starts the download at once
   for (const [k, v] of Object.entries(props || {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
@@ -11,6 +12,7 @@ export function h(tag, props = {}, ...kids) {
   }
   e.append(...kids.flat(9).filter(k => k != null && k !== false)); return e;
 }
+export const pieces = name => name.split(/(?<=[_-])/).flatMap(s => [s, h('wbr')]);      // a long file name breaks between its words
 export const fill = (e, ...kids) => { e.replaceChildren(...kids.flat(9).filter(k => k != null && k !== false)); return e; };
 let heard = Date.now();                                    // when the Sprite last answered
 export async function api(url, body, opt = {}) {
@@ -46,7 +48,7 @@ export async function busy(btn, work, words) {
   const old = [...btn.childNodes]; btn.disabled = true; btn.classList.add('busy'); if (words) btn.textContent = words;
   try { return await work(); } catch (e) { toast(e.message); } finally { btn.disabled = false; btn.classList.remove('busy'); if (words) btn.replaceChildren(...old); }
 }
-const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+export const MONTHS = 'January February March April May June July August September October November December'.split(' ');
 export function dateFields(v = {}) {                      // years, and a month and day when it is one year
   const [y, m, d] = (v.date_from || '').split('-');
   const from = h('input', { inputMode: 'numeric', maxLength: 4, value: y || '', autocomplete: 'off' }), to = h('input', { inputMode: 'numeric', maxLength: 4, value: (v.date_to || '').slice(0, 4), autocomplete: 'off' });

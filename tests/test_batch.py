@@ -6,11 +6,13 @@ import shutil
 import subprocess
 
 import pytest
+from conftest import fake_print, on_table
 from test_app import kit  # noqa: F401  (a fixture)
 from test_live import live  # noqa: F401  (a fixture)
 
 from shoebox import folder, shell
 from shoebox.config import ROOT
+from shoebox.imaging import to_jpeg
 
 
 def test_it_is_in_the_page_from_the_start(kit):  # noqa: F811
@@ -38,12 +40,15 @@ const { chromium } = require('playwright'); const base = process.argv[2];
     const go = p.locator('#batch-go'), rows = p.locator('#batch-rows li'), at = Date.now();
     const until = t => p.waitForFunction(t => { const b = document.querySelector('#batch-go'); return !b.disabled && b.textContent.startsWith(t); }, t);
     is('tour', /Step 2 of 6/.test(await p.innerText('#tour-say'))); await until('Date'); is('it started by itself', await p.getAttribute('#batch', 'data-stage') === '0'); await go.focus(); await p.keyboard.press('Enter'); await until('Approve'); const clock = await p.innerText('#batch-clock');
+    is('counted', /0 waiting, 4 drafted, 0 filed/.test(await p.innerText('#batch-count')));
     is('drafts', /1940/.test(await rows.nth(0).innerText()) && /May 1973/.test(await rows.nth(1).innerText()) && /Set aside for Grandma/.test(await rows.nth(3).innerText()) && /No dated copies/.test(await p.innerText('#batch-done')) && /^\d\d:\d\d:\d\d$/.test(clock)); is('focus', await go.evaluate(e => e === document.activeElement));
     await rows.nth(2).locator('button').click(); const year = rows.nth(2).locator('input'); for (const bad of ['1', '1700', '2999', '1950 to 1940']) { await year.fill(bad); await year.press('Enter'); is(bad, /Write a year/.test(await rows.nth(2).innerText())); }
     await year.fill('1951 to 1953'); await year.press('Enter'); is('corrected', /1951 to 1953[^]*You set this date/.test(await rows.nth(2).innerText())); await p.click('text=Play Grandma’s answer'); is('hers', /1940[^]*practice answer/.test(await rows.nth(3).innerText()));
-    await go.click(); await until('Undo'); const done = await p.innerText('#batch-done'); is('filed ' + done, /1940s[^]*1950s[^]*1970s/.test(done) && await p.locator('#batch-done img').count() === 4 && await p.locator('.drawer.all img').count() === 4 && /still here, unchanged/.test(await p.innerText('#batch-stay')));
+    await rows.nth(1).locator('button').click(); const typed = rows.nth(1).locator('input'); await typed.fill('12'); await go.click(); is('a wrong year was filed', await p.innerText('#batch-go') === 'Approve all 4' && await go.isEnabled() && await typed.evaluate(e => e === document.activeElement) && /Write a year/.test(await rows.nth(1).innerText()) && /Nothing was filed/.test(await p.innerText('#batch-say')));
+    await typed.fill('1968');                              // never pressed “Use it”
+    await go.click(); await until('Undo'); is('what was typed was lost', /1968/.test(await rows.nth(1).innerText()) && /0 waiting, 0 drafted, 4 filed/.test(await p.innerText('#batch-count'))); const done = await p.innerText('#batch-done'); is('filed ' + done, /1940s[^]*1950s[^]*1960s/.test(done) && await p.locator('#batch-done img').count() === 4 && await p.locator('.drawer.all img').count() === 4 && /still here, unchanged/.test(await p.innerText('#batch-stay')));
     await p.click('#batch-index summary'); is('index', await p.locator('#batch-index li').count() === 4 && /Needs Grandma.md lists the 1 /.test(await p.innerText('#batch-index')));
-    await go.click(); await until('Start'); is('rewound', await p.innerText('#batch-clock') === clock && /0 dated, 4 waiting/.test(await p.innerText('#batch-count')) && await rows.locator('text=No date yet').count() === 4 && await p.locator('#batch-done img').count() === 4 && /Box doesn’t rewind/.test(await p.innerText('#batch-say')));
+    await go.click(); await until('Start'); is('rewound', await p.innerText('#batch-clock') === clock && /4 waiting, 0 drafted, 0 filed/.test(await p.innerText('#batch-count')) && await rows.locator('text=No date yet').count() === 4 && await p.locator('#batch-done img').count() === 4 && /Undo history/.test(await p.innerText('#batch-after')) && /doesn’t rewind/.test(await p.innerText('#batch-after')) && await p.isVisible('#batch-after a[href="#inside"]'));
     await go.click(); await until('Date'); is('again', await p.locator('#batch-done img').count() === 0 && !/You set/.test(await p.innerText('#batch-rows'))); is('asked ' + asked, asked.length === 0); await p.close(); return Date.now() - at;
   };
   const [calm, full] = await Promise.all([walk('reduce'), walk('no-preference')]); is(`calm ${calm} full ${full}`, calm < full); await b.close();
@@ -54,3 +59,56 @@ const { chromium } = require('playwright'); const base = process.argv[2];
 def test_a_visitor_dates_corrects_files_and_undoes(live, tmp_path):  # noqa: F811
     if not shutil.which("node") or subprocess.run(["node", "-e", "require('playwright')"], cwd=tmp_path, capture_output=True).returncode: pytest.skip("needs Node and Playwright")
     f = tmp_path / "walk.js"; f.write_text(WALK); r = subprocess.run(["node", str(f), live[0].base], capture_output=True, text=True, timeout=100); assert r.returncode == 0, r.stderr
+
+
+ANSWER = r"""
+const { chromium } = require('playwright'); const base = process.argv[2];
+(async () => {
+  const b = await chromium.launch(), is = (what, ok) => { if (!ok) throw new Error(what); }, p = await b.newPage({ viewport: { width: 390, height: 844 } }), thumbs = []; let runs = 0; p.on('pageerror', e => { console.error(e); process.exit(1); });
+  p.on('request', r => { if (/demo\/thumb/.test(r.url())) thumbs.push(r.url()); if (/"live":true/.test(r.postData() || '')) runs++; });
+  const down = r => r.fulfill({ status: 502, body: 'x' }), scan = p.locator('#scan'), top = () => p.waitForFunction(() => { const r = document.querySelector('#scan .found')?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom < innerHeight; });
+  await p.goto(base); await p.waitForSelector('#box .print'); await p.waitForTimeout(600); is('photos far below were loaded: ' + thumbs.length, new Set(thumbs).size < 12);
+  await p.route('**/api/scan/sample/**', down); await p.click('#try'); await scan.locator('text=That sample didn’t open').waitFor(); await p.unroute('**/api/scan/sample/**');
+  await p.route('**/date', down); await scan.locator('button:text-is("Try again")').click(); await scan.locator('[role=alert]').waitFor(); await p.unroute('**/date'); await scan.locator('button:text-is("Try again")').click(); await top();
+  const said = await p.innerText('.result'); is(said, /Shoebox found\s+1940\s+The print says “GREETINGS.. 1940”/.test(said) && await p.locator('.result img.clue-up').count() === 1 && await p.locator('#scan .stamp').count() === 0); is('the instructions are still there', !await scan.locator('text=nothing is sent anywhere').isVisible() && await scan.locator('text=Where Gemini looked').isVisible());
+  await scan.locator('summary').filter({ hasText: 'Ask again' }).click(); await p.route('**/date', down); await scan.locator('button:text-is("Run it live")').click(); await scan.locator('text=Run it live again').waitFor(); await p.waitForTimeout(2500); is('a live run tried again by itself: ' + runs, runs === 1);
+  await p.unroute('**/date'); await scan.locator('text=Run it live again').click(); await scan.locator('.badge.live').waitFor(); await top(); is('one more click is one more run', runs === 2);
+  await p.goto(base + '/try/grandma'); const one = p.locator('article.ask').first(); await one.waitFor(); const at = async s => (await one.locator(s).first().boundingBox()).y; is('the photo is too far down', await at('img') < 500 && await at('h2') < await at('.fields') && await at('.fields') < await at('.record'));
+  is('extra fields are open', !await one.locator('text=Anything else you remember').isVisible() && !await p.locator('#safety table').isVisible()); await one.locator('input').first().fill('1966'); await one.locator('button.main').click(); await one.locator('text=Nothing changes until the owner accepts it.').waitFor();
+  await b.close();
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+
+
+OWNER = r"""
+const { chromium } = require('playwright'); const base = process.argv[2];
+(async () => {
+  const b = await chromium.launch(), is = (what, ok) => { if (!ok) throw new Error(what); }, c = await b.newContext(), p = await c.newPage(); p.on('pageerror', e => { console.error(e); process.exit(1); });
+  await c.request.post(base + '/api/login', { data: { passcode: 'shoebox' }, headers: { 'X-Shoebox': '1' } }); await p.goto(base); const f = p.locator('#folder'), rows = f.locator('.fix'), yes = f.locator('button:has-text("Accept all")');
+  await f.locator('input[type=checkbox]').check(); await f.locator('button:text-is("Date the whole folder")').click(); await yes.waitFor(); const edit = n => rows.nth(n).locator('text=Change the date').click(), year = n => rows.nth(n).locator('.fields input');
+  await edit(0); await year(0).nth(0).fill('1981'); await year(0).nth(1).fill(''); await edit(1); await year(1).nth(0).fill('1982'); await year(1).nth(1).fill(''); await rows.nth(1).locator('text=Use this date').click(); await f.locator('text=You set this date').waitFor();
+  is('the other editor was lost', await f.locator('.fix.open').count() === 1 && await f.locator('.fix.open input').first().inputValue() === '1981');
+  await f.locator('.fix.open input').first().fill('19'); await yes.click(); await f.locator('text=Nothing was filed.').waitFor(); is('it filed anyway', await yes.isVisible());
+  await f.locator('.fix.open input').first().fill('1981'); await yes.click(); await f.locator('text=Dated and saved (2)').waitFor(); await b.close();
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+
+
+def walk(tmp_path, js, base):
+    if not shutil.which("node") or subprocess.run(["node", "-e", "require('playwright')"], cwd=tmp_path, capture_output=True).returncode: pytest.skip("needs Node and Playwright")
+    f = tmp_path / "walk.js"; f.write_text(js); r = subprocess.run(["node", str(f), base], capture_output=True, text=True, timeout=100); assert r.returncode == 0, r.stderr
+
+
+def test_the_answer_comes_first_and_a_failure_has_a_button(live, tmp_path): walk(tmp_path, ANSWER, live[0].base)  # noqa: F811
+
+
+@pytest.mark.parametrize("live", [{"SHOEBOX_LOCAL_ARCHIVE": "box"}], indirect=True)
+def test_the_owner_never_loses_a_date_typed_in_the_list(live, tmp_path):  # noqa: F811
+    b, _ = live; b.go("/api/to-date", {}); d = tmp_path / "data-box/Shoebox/To date"; d.mkdir(parents=True, exist_ok=True)
+    for n in (1, 2): (d / f"{n}.jpg").write_bytes(to_jpeg(on_table(fake_print(seed=n))[0]))
+    walk(tmp_path, OWNER, b.base); assert {p["date_from"] for p in b.go("/api/state")["family"]} == {"1981", "1982"}
+
+
+def test_the_tour_step_on_grandmas_page_is_the_same_as_in_the_strip(kit):  # noqa: F811
+    strip = kit.guest.get("/").text.split('<nav class="judge"')[1].split("</nav>")[0]; n = re.search(r"#proof\".*?>(\d)\. ", strip)[1]; page = kit.guest.get("/try/grandma").text
+    assert f"Step {n} of {strip.count('data-say=')}" in page and page.index('id="photos"') < page.index('id="safety"') and "What her copy can" in page

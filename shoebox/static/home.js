@@ -1,5 +1,5 @@
 // What a visitor can try without signing in: the tour, Inside Box and the sample timeline. None of it touches the owner's files.
-import { $, h, fill, api, busy, patiently } from './common.js';
+import { $, h, fill, pieces, api, busy, patiently } from './common.js';
 
 // ---- the 60-second tour ------------------------------------------------------------------------------------------
 
@@ -10,7 +10,7 @@ function tour(to) {                                         // it only says wher
   if (to) { stop = to; started = true; try { sessionStorage.setItem(KEPT, to); } catch { } }
   const all = stops(), at = Math.max(0, all.findIndex(a => a.hash === stop)), text = all[at].textContent.replace(/^\d+\. /, '');
   all.forEach((a, n) => n === at && started ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')); if (to) $('#stops').scrollTo({ left: all[at].offsetLeft - 14 });
-  $('#tour').classList.toggle('on', started); fill($('#tour-say'), h('b', {}, `Step ${at + 1} of ${all.length}${started ? `, ${text[0].toLowerCase() + text.slice(1)}` : ''}.`), ` ${all[at].dataset.say}`);
+  $('#tour').classList.toggle('on', started); fill($('#tour-say'), h('b', {}, `Step ${at + 1} of ${all.length}${started ? `, ${text[0].toLowerCase() + text.slice(1)}` : ''}.`), ` `, h('span.tip', {}, all[at].dataset.say));
   $('#tour-back').disabled = at === 0; $('#tour-next').disabled = at === all.length - 1; document.documentElement.style.setProperty('--tour', started ? `${$('#tour').offsetHeight}px` : '0px');
 }
 const move = by => { const all = stops(); all[all.findIndex(a => a.hash === stop) + by]?.click(); };
@@ -34,13 +34,13 @@ function inside(s, how) {                                   // how: where the as
   const el = $('#inside-box'), by = {}; for (const p of s.photos) (by[p.decade] ??= []).push(p);
   const unsure = s.photos.filter(p => p.range), pane = h('div.pane.stack', { role: 'region', ariaLabel: 'What is in it', tabIndex: -1 }), home = 'Shoebox / Public samples';
   const badge = live => h('span', { className: live ? 'badge live' : 'badge' }, live ? 'Live from Box' : 'Saved copy');
-  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}. The SHA-1 fingerprints match Shoebox’s own copies, which are shown here.` : how ? ['This is Shoebox’s own copy of what it puts there. ', TRYING[how]()] : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
+  const says = (live, what) => h('p.soft.says', {}, badge(live), ' ', live ? `Box listed ${what} at ${clock(s.read_at)}, and the fingerprints match. The pictures come from Shoebox’s own copies.` : how ? ['This is Shoebox’s own copy of what it puts there. ', TRYING[how]()] : `This is Shoebox’s own copy of what it puts there. ${s.read_at ? `Box didn’t confirm all of it when last asked. It last answered at ${clock(s.read_at)}.` : 'Box hasn’t confirmed it yet.'}`);
   const prints = (l, name) => h('div.shots', {}, l.map(p => h('figure', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('figcaption', {}, name(p)))));
   const views = [
-    ['To date', '', s.live.to_date, `${home}`, 'the 12 prints', () => [h('p', {}, 'New prints start here, with no date. A family drops theirs in Shoebox / To date. The samples wait on this public shelf instead. The originals are never changed.'), prints(s.photos, p => p.raw)]],
-    ...Object.keys(by).sort().map(d => [d, d, s.live.finished, `${home} / Finished / ${d}`, 'this folder', () => [h('p', {}, 'A dated copy goes in the folder of its decade. The date is inside the photo file, where Windows and Google Photos look for it. They need one exact day to sort by, so a year alone is stored as 1 July.'), prints(by[d], p => [h('b', {}, `Date taken: ${p.when}`), h('br'), p.file])]]),
-    ['Archive Index.md', 'md', s.live.index, `${home} / Archive Index.md`, 'this file', () => [h('p', {}, 'The family’s ledger. Each line says: this original became this dated copy, and here is why. The ID and the fingerprint at the end prove which files are meant, so a new Shoebox can rebuild its catalog from Box, with no AI.'),
-      h('div.sheet.index', { tabIndex: 0, role: 'region', ariaLabel: 'Archive Index.md' }, h('table', {}, h('thead', {}, h('tr', {}, ['Untouched original', 'Dated copy', 'Date', 'Why', 'Box file ID', 'Fingerprint (SHA-1)'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, s.photos.map(p => h('tr', {}, h('th', { scope: 'row' }, p.raw), [['Dated copy', p.file], ['Date', p.when], ['Why', p.why], ['Box file ID', h('span.id', {}, p.raw_id || 'given by Box')], ['Fingerprint', h('span.id', { title: p.sha1 }, p.sha1.slice(0, 10) + '…')]].map(([k, v]) => h('td', { 'data-label': k }, h('span', {}, v))))))))]],
+    ['To date', '', s.live.to_date, `${home}`, 'the 12 prints', () => [h('p', {}, 'New prints wait here, with no date. The originals are never changed.'), prints(s.photos, p => pieces(p.raw))]],
+    ...Object.keys(by).sort().map(d => [d, d, s.live.finished, `${home} / Finished / ${d}`, 'this folder', () => [prints(by[d], p => [h('b', {}, `Date taken: ${p.when}`), h('br'), pieces(p.file)]), h('p.soft', {}, 'The date is inside each file. Photo apps need one exact day to sort by, so a year alone is stored as 1 July.')]]),
+    ['Archive Index.md', 'md', s.live.index, `${home} / Archive Index.md`, 'this file', () => [h('p', {}, 'Each line says which original became which dated copy, and why. That is enough to rebuild the catalog, with no AI.'),
+      h('div.sheet.index', { tabIndex: 0, role: 'region', ariaLabel: 'Archive Index.md' }, h('table', {}, h('thead', {}, h('tr', {}, ['Untouched original', 'Dated copy', 'Date', 'Why', 'Box file ID', 'Fingerprint (SHA-1)'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, s.photos.map(p => h('tr', {}, h('th', { scope: 'row' }, pieces(p.raw)), [['Dated copy', pieces(p.file)], ['Date', p.when], ['Why', p.why], ['Box file ID', h('span.id', {}, p.raw_id || 'given by Box')], ['Fingerprint', h('span.id', { title: p.sha1 }, p.sha1.slice(0, 10) + '…')]].map(([k, v]) => h('td', { 'data-label': k }, h('span', {}, v))))))))]],
     ['Needs Grandma.md', 'md', s.live.grandma, `${home} / Needs Grandma.md`, 'this file', () => [h('p', {}, `Of these samples, ${unsure.length} have only a range of years. Each comes with what Gemini saw and a question for a relative.`),
       unsure.map(p => h('article.ripple', {}, h('img', { src: p.thumb, alt: p.caption, loading: 'lazy' }), h('div.stack', { style: 'gap:4px' }, h('b', {}, p.when[0].toUpperCase() + p.when.slice(1)), h('p', {}, h('b', {}, 'Question: '), p.question), h('p.soft', {}, `What was enlarged: ${p.looked.join('; ') || 'nothing'}`), h('p.soft', {}, `Clues: ${p.clues.join('; ')}`))))]],
   ];

@@ -195,3 +195,22 @@ await b.close(); })().catch(e => { console.error(e.message); process.exit(1); })
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node and Playwright")
 def test_the_practice_in_a_browser(live, tmp_path):  # noqa: F811
     f = tmp_path / "learn.js"; f.write_text(WALK); r = subprocess.run(["node", str(f), live[0].base], capture_output=True, text=True, timeout=90); assert r.returncode == 0, r.stderr
+
+
+def test_years_deepgram_writes_as_words_are_read():
+    cases = {
+        "This photo was taken in the summer of nineteen forty outside our house in the garden.": (1940, 1940),
+        "It was nineteen thirty-five.": (1935, 1935),
+        "nineteen oh five": (1905, 1905),
+        "nineteen hundred": (1900, 1900),
+        "eighteen ninety-six": (1896, 1896),
+        "around twenty twenty": (2018, 2022),
+        "two thousand and five": (2005, 2005),
+        "in the nineteen thirties": (1930, 1939),
+        "between nineteen forty and nineteen forty two": (1940, 1942),
+        "It wasn't nineteen fifty, it was nineteen sixty two": (1962, 1962),
+        "before nineteen forty": None,
+        "I was born in nineteen thirty five": None,
+        "There were nineteen people.": None,
+    }
+    for said, want in cases.items(): assert rules.spoken(said) == want, said

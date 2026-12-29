@@ -46,10 +46,51 @@ NOT_THIS = re.compile(rf"(?:\bnot|n't|\bnever|\bborn|\bmarried|\bdied)\b(?:\s+[a
 UNCLEAR = re.compile(rf"\b(?:before|after|until|till|since|by)\s+(?:[a-z]+\s+){{0,2}}{YEAR}")
 
 
+UNITS = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), 1)}
+TEENS = {w: i for i, w in enumerate("ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 10)}
+TENS = {w: i * 10 for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+DECADES = {w: i * 10 for i, w in enumerate("twenties thirties forties fifties sixties seventies eighties nineties".split(), 2)}
+SEP = r"[\s-]+"
+
+
+def _one(d): return "(?:" + "|".join(sorted(d, key=len, reverse=True)) + ")"
+
+
+SPOKEN_YEAR = re.compile(
+    rf"\b(?P<century>eighteen|nineteen|twenty){SEP}(?:"
+    rf"(?P<decade>{_one(DECADES)})|"
+    rf"(?P<tens>{_one(TENS)})(?:{SEP}(?P<unit>{_one(UNITS)}))?|"
+    rf"(?P<teen>{_one(TEENS)})|"
+    rf"(?:oh|o|zero){SEP}(?P<early>{_one(UNITS)})|"
+    rf"(?P<hundred>hundred)(?:{SEP}(?:and{SEP})?(?P<after>{_one(TEENS)}|{_one(TENS)}(?:{SEP}{_one(UNITS)})?|{_one(UNITS)}))?"
+    rf")\b"
+)
+NEW_YEAR = re.compile(rf"\btwo{SEP}thousand(?:{SEP}(?:and{SEP})?(?:(?P<tens>{_one(TENS)})(?:{SEP}(?P<unit>{_one(UNITS)}))?|(?P<teen>{_one(TEENS)})|(?P<single>{_one(UNITS)})))?\b")
+
+
+def digits(t):
+    """Deepgram may write a year out: "nineteen forty". Turn years said in English words into digits."""
+    def old(m):
+        c = {"eighteen": 18, "nineteen": 19, "twenty": 20}[m["century"]]
+        if m["decade"]: return f"{c * 100 + DECADES[m['decade']]}s"
+        if m["tens"]: n = TENS[m["tens"]] + UNITS.get(m["unit"], 0)
+        elif m["teen"]: n = TEENS[m["teen"]]
+        elif m["early"]: n = UNITS[m["early"]]
+        else:
+            n = sum(UNITS.get(w, TEENS.get(w, TENS.get(w, 0))) for w in re.split(SEP, m["after"] or "") if w)
+        return str(c * 100 + n)
+
+    def new(m):
+        n = TENS.get(m["tens"], 0) + UNITS.get(m["unit"], 0) + TEENS.get(m["teen"], 0) + UNITS.get(m["single"], 0)
+        return str(2000 + n)
+
+    return NEW_YEAR.sub(new, SPOKEN_YEAR.sub(old, t))
+
+
 def spoken(text):
     """The years somebody gives in a sentence, as (from, to), or None unless there is exactly one clear answer. "It was 1935", "between 1930 and
     1934" and "the 1930s" are clear. "Before 1940", "not 1940" and two different years are not. No AI is asked, and a person confirms it."""
-    t = NOT_THIS.sub(" ", str(text or "").casefold().replace("’", "'"))
+    t = NOT_THIS.sub(" ", digits(str(text or "").casefold().replace("’", "'")))
     if UNCLEAR.search(t): return None
     years = {int(y) for y in re.findall(rf"\b{YEAR}\b", t)}; tens = {int(y) for y in re.findall(rf"\b{YEAR}'?s\b", t)}; last = datetime.date.today().year
     m = re.search(rf"\b{YEAR}\s*(?:-|–|to|and|or)\s*{YEAR}\b", t)

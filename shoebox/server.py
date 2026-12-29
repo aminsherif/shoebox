@@ -82,7 +82,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
             if host.endswith(".sprites.app") and first.startswith(n + "-"): return n
         return request.headers.get("x-sprite-name", "")
 
-    COPY_MAY = ("/r/", "/static/", "/api/health", "/api/review/photos", "/api/review/fix", "/api/review/export", "/api/review/voice/", "/photo/")
+    COPY_MAY = ("/r/", "/static/", "/favicon.ico", "/api/health", "/api/review/photos", "/api/review/fix", "/api/review/export", "/api/review/voice/", "/photo/")
 
     def from_web():
         """Whether this came in on the internal port, which only the front door's Sprite may reach. It goes by the port the server
@@ -99,7 +99,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
         else:
             if sprite_name() in (cfg.main_name, cfg.fallback_name): machine.current = sprite_name()
             if undo.retired.exists() and g.web: raise Refused("Shoebox moved to another computer.", 503)
-            if undo.retired.exists() and not request.path.startswith(("/api/undo/status", "/api/health", "/static/")):
+            if undo.retired.exists() and not request.path.startswith(("/api/undo/status", "/api/health", "/static/", "/favicon.ico")):
                 return redirect(json.loads(undo.retired.read_text())["url"] + (request.full_path if request.method == "GET" else "/"), 307)
         if request.method != "GET" and request.headers.get("X-Shoebox") != "1": raise Refused("That request didn't come from the Shoebox page.", 403)
         if g.copy: return

@@ -34,6 +34,15 @@ def test_everything_else_waits_and_a_crowd_is_asked_to_come_back(door):
     door.open(lambda env, go: (go("200 OK", []), [env["PATH_INFO"].encode()])[1]); [t.join(5) for t in ts]; assert [o[2] for o in out] == [b"/api/state"] * start.WAITING and ask(door, "/")[2] == b"/"      # from now on only the program answers
 
 
+def test_every_page_has_the_icon(door, tmp_path):
+    from test_app import Kit
+    want = (config.HERE / "static/favicon.svg").read_bytes(); assert want.startswith(b"<svg") and len(want) < 1000
+    for n in ("index", "review", "try"): assert (config.HERE / f"static/{n}.html").read_text().count('<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">') == 1
+    for path in ("/favicon.ico", "/static/favicon.svg"):
+        s, h, b = ask(door, path); assert s == 200 and h["Content-Type"] == "image/svg+xml" and b == want
+        r = Kit(tmp_path).app.test_client().get(path); assert r.status_code == 200 and r.mimetype == "image/svg+xml" and r.data == want and "Set-Cookie" not in r.headers
+
+
 def test_the_early_page_never_answers_for_a_copy_or_anything_private(door):
     early = lambda path, method="GET", port="8080": door.early({"REQUEST_METHOD": method, "PATH_INFO": path, "SERVER_PORT": port})
     for path in ("/static/../config.py", "/static/fonts/../../config.py", "/demo/thumb/../photos.jpg", "/demo/photo/x.jpg", "/photo/0123456789abcdef/view.jpg", "/api/state", "/r/abc", "/static/review.html", "/static/none.js"): assert early(path) is None, path

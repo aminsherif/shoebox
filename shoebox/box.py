@@ -30,6 +30,11 @@ def created(taken):
     return taken[:10].replace(":", "-") + "T" + taken[11:19] + "Z"
 
 
+def passing(e) -> bool:
+    """As in gateway.py, and any other 5xx too: Box is only read again, so asking once more does no harm. Never a refusal (4xx)."""
+    return gateway.passing(e) or isinstance(e, ServiceError) and e.status >= 500
+
+
 def safe_name(name: str) -> str:
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", name).strip(" .")[:180] or "photo"
 

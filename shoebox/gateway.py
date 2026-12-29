@@ -14,8 +14,9 @@ class ServiceError(Exception):
 
 
 def passing(e) -> bool:
-    """A failure that goes away by itself: no connection, or a 502, 503 or 504. A refusal (401, 403), a missing thing (404) or an odd answer isn't one."""
-    return isinstance(e, ServiceError) and e.status in (None, 502, 503, 504)
+    """A failure that goes away by itself: no connection, a 502, 503 or 504, or the gateway's own 5xx while it can't reach the sign-in
+    service yet, as in the first minute after a deploy. A refusal (401, 403), a missing thing (404) or an odd answer isn't one."""
+    return isinstance(e, ServiceError) and (e.status in (None, 502, 503, 504) or e.status >= 500 and b"oauth_unreachable" in (e.body or b""))
 
 
 def quiet() -> bool: return QUIET

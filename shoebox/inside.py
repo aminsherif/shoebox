@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import gateway, metadata, papers
 from .archive import told
-from .box import FINISHED, SAMPLES, sha1
+from .box import FINISHED, SAMPLES, passing, sha1
 from .db import now
 from .papers import GRANDMA, INDEX, ODD
 
@@ -69,7 +69,7 @@ class Inside:
         return {"to_date": n == all_, "finished": m == all_, "index": n == m == all_ and ours(top, INDEX, sha1(self.index(ids).encode())), "grandma": ours(top, GRANDMA, sha1(self.grandma().encode())), "ids": ids}
 
     def show(self):
-        """For the page. Box is asked at most once in ten minutes, by one visitor, and nobody else waits. A failure that passes, like a 502
+        """For the page. Box is asked at most once in ten minutes, by one visitor, and nobody else waits. A failure that passes, like a 5xx
         after a deploy, isn't kept that long: `retry` tells the open page that it may ask again. The waiting is done there, never here."""
         kept = self.db.get("inside") or {}
         if not 0 <= time.time() - kept.get("tried", 0) < (SOON if kept.get("soon") else EVERY) and self.lock.acquire(blocking=False):
@@ -78,7 +78,7 @@ class Inside:
                 try:
                     if self.shelf.current() == "box": kept.update(ok=True, read_at=now(), found=self.look())
                     else: kept["soon"] = gateway.quiet()
-                except ODD as e: print("inside:", e, flush=True); kept["soon"] = gateway.passing(e)
+                except ODD as e: print("inside:", e, flush=True); kept["soon"] = passing(e)
                 self.db.set("inside", kept)
             finally: self.lock.release()
         return {**self.view(kept.get("found") if kept.get("ok") else None, kept.get("read_at")), "reading": self.lock.locked(), "retry": bool(kept.get("soon"))}      # reading: ask again in a moment

@@ -13,7 +13,7 @@ SAFE = {"Content-Security-Policy": "default-src 'self'; img-src 'self' blob: dat
         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
 STRIP = '<a href="{}" target="_blank" rel="noopener noreferrer">The real Box folder ↗</a>'      # config.py has checked the address
 BUTTON = '<a class="btn" href="{}" target="_blank" rel="noopener noreferrer">View the real Box folder ↗</a>'
-KINDS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+KINDS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
 
 
 def here(cfg):
@@ -165,7 +165,7 @@ def _packed(path, _): b = path.read_bytes(); return b, gzip.compress(b, 9, mtime
 
 
 def text(name, accept):
-    """A script or a style sheet as (headers, bytes), packed if the browser takes that. None for any other file."""
+    """A script, a style sheet or the icon as (headers, bytes), packed if the browser takes that. None for any other file."""
     path = config.HERE / "static" / name; kind = KINDS.get(path.suffix)
     if not kind or "/" in name or not path.is_file(): return None
     plain, packed = _packed(path, path.stat().st_mtime_ns); zipped = "gzip" in accept

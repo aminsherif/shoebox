@@ -124,6 +124,13 @@ def gemini(monkeypatch):
     return f, dating.GatewayGemini("gemini-3.5-flash-lite")
 
 
+def test_the_gateways_own_words_reach_us(monkeypatch):
+    """What it says in a 500 is kept whole, so that a sign-in service out of reach is told apart from a real refusal."""
+    f = Fake(); f.reply = lambda m, p, b: (500, {"detail": "x" * 400, "error": "oauth_unreachable"}); monkeypatch.setattr(gateway, "find", lambda p: f.url)
+    with pytest.raises(gateway.ServiceError) as e: box.GatewayBox().files(["Public samples"])
+    assert e.value.status == 500 and gateway.passing(e.value) and len(f.seen) == 1
+
+
 def test_gemini(gemini):
     f, g = gemini; f.queue = [(503, {}), answer(stamp_text="'84 8 14", stamp_date="1984-08-14")]
     a = g.ask(b"front", b"back", {"names": ["Almaz"], "corrections": []})

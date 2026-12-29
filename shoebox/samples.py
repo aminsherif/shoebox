@@ -11,7 +11,7 @@ import time
 
 from . import config, gateway
 from . import shelf as sh
-from .box import SAMPLES, sha1
+from .box import SAMPLES, passing, sha1
 from .db import now
 from .papers import ODD
 
@@ -42,7 +42,7 @@ class Samples:
                 want = expected(self.demo); there = self.shelf.box.files([SAMPLES], timeout=10)
                 kept.update(ok=True, read_at=now(), ids=[want[f["name"]][0] for f in there if f["name"] in want and f["sha1"] == want[f["name"]][1]])
             else: kept["soon"] = gateway.quiet()
-        except ODD as e: print("samples:", e, flush=True); kept["soon"] = gateway.passing(e)
+        except ODD as e: print("samples:", e, flush=True); kept["soon"] = passing(e)
         self.db.set("samples", kept); return kept
 
 

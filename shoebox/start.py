@@ -40,6 +40,7 @@ class Door:
         if env["REQUEST_METHOD"] != "GET" or (cfg.data / "review.json").exists() or (cfg.data / "retired.json").exists(): return None
         if cfg.role == "vault" and env.get("SERVER_PORT") == str(cfg.vault_port): return None
         if path == "/": return shell.front(cfg, cfg.base_url if cfg.role == "web" and cfg.base_url else cfg.public_url(cfg.web_name if cfg.role == "web" else cfg.main_name), shell.here(cfg), env.get("HTTP_ACCEPT_ENCODING", ""))
+        if path == "/favicon.ico": path = "/static/favicon.svg"
         if path.startswith("/static/") and (got := shell.text(path[8:], env.get("HTTP_ACCEPT_ENCODING", ""))): return got
         if m := HERO.fullmatch(path): return {"Content-Type": "image/webp", "Cache-Control": "public, max-age=300"}, (config.HERE / "static" / m[1]).read_bytes()
         for want, root, kind in ((PICTURE, cfg.demo, "image/jpeg"), (FONT, config.HERE / "static", "font/woff2")):

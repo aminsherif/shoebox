@@ -224,6 +224,10 @@ def test_the_pages(her, kit):  # noqa: F811
     assert similar and "voice" not in (kit.cfg.demo.parent / "shoebox/similar.py").read_text().lower() + (kit.cfg.demo.parent / "shoebox/inside.py").read_text().lower()
 
 
+def test_her_copy_has_the_icon_too(her):
+    r = her.c.get("/favicon.ico"); assert r.status_code == 200 and r.mimetype == "image/svg+xml" and r.data.startswith(b"<svg") and her.c.get("/favicon.png").status_code == 404
+
+
 WALK = r"""
 const { chromium } = require('playwright'); const [base, id, shots] = process.argv.slice(2);
 (async () => {

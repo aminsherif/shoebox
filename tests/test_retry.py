@@ -11,27 +11,47 @@ from test_inside import fill as fill_box
 from test_live import live  # noqa: F401
 from test_similar import cone, fill  # noqa: F401
 
-from shoebox import gateway, shell
+from shoebox import box, gateway, inside, samples, shell
+from shoebox.box import GatewayBox
 from shoebox.config import ROOT
 from shoebox.gateway import ServiceError
 from shoebox.ripple import Ripple
 
 
+WAKING = b'{"error":"oauth_unreachable","message":"could not reach the sign-in service"}'
+
+
 def test_only_failures_that_pass_are_asked_again():
-    assert all(gateway.passing(ServiceError("x", s)) for s in (None, 502, 503, 504)) and not any(gateway.passing(e) for e in (ServiceError("x", 400), ServiceError("x", 401), ServiceError("x", 403), ServiceError("x", 404), ServiceError("x", 429), ServiceError("x", 500), ValueError("x")))
+    assert all(gateway.passing(ServiceError("x", s)) for s in (None, 502, 503, 504)) and not any(gateway.passing(e) for e in (ServiceError("x", 400), ServiceError("x", 401), ServiceError("x", 403), ServiceError("x", 404), ServiceError("x", 429), ServiceError("x", 500), ServiceError("x", 403, b'{"error":"oauth_unreachable"}'), ValueError("x")))
+    assert gateway.passing(ServiceError("x", 500, WAKING)) and all(box.passing(ServiceError("x", s)) for s in (None, 500, 502, 599)) and not any(box.passing(e) for e in (ServiceError("x", 401), ServiceError("x", 403, WAKING), ServiceError("x", 404), ServiceError("x", 429), ValueError("x")))
     js = (ROOT / "shoebox/static/common.js").read_text(); waits = json.loads(re.search(r"WAITS = (\[[^]]+\])", js)[1]); assert 40 <= sum(waits) <= 60 and "[0, 502, 503, 504]" in js
     code = "".join((ROOT / f"shoebox/static/{n}.js").read_text() for n in ("app", "home")); assert code.count("setInterval") == 1      # the clock of a rewind
     asked = re.findall(r"patiently\((.{0,90})", code); assert len(asked) == 5 and not any(w in " ".join(asked) for w in ("/date", "undo", "upload", "scan"))
 
 
-def test_a_first_failure_of_box_is_forgotten_in_seconds(kit, clock):  # noqa: F811
+@pytest.mark.parametrize("code, said", [(502, b""), (500, WAKING), (500, b"")])
+def test_a_first_failure_of_box_is_forgotten_in_seconds(kit, clock, code, said):  # noqa: F811
     fill_box(kit); clock["now"] += 601; files, asked = kit.box.files, []
-    def down(*a, **k): asked.append(1); raise ServiceError("x", 502)
+    def down(*a, **k): asked.append(1); raise ServiceError("x", code, said)
     kit.box.files = down
     for path in ("/api/inside", "/api/samples"): r = kit.guest.get(path).json; assert r["retry"] is True
     assert not any(kit.guest.get("/api/inside").json["live"].values()); n = len(asked); kit.box.files = lambda *a, **k: asked.append(1) or files(*a, **k)
     assert kit.guest.get("/api/inside").json["retry"] and len(asked) == n; clock["now"] += 4                # within three seconds nobody asks Box twice
     r = kit.guest.get("/api/inside").json; assert all(r["live"].values()) and r["retry"] is False; s = kit.guest.get("/api/samples").json; assert s["badge"] == "Live Box" and s["retry"] is False
+
+
+def test_the_gateway_can_be_down_for_a_minute_after_a_deploy(kit, clock, monkeypatch):  # noqa: F811
+    """The real client, against a gateway that answers 500 oauth_unreachable for 60 seconds, and then works."""
+    fill_box(kit); clock["now"] += 601; began, good, up = clock["now"], kit.box.files, GatewayBox()
+    def ask(*a, **k):
+        if clock["now"] - began < 60: raise ServiceError("HTTP 500", 500, WAKING)
+        raise AssertionError("only files() is used once it is up")
+    monkeypatch.setattr(gateway, "find", lambda p: "http://sprite.internal/v1/gateway/box/c1" if p == "box" else None); monkeypatch.setattr(gateway, "request", ask)
+    kit.box.files = lambda *a, **k: up.files(*a, **k) if clock["now"] - began < 60 else good(*a, **k)
+    while clock["now"] - began < 60:
+        for path in ("/api/inside", "/api/samples"): assert kit.guest.get(path).json["retry"] is True
+        clock["now"] += 10
+    assert all(kit.guest.get("/api/inside").json["live"].values()) and kit.guest.get("/api/samples").json["badge"] == "Live Box"; assert inside.SOON <= 30 and samples.SOON <= 30
 
 
 @pytest.mark.parametrize("code", [401, 403, 404])

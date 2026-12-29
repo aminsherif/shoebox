@@ -59,6 +59,9 @@ def public(app, cfg, site, here, demo=None):
         if not (got := shell.text(name, request.headers.get("Accept-Encoding", ""))): return send_from_directory(config.HERE / "static", name, max_age=300)
         r = Response(got[1], headers=got[0]); r.add_etag(); return r.make_conditional(request)
 
+    @app.get("/favicon.ico")
+    def icon(): return static_file("favicon.svg")      # browsers ask for this by themselves on a page that names no icon, like a log
+
     @app.get("/demo/<kind>/<id>.jpg")
     def demo_file(kind, id):
         if kind not in ("thumb", "photo", "table", "small"): raise Refused("No such picture.", 404)

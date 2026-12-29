@@ -20,7 +20,7 @@
 <nav class="judge" aria-label="60-second tour"><div class="wrap">
   <div class="stops" id="stops"><b>60-second tour</b>
   <a href="#live" data-say="Press “Run it live”, and watch Gemini find the clue that gives the year away.">1. Date a photo live</a>
-  <a href="#undo" data-say="Date a whole Box folder, approve it, then take it all back. It’s a practice copy, so press anything.">2. Try a Box batch</a>
+  <a href="#undo" data-say="It’s a practice in your browser: nothing changes on the Sprite or in Box. Date a folder, approve it, then undo it.">2. Practice a Box batch</a>
   <a href="#inside" data-say="Open a folder or a file. The photos live in plain Box folders, so nothing is locked inside Shoebox.">3. Look in Box</a>
   <a href="#ripple" data-say="Press “Fix the wrong year”, then approve it. Fixed rules date the photos again, with no AI.">4. Fix a family year</a>
   <a href="#proof" data-say="Read the table, then try a sample of her page. Her copy can’t open your things.">5. Ask Grandma safely</a>
@@ -33,7 +33,8 @@
   <div class="hello"><div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">{{span}}</dd></div><div><dt>Photos</dt><dd id="many">{{many}}</dd></div></dl></div>
   <p class="pitch" id="pitch">When was this photo taken?</p>
   <p class="sub" id="sub">Shoebox dates old family photos: Gemini finds the clues, and Box keeps the original and files the dated copy by decade. Grandma answers questions on her own locked copy of the Sprite, and Undo rewinds the whole Sprite.</p>
-  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" id="try">See the saved answer</button><a class="btn" href="#undo">Try a Box batch</a><a class="btn" id="refused" href="#proof">What Grandma’s copy is refused</a></p>
+  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" id="try">See the saved answer</button><a class="btn" href="#undo">Practice a Box batch</a><a class="btn" id="refused" href="#proof">What Grandma’s copy is refused</a></p>
+  <p class="sub guest" id="score">{{score}}</p>
   <p class="sub guest" id="begin-note">A live run sends this public photo to Gemini. There are {{runs}} a day for everybody together, then you get the saved answer. <b>Live:</b> Gemini, Pinecone, and Box wherever it says so. <b>Practice copies:</b> the Box batch, the timeline and Grandma’s page.</p></div>
   <figure class="hero guest"><img src="/static/hero.webp" width="880" height="682" fetchpriority="high" alt="Jack Whinery, his wife and their youngest child in their cabin in Pie Town, New Mexico. A calendar hangs on the wall behind them.">
     <figcaption><details><summary>Have a guess, then see the clue</summary><img class="clue" src="/static/calendar.webp" width="780" height="198" loading="lazy" alt="The calendar on the wall, up close. It says Greetings 1940."><p><span class="badge">Saved answer</span> <b>1940.</b> Gemini looked closer at the calendar on the wall and read “Greetings 1940”.</p></details></figcaption></figure>
@@ -50,8 +51,8 @@
   <p class="soft" id="sprite" style="margin-top:14px;max-width:none"{{asleep}}>{{lives}}</p>
   <section id="folder" hidden></section>
   <section id="undo" class="guest"><div class="table stack">
-    <div class="top"><h2>Date a Box folder, then undo it</h2><span class="badge">Practice copy</span></div>
-    <p>Four public photos, with Gemini’s saved answers. It runs in your browser: no AI runs, and nothing in the real Box changes.</p>
+    <div class="top"><h2>Practice a Box batch</h2><span class="badge practice">In your browser: nothing changes on the Sprite or in Box</span></div>
+    <p>Four public photos, with Gemini’s saved answers: no AI runs, and nothing in the real Box changes. What the live Sprite really did is recorded below.</p>
     {{batch}}
     {{undo}}
   </div></section>
@@ -68,18 +69,20 @@
   </div></section>
   <section id="proof" class="guest"><div class="table stack">
     <div class="top"><h2>What Grandma’s copy is refused</h2><span class="good" id="proof-count">{{checks}}</span></div>
-    <p>Grandma gets a real copy of the whole computer, so she can’t break anything. To test one, the main Sprite and a real fork made the same requests. She can also record a voice note: <b>Grandma’s copy still holds no keys; the main Sprite transcribes.</b></p>
+    <p>Grandma gets a real copy of the whole computer, so she can’t break anything. To test that, the main Sprite and a real fork made the same requests. She can also record a voice note: <b>Grandma’s copy still holds no keys; the main Sprite transcribes.</b></p>
     {{proof}}
     <p class="row"><a class="btn" href="/try/grandma">Try a sample of her page</a></p>
   </div></section>
   <section id="similar"><div class="table">
     <div class="top"><h2>Find photos like this one</h2></div>
-    <p id="similar-what">Type what you remember. Pinecone compares what the descriptions mean, and never gets a picture.</p>
+    <p id="similar-what">Pinecone compares what descriptions mean, and never gets a picture.</p>
     <form class="row" id="similar-form" role="search"><input id="similar-text" maxlength="200" autocomplete="off" aria-label="What are you looking for?" placeholder="Wedding at the beach in the 70s"><button class="main" disabled>Search the box</button></form>
-    <div class="chips" id="similar-chips"><button type="button" disabled>A day at the beach</button><button type="button" disabled>Children at school</button><button type="button" disabled>A family with their horse</button><button type="button" disabled>The city in the 70s</button></div>
+    <div class="chips" id="similar-chips"><button type="button">A day at the beach</button><button type="button">Children at school</button><button type="button">A family with their horse</button><button type="button">The city in the 70s</button></div>
+    <p id="similar-say">Type or tap a suggestion.</p>
     <div id="similar-found" class="stack" role="status"></div>
     <p class="soft" id="similar-note">Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.</p>
   </div></section>
+  <section class="guest"><details class="table" id="accuracy"><summary><h2>How good the saved answers are</h2></summary>{{answers}}</details></section>
   <section id="uses" class="guest"><details class="table">
     <summary><h2>What it uses, and for what</h2></summary>
     <table class="uses">

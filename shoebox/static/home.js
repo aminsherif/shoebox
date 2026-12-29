@@ -24,6 +24,7 @@ const settle = () => { if (!touched && known()) $(location.hash)?.scrollIntoView
 
 const strip = $('#stops'), more = () => $('.judge').classList.toggle('end', strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 8);      // the arrow shows that the strip goes on
 strip.addEventListener('scroll', more, { passive: true }); addEventListener('resize', more); more();
+document.querySelector('a[href="#accuracy"]')?.addEventListener('click', () => $('#accuracy').open = true);
 $('#stops-more').onclick = () => strip.scrollBy({ left: strip.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 
 // ---- inside Box --------------------------------------------------------------------------------------------------

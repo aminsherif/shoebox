@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 from shoebox import dating, imaging  # noqa: E402
+from shoebox.shell import verdict  # noqa: E402
 
 
 def rows():
@@ -19,7 +20,6 @@ def rows():
         yield dict(id=i["id"], known=(lo, hi), rough=(rough["from"], rough["to"]), gemini=(g["from"], g["to"]), looks=len(g["steps"]) if "steps" in g else None, how=g["how"], stamp=g.get("stamp_text", ""))
 
 
-def verdict(known, r): return "yes" if r[0] <= known[0] and known[1] <= r[1] else "partly" if r[0] <= known[1] and known[0] <= r[1] else "no"
 def years(r): return str(r[0]) if r[0] == r[1] else f"{r[0]} to {r[1]}"
 
 

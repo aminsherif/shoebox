@@ -20,7 +20,7 @@ def test_it_is_in_the_page_from_the_start(kit):  # noqa: F811
     real = {p["id"]: p for p in json.loads((ROOT / "demo/photos.json").read_text(encoding="utf-8"))}
     for p in data: g = real[p["raw"][:-4]]["guess"]; assert (p["from"], p["to"]) == (g["from"], g["to"]) and p["ask"] == (not g["exact"] and g["to"] - g["from"] > folder.WIDE)      # the saved answers, sorted as the real folder sorts them
     assert [p["ask"] for p in data] == [False, False, False, True] and data[3]["question"] and shell.WIDE == folder.WIDE
-    assert "Practice copy" in undo and "no AI runs" in undo and "nothing in the real Box changes" in html.unescape(undo) and undo.index("Recorded on the live Sprite") < undo.index("<video") and "<details><summary>See the owner" in undo
+    assert ">Practice a Box batch</h2>" in undo and "In your browser: nothing changes on the Sprite or in Box" in undo and "no AI runs" in undo and "nothing in the real Box changes" in html.unescape(undo) and undo.index("Recorded on the live Sprite") < undo.index("<video") and undo.index("<summary>Watch an Undo (practice clip") < undo.index("<b>Practice clip:") < undo.index("See the real restore") < undo.index("<video") and undo.index("batch-go") < undo.index("Recorded on the live Sprite")
     js = (ROOT / "shoebox/static/batch.js").read_text(encoding="utf-8"); assert not re.search(r"fetch|\bapi\(|/api|localStorage|sessionStorage|setInterval|XMLHttp|sendBeacon", js) and "prefers-reduced-motion" in js
 
 

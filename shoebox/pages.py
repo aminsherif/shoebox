@@ -39,8 +39,8 @@ def public(app, cfg, site, here, demo=None):
     def try_grandma():
         """A sample page. No Sprite is copied here. The table of who may use what is only filled in from a proof that passed."""
         page = (config.HERE / "static" / "try.html").read_text(encoding="utf-8"); got = shell.records(demo.root)
-        rows = "".join(f'<tr role="row"><th role="rowheader" scope="row">{name}</th>{shell.cell(got, k, "main")}{shell.cell(got, k, "copy")}</tr>' for k, name, _ in shell.ASKED); c = got.get("pinecone-check")
-        page = page.replace("{{rows}}", rows).replace("{{check}}", f'<p class="soft">Pinecone was checked separately on {shell.when(c[0]["at"])}, on the main Sprite only. <a href="/demo/pinecone-check.log">See that record</a>.</p>' if c and "Not tested" in shell.cell(got, "pinecone", "copy") else "")
+        rows = "".join(f'<tr role="row"><th role="rowheader" scope="row">{name}</th>{shell.cell(got, k, "main")}{shell.cell(got, k, "copy")}</tr>' for k, name, _ in shell.ASKED); who, top = shell.refused(got), shell.newest(got)
+        page = page.replace("{{rows}}", rows).replace("{{check}}", f'<p>On {shell.when(got[top][0]["at"])}, a real copy of Shoebox was refused by {who}. <a href="/demo/{top}.log">See the record</a>.</p>' if who else "")
         return Response(page, mimetype="text/html")
 
     @app.get("/api/try/grandma")
@@ -72,7 +72,7 @@ def public(app, cfg, site, here, demo=None):
         if not demo.proof(): raise Refused("There is no saved proof yet.", 404)
         return send_file(cfg.demo / "safety-proof.log", mimetype="text/plain")
 
-    @app.get("/demo/<any('connectors-proof', 'pinecone-check'):name>.log")
+    @app.get("/demo/<any('fork-proof', 'connectors-proof', 'pinecone-check'):name>.log")
     def demo_later(name):
         if name not in shell.records(cfg.demo): raise Refused("There is no such record.", 404)
         return send_file(cfg.demo / f"{name}.log", mimetype="text/plain")

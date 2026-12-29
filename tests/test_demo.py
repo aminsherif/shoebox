@@ -53,8 +53,8 @@ def test_anyone_can_try_grandmas_page_and_nothing_is_kept(kit):
     kit.add(kit.owner, 1, caption="Private"); got = kit.guest.get("/api/try/grandma"); photos = got.json["photos"]
     assert len(photos) == 3 and all(p["question"] and p["date_to"] and p["view"].startswith("/demo/") for p in photos) and got.json["sample"] and b"Private" not in got.data
     page = kit.guest.get("/try/grandma").get_data(as_text=True); assert "This page is a sample, and no Sprite was copied" in page and "{{" not in page      # there before any script runs
-    assert page.count("Refused (403)") == 3 and page.count("Allowed (200)") == 4 and page.count("Not tested yet") == 1 and "29 December 2026, 00:54 UTC" in page and "when the owner ends the link" in page
-    kit.k["demo"].root = kit.cfg.data; page = kit.guest.get("/try/grandma").get_data(as_text=True); assert "403" not in page and "200" not in page and page.count("Not tested yet") == 8; kit.k["demo"].root = kit.cfg.demo      # no numbers without a proof
+    assert page.count("Refused (403)") == 5 and page.count("Allowed (200)") == 3 and page.count("Reached (") == 2 and "Not tested yet" not in page and "29 December 2026, 04:16 UTC</time>, a real copy of Shoebox was refused by Box, Gemini, Pinecone, Tigris and Deepgram." in page and "/demo/fork-proof.log" in page and "when the owner ends the link" in page
+    kit.k["demo"].root = kit.cfg.data; page = kit.guest.get("/try/grandma").get_data(as_text=True); assert "403" not in page and "200" not in page and page.count("Not tested yet") == 10 and "was refused by" not in page; kit.k["demo"].root = kit.cfg.demo      # no numbers without a proof
     assert b"review.js" in kit.guest.get("/try/grandma").data and kit.guest.get("/static/undo.mp4").mimetype == "video/mp4"
     assert kit.post(kit.guest, "/api/review/fix", photo_id=photos[0]["id"], date_from="1950").status_code == 403 and kit.post(kit.guest, "/api/try/grandma").status_code == 405
 
@@ -74,13 +74,19 @@ def test_the_front_page_says_what_shoebox_is(kit):
     sub = hero.split('id="sub">')[1].split("</p>")[0]; assert sub.count(". ") + sub.endswith(".") == 2 and "loading" not in hero.split("<details>")[0] and sum((config.HERE / "static" / f).stat().st_size for f in ("hero.webp", "calendar.webp")) < 80_000
 
 
+def test_the_score_is_near_the_top_and_counts_every_miss(kit):
+    page = kit.guest.get("/").text; line = "Saved answers: 9 of 12 right, 2 partly, 1 wrong"; assert f'{line} (<a href="#accuracy">misses shown below</a>).' in page.split("</header>")[0] and line in page.split('id="accuracy"')[1]
+    table = page.split('id="accuracy"')[1].split("</table>")[0]; assert [table.count(f">{w}</td>") for w in ("Right", "Partly", "Wrong")] == [9, 2, 1] and "Pie town singing" in table and "1950 to 1960" in table
+    readme = (config.ROOT / "README.md").read_text(encoding="utf-8"); assert "Gemini got 9 right, 2 partly and 1 wrong" in readme and "every connector" not in readme + page and "refused by Gemini, Box, Pinecone, Tigris and Deepgram" in readme
+
+
 def test_the_proof_and_the_folders_are_in_the_page_from_the_start(kit, tmp_path):
     page = kit.guest.get("/").get_data(as_text=True); proof = page.split('<section id="proof"')[1].split("</section>")[0]; box = page.split('<section id="inside"')[1].split("</section>")[0]
-    assert proof.count("Allowed (200)") == 4 and proof.count("Refused (403)") == 3 and proof.count("Not tested yet") == 1 and "deny-all network policy" in proof and "28 December 2026, 12:41 UTC" in proof and "Recorded on the live Sprites" in proof and "17 checks passed" in proof and "<details><summary>The raw log" in proof and "/try/grandma" in proof
+    assert proof.count("Allowed (200)") == 3 and proof.count("Refused (403)") == 5 and "Reached (404)<br><span>it answered, but has no such file" in proof and "Reached (400)<br><span>it answered an empty test" in proof and "Not tested yet" not in proof and "Refused her copy: Box, Gemini, Pinecone, Tigris and Deepgram." in proof and proof.index("Deepgram") < proof.index("<details>") and "29 December 2026, 04:16 UTC" in proof.split("<table")[0] and "deny-all network policy" in proof and "28 December 2026, 12:41 UTC" in proof and "Recorded on the live Sprites" in proof and "25 checks passed" in proof and "<details><summary>The raw log" in proof and "/try/grandma" in proof
     assert "Opening the" not in proof + box and "Saved copy" in box and "Live from Box" not in page and box.count("<figure>") == 3 and page.count('data-open="') == 10
     (tmp_path / "safety-proof.log").write_text("  ok    <b>x</b>\n"); f = tmp_path / "safety-proof.json"; shell.proven.cache_clear()
     p = {"at": "2026-12-30T01:02:03Z", "passed": True, **{k: {"main": 200, "copy": 403} for k in ("box", "gemini", "tigris", "pinecone")}}
-    f.write_text(json.dumps(p)); n, t = shell.proven(tmp_path); assert n == "1 checks passed" and t.count("Refused (403)") == 4 and "Not tested yet" not in t and "30 December 2026, 01:02" in t and "&lt;b&gt;" in t and "deny-all" not in t
+    f.write_text(json.dumps(p)); n, t = shell.proven(tmp_path); assert n == "1 checks passed" and t.count("Refused (403)") == 4 and t.count("Not tested yet") == 2 and "Refused her copy: Box, Gemini, Pinecone and Tigris." in t and "30 December 2026, 01:02" in t and "&lt;b&gt;" in t and "deny-all" not in t
     shell.proven.cache_clear(); f.write_text(json.dumps({**p, "passed": False})); assert "no saved proof" in shell.proven(tmp_path)[1]; shell.proven.cache_clear()
 
 
@@ -92,7 +98,7 @@ def test_the_page_is_the_same_for_everybody(kit):
 
 def test_the_judges_strip_and_link_cards_need_no_script(kit):
     page = kit.guest.get("/").get_data(as_text=True); strip = page.split('<nav class="judge"')[1].split("</nav>")[0]
-    assert all(w in strip for w in ("60-second tour", ">1. Date a photo live<", ">2. Try a Box batch<", ">3. Look in Box<", ">4. Fix a family year<", ">5. Ask Grandma safely<", "Practice run on one computer")) and "{{" not in page
+    assert all(w in strip for w in ("60-second tour", ">1. Date a photo live<", ">2. Practice a Box batch<", ">3. Look in Box<", ">4. Fix a family year<", ">5. Ask Grandma safely<", "Practice run on one computer")) and "{{" not in page
     assert 'id="ripple"' in page and 'id="proof"' in page and "/demo/safety-proof.log" in page
     for tag in ("og:title", "og:description", "og:image", "twitter:card", "twitter:image"): assert page.count(f'="{tag}"') == 1
     assert 'content="http://main/static/share.jpg"' in page and Image.open(config.HERE / "static/share.jpg").size == (1200, 630)

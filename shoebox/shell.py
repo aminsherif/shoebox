@@ -25,7 +25,7 @@ def page(cfg, site, where) -> str:
     """The front page, whole, before any script runs. Only public samples are in it, whoever asks: what the owner sees comes later, from
     /api/state. Link previews need whole addresses. `site` comes from the settings, never from the request."""
     t = (config.HERE / "static" / "index.html").read_text(encoding="utf-8"); url = cfg.public_box_url; way, inside = boxed(cfg.demo); checks, proof = proven(cfg.demo); scan, ripple, span, many = started(cfg.demo)
-    for k, v in {"site": site, "here": where, "runs": str(cfg.guest_live_per_day), "box": STRIP.format(url) if url else "", "box-button": BUTTON.format(url) if url else "", "way": way, "inside": inside, "checks": checks, "proof": proof, "batch": batch(cfg.demo), "undo": rewound(cfg.demo), "scan": scan, "ripple": ripple, "span": span, "many": many, "lives": lives(cfg), "asleep": "" if lives(cfg) else " hidden"}.items(): t = t.replace("{{" + k + "}}", v)
+    for k, v in {"site": site, "here": where, "runs": str(cfg.guest_live_per_day), "box": STRIP.format(url) if url else "", "box-button": BUTTON.format(url) if url else "", "way": way, "inside": inside, "checks": checks, "proof": proof, "batch": batch(cfg.demo), **dict(zip(("score", "answers"), scored(cfg.demo))), "undo": rewound(cfg.demo), "scan": scan, "ripple": ripple, "span": span, "many": many, "lives": lives(cfg), "asleep": "" if lives(cfg) else " hidden"}.items(): t = t.replace("{{" + k + "}}", v)
     return t
 
 
@@ -52,11 +52,12 @@ def boxed(root):
                  '<p class="soft says"><span class="badge">Saved copy</span> This is Shoebox’s own copy of what it puts there.</p><div class="shots">' + shots + '</div><p class="soft">The date is inside each file. Photo apps need one exact day to sort by, so a year alone is stored as 1 July.</p></div></div>')
 
 
-ASKED = (("box", "Box", "the family archive"), ("gemini", "Gemini", "looks at the photo"), ("pinecone", "Pinecone", "finds photos that are alike"), ("tigris", "Tigris", "only when Box isn’t connected"))
-PROOFS = ("safety-proof", "connectors-proof", "pinecone-check")      # the whole proof, a later run of prove.sh --connectors-only, and the owner's own check of Pinecone
+ASKED = (("box", "Box", "the family archive"), ("gemini", "Gemini", "looks at the photo"), ("pinecone", "Pinecone", "finds photos that are alike"), ("tigris", "Tigris", "only when Box isn’t connected"), ("deepgram", "Deepgram", "writes out voice notes"))
+PROOFS = ("safety-proof", "fork-proof", "connectors-proof", "pinecone-check")      # the whole proof, a real fork asking all five connectors, a later run of prove.sh --connectors-only, and the owner's own check of Pinecone
+REACHED = {("tigris", 404): "it answered, but has no such file", ("deepgram", 400): "it answered an empty test"}      # for the main Sprite: no success, but the connector let it through. The logs say how that is known
 TOLD = ("the main Sprite saved a checkpoint", "the original in Box is unchanged")
 # The Undo clip. To swap in a recording from the real Sprite: replace static/undo.mp4 and static/undo.webp, and change this one caption. The README has the same note.
-UNDO_CAPTION = "Practice clip: recorded on one computer with stand-ins, not on the live Sprite. A live recording will replace it."
+UNDO_CAPTION = "Practice clip: recorded on one computer with stand-ins, not on the live Sprite."
 
 
 def day(at): d = datetime.datetime.fromisoformat(at.replace("Z", "+00:00")); return f"{d.day} {d:%B %Y, %H:%M} UTC"
@@ -73,18 +74,35 @@ def records(root):
     return out
 
 
+def both(p, names=None): return any({"main", "copy"} <= set(p.get(k) or {}) for k in names or [k for k, *_ in ASKED])
+
+
+def newest(got):
+    """The latest record in which both computers asked. Its date stands above the table."""
+    return max((n for n in got if both(got[n][0])), key=lambda n: got[n][0]["at"], default=None)
+
+
 def cell(got, name, side):
-    """One answer in the table. What the whole proof didn't ask comes from a later record, with that record's date."""
-    for n, (p, _) in got.items():
+    """One answer in the table, from the latest record that asked both computers, or else from any that asked this one. An answer from
+    another day than the one above the table has its date."""
+    top = newest(got); order = sorted(got, key=lambda n: (both(got[n][0], [name]), got[n][0]["at"]), reverse=True)
+    for n in order:
+        p = got[n][0]
         if code := (p.get(name) or {}).get(side):
-            want = "Allowed" if side == "main" else "Refused"; words = f"{want} ({code})" if (code < 400) is (side == "main") else f"Answered {code}"
-            return f'<td role="cell" class="{"good" if side == "main" else "bad"}">{words}' + ("" if n == "safety-proof" else f"<br><span>{when(p['at'])}</span>") + "</td>"
+            note = REACHED.get((name, code)) if side == "main" else None; want = "Allowed" if side == "main" else "Refused"
+            words = f"Reached ({code})<br><span>{note}</span>" if note else f"{want} ({code})" if (code < 400) is (side == "main") else f"Answered {code}"
+            return f'<td role="cell" class="{"good" if side == "main" else "bad"}">{words}' + ("" if n == top else f"<br><span>{when(p['at'])}</span>") + "</td>"
     return '<td role="cell">Not tested yet</td>'
 
 
-def _log(name, log):
+def refused(got):
+    """Which connectors refused her copy, by name and never "all of them", or nothing without a record."""
+    l = [name for k, name, _ in ASKED if "Refused (" in cell(got, k, "copy")]; return f"{', '.join(l[:-1])} and {l[-1]}" if len(l) > 1 else "".join(l)
+
+
+def _log(name, log, title="The raw record"):
     ok = lambda l: l.startswith("  ok ")
-    return ('<details><summary>' + ("The raw log, line by line" if name == "safety-proof" else "The raw record") + '</summary><div class="log">' + "".join(f'<p class="good">✓ ok  {escape(l[4:].strip())}</p>' if ok(l) else f'<p class="{"soft" if l.startswith(" ") else "head"}">{escape(l.strip())}</p>' for l in log.rstrip().split("\n"))
+    return ('<details><summary>' + title + '</summary><div class="log">' + "".join(f'<p class="good">✓ ok  {escape(l[4:].strip())}</p>' if ok(l) else f'<p class="{"soft" if l.startswith(" ") else "head"}">{escape(l.strip())}</p>' for l in log.rstrip().split("\n"))
             + f'</div><p><a href="/demo/{name}.log">Open it as a text file</a></p></details>')
 
 
@@ -95,13 +113,14 @@ def proven(root):
     if not p: return "", '<p class="soft">There is no saved proof to show right now.</p>'
     rows = "".join(f'<tr role="row"><th role="rowheader" scope="row">{name}<br><span>{what}</span></th>' + cell(got, k, "main") + cell(got, k, "copy") + "</tr>" for k, name, what in ASKED)
     if (p.get("network") or {}).get("deny_all"): rows += '<tr role="row"><th role="rowheader" scope="row">Any outside website<br><span>deny-all network policy</span></th><td role="cell" class="good">Blocked</td><td role="cell" class="good">Blocked</td></tr>'
-    more = ""
+    fork = got.get("fork-proof"); more = _log("safety-proof", log, f"The first proof, with an Undo, {day(p['at'])}") if fork else ""
     if later := got.get("connectors-proof"): more += f'<div class="stack also"><p><b>The connectors, asked again on {when(later[0]["at"])}.</b> ' + ("Both computers were asked." if later[0].get("complete") else "Only the main Sprite was asked, because Grandma had no copy then.") + "</p>" + _log("connectors-proof", later[1]) + "</div>"
     if (c := got.get("pinecone-check")) and (s := c[0].get("stranger")):
         more += (f'<div class="stack also"><p><b>Pinecone, a separate check on {when(c[0]["at"])}.</b> The main Sprite got 200. A stranger asked for the family’s {s["private_photos"]} private photos in {s["ways"]} ways each and got {s["answer"]} every time, and a public search that asked for the family’s part still found only samples. '
                  'Shoebox itself enforced that.' + (' Whether Fly.io refuses Grandma’s copy Pinecone is not tested yet: she had no copy then.' if 'Not tested' in cell(got, "pinecone", "copy") else "") + "</p>" + _log("pinecone-check", c[1]) + "</div>")
-    return f"{log.count(chr(10) + '  ok ') + log.startswith('  ok ')} checks passed", (f'<p><span class="badge live">Recorded on the live Sprites</span> {when(p["at"])}</p><table class="asked" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Asked for</th><th role="columnheader" scope="col">Main Sprite<br><span>the owner’s</span></th><th role="columnheader" scope="col">Grandma’s forked Sprite<br><span>her copy</span></th></tr></thead><tbody role="rowgroup">{rows}</tbody></table>'
-        + _log("safety-proof", log) + (f'<details><summary>Later checks of the connectors</summary>{more}</details>' if more else ""))
+    count = lambda l: l.count(chr(10) + "  ok ") + l.startswith("  ok "); top = newest(got) or "safety-proof"
+    return f"{count(log) + (count(fork[1]) if fork else 0)} checks passed", (f'<p><span class="badge live">Recorded on the live Sprites</span> {when(got[top][0]["at"])}</p>' + (f"<p><b>Refused her copy: {who}.</b></p>" if (who := refused(got)) else "") + f'<table class="asked" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Asked for</th><th role="columnheader" scope="col">Main Sprite<br><span>the owner’s</span></th><th role="columnheader" scope="col">Grandma’s forked Sprite<br><span>her copy</span></th></tr></thead><tbody role="rowgroup">{rows}</tbody></table>'
+        + _log(*(("fork-proof", fork[1]) if fork else ("safety-proof", log)), "The raw log, line by line") + (f'<details><summary>Other checks</summary>{more}</details>' if more else ""))
 
 
 BATCH, WIDE = ("whinery-family", "brooklyn-street", "crystal-radio", "proctor-family"), 10      # WIDE is the same as in folder.py
@@ -120,10 +139,10 @@ def batch(root):
     waiting = "".join(f'<li class="waiting"><img src="{p["small"]}" alt="" loading="lazy"><div><b>{escape(p["raw"])}</b><p class="soft">No date yet</p></div></li>' for p in out)
     return ('<div id="batch" data-stage="0"><ol class="stages" id="batch-stages" aria-label="The steps"><li aria-current="step">Waiting</li><li>Checkpoint</li><li>Dated</li><li>Approved</li><li>Rewound</li></ol>'
             '<div class="ask-bar"><button type="button" class="main" id="batch-go">Date the whole folder</button><p id="batch-say" role="status">Four prints wait in To date. None has a date.</p></div>'
-            f'<div id="batch-after" class="two even" hidden><div><h3>Went back, on the Sprite</h3><ul class="ticks"><li>The catalog, to the checkpoint</li><li>The {len(out)} dates, captions and corrections</li><li>All {len(out)} prints wait to be dated again</li></ul></div><div><h3>Still in Box, which doesn’t rewind</h3><ul class="ticks"><li>The {len(out)} originals, never changed</li><li>The {len(out)} dated copies, until the owner deletes them</li><li>A note in “Undo history” that lists those copies</li></ul></div><p class="row"><a class="btn main" href="#inside">Next: look in Box</a></p></div>'
+            f'<div id="batch-after" class="two even" hidden><div><h3>Went back, on the practice Sprite</h3><ul class="ticks"><li>The catalog, to the checkpoint</li><li>The {len(out)} dates, captions and corrections</li><li>All {len(out)} prints wait to be dated again</li></ul></div><div><h3>Still in the practice Box, as Box doesn’t rewind</h3><ul class="ticks"><li>The {len(out)} originals, never changed</li><li>The {len(out)} dated copies, until the owner deletes them</li><li>A note in “Undo history” that lists those copies</li></ul></div><p class="row"><a class="btn main" href="#inside">Next: look in Box</a></p></div>'
             '<div class="bench"><div class="bay"><h3>Practice Box</h3><div class="drawer all"><span>To date</span>' + "".join(f'<img src="{p["small"]}" alt="{escape(p["raw"])}" loading="lazy">' for p in out) + '</div><p class="good" id="batch-stay">Untouched originals</p>'
             '<p class="path">Finished, by decade</p><div id="batch-done"><p class="soft">No dated copies yet</p></div><details id="batch-index"><summary>Archive Index.md: empty</summary><p class="soft">It gets a line for each photo that is filed.</p></details></div>'
-            f'<div class="bay sprite"><h3>Shoebox, on its Sprite</h3><p class="saved">Checkpoint <span class="stamp" id="batch-clock">--:--:--</span> <span id="batch-count">{len(out)} waiting, 0 drafted, 0 filed</span></p><ul id="batch-rows">{waiting}</ul></div></div>'
+            f'<div class="bay sprite"><h3>Practice Sprite</h3><p class="saved">Checkpoint <span class="stamp" id="batch-clock">--:--:--</span> <span id="batch-count">{len(out)} waiting, 0 drafted, 0 filed</span></p><ul id="batch-rows">{waiting}</ul></div></div>'
             '<script type="application/json" id="batch-data">' + json.dumps(out, ensure_ascii=False).replace("<", "\\u003c") + "</script></div>")
 
 
@@ -133,7 +152,7 @@ def rewound(root):
     p, log = records(root).get("safety-proof", ({}, "")); lines = [l[4:].strip() for l in log.split("\n") if l.startswith("  ok ") and any(w in l for w in TOLD)]
     real = (f'<p><span class="badge live">Recorded on the live Sprite</span> {when(p["at"])}</p><ul class="ticks">' + "".join(f"<li>{escape(l[0].upper() + l[1:])}.</li>" for l in lines) + "</ul>"
             '<p class="soft">The batch was empty. This tested the rewind itself, not dating a whole folder. A live folder batch hasn’t been recorded yet.</p>') if len(lines) == len(TOLD) and (p.get("undo") or {}).get("original_unchanged") else '<p class="soft">There is no saved result from the live Sprite right now.</p>'
-    return (f'<div class="also stack"><h3>What the live Sprite did</h3>{real}<p>The real Undo takes the whole Sprite back for everyone, so only the owner can press it. The originals stay in Box.</p><details><summary>See the owner’s screen (a clip)</summary><figure class="clip"><video src="/static/undo.mp4" poster="/static/undo.webp" width="1000" height="640" controls muted playsinline preload="none" aria-label="An Undo. {UNDO_CAPTION}"></video><figcaption><b>{UNDO_CAPTION}</b></figcaption></figure></details></div>')
+    return (f'<div class="also stack"><h3>What the live Sprite did</h3>{real}<p>The real Undo takes the whole Sprite back for everyone, so only the owner can press it. The originals stay in Box.</p><details><summary>Watch an Undo (practice clip, with stand-ins)</summary><figure class="clip"><figcaption><b>{UNDO_CAPTION}</b> <a href="/demo/safety-proof.log">See the real restore, recorded on the live Sprite</a></figcaption><video src="/static/undo.mp4" poster="/static/undo.webp" width="1000" height="640" controls muted playsinline preload="none" aria-label="An Undo. {UNDO_CAPTION}"></video></figure></details></div>')
 
 
 @functools.lru_cache(4)
@@ -152,6 +171,20 @@ def started(root):
               f'<textarea class="file" rows="11" readonly>{escape(s["text"])}</textarea></label><div><p class="soft">No change yet. Start with “Fix the wrong year”, or type in the file.</p></div><div class="row"><button class="main" disabled>Approve, and date again (0 AI calls)</button></div></div>'
               '<div class="stack"><div></div><div class="stack">' + "".join(map(card, s["photos"])) + "</div></div></div>")
     return table, ripple, span, str(len(items))
+
+
+def verdict(known, r): return "yes" if r[0] <= known[0] and known[1] <= r[1] else "partly" if r[0] <= known[1] and known[0] <= r[1] else "no"      # accuracy.py prints the README's table with this too
+
+
+@functools.lru_cache(4)
+def scored(root):
+    """How good the saved answers are, as (one line for the top, the table), with every miss in it."""
+    items = json.loads(f.read_text(encoding="utf-8")) if (f := root / "photos.json").exists() else []; years = lambda r: str(r[0]) if r[0] == r[1] else f"{r[0]} to {r[1]}"
+    rows = sorted(((int(i["date_from"][:4]), int((i.get("date_to") or i["date_from"])[:4])), i["id"], (i["guess"]["from"], i["guess"]["to"])) for i in items); said = [verdict(k, g) for k, _, g in rows]
+    if not rows: return "", ""
+    line = f"Saved answers: {said.count('yes')} of {len(rows)} right, {said.count('partly')} partly, {said.count('no')} wrong"
+    body = "".join(f'<tr><th scope="row">{escape(id.replace("-", " ").capitalize())}</th><td>{years(k)}</td><td>{years(g)}</td><td class="{"good" if v == "yes" else "bad"}">{ {"yes": "Right", "partly": "Partly", "no": "Wrong"}[v]}</td></tr>' for (k, id, g), v in zip(rows, said))
+    return f'{line} (<a href="#accuracy">misses shown below</a>).', (f'<p>{line}. “Partly” means the source only gives a few years, and the answer covers some of them. Twelve well-known photos are a demonstration, not a benchmark.</p><table class="uses"><thead><tr><th scope="col">Sample</th><th scope="col">Known year</th><th scope="col">Gemini said</th><th scope="col">Right?</th></tr></thead><tbody>{body}</tbody></table>')
 
 
 def lives(cfg):

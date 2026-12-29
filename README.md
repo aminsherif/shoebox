@@ -3,7 +3,7 @@
 **When was this photo taken?** Shoebox is a personal AI agent for old family prints. Hold one up to your webcam.
 It zooms in where it wants to, checks its answer against fixed rules, and asks Grandma when it isn't sure.
 Then it writes the date into the photo file and files it in the family's own Box.
-Grandma gets a forked copy of the whole computer to fix dates on, and that copy is refused by every connector.
+Grandma gets a forked copy of the whole computer to fix dates on, and that copy can't open the family's things: on December 29, 2026, a real one was refused by Gemini, Box, Pinecone, Tigris and Deepgram.
 Undo rewinds the entire Sprite to before the batch.
 
 **[Try it live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app)**, no sign-in. If the Sprite is asleep, the first page takes a few seconds.
@@ -15,13 +15,13 @@ The strip at the top of the page has the same six steps. Opening a link never st
 
 1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 12 live runs a day
    for everybody together; after that you get the saved answer, and the page says so. To save a live run for others, press **See the saved answer** instead.
-2. **[Try a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo).** Date a folder of four samples, correct or approve them, and undo it all with one click. It is a practice copy in your browser with saved answers: no AI runs, and nothing in Box changes.
+2. **[Practice a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo).** Date a folder of four samples, correct or approve them, and undo it all with one click. It is a practice in your browser with saved answers: no AI runs, and nothing changes on the Sprite or in Box.
 3. **[Look in Box](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
 4. **[Fix a family year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
-5. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use and her fork is refused, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
+5. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use, and the five connectors that refused a real fork, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
 6. **[Search](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. If Pinecone doesn't answer, the page tries again a few times, then says so.
 
-**Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
+**Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search), Deepgram (writes out Grandma's voice notes) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
 
 **Find photos like this one:** the samples and the family's own finished photos have a button for it, and a search box takes plain words like "wedding at the beach in the 70s".
 A visitor's own photo has no such button, because it is never sent to Pinecone.
@@ -183,12 +183,12 @@ The tests use stand-ins for Fly.io, Gemini and the archives. The scripts run aga
 | With two Sprites, the front door has no catalog and no signing key, and refuses every owner route | `tests/test_web.py` | not set up yet. `scripts/deploy-split.sh` checks it there |
 | The weekly check never runs on a copy | `test_the_weekly_check_never_runs_on_a_copy` | **Run it now** passed on the main Sprite, December 28, 2026, with the schedule off. The refusal on a copy: tests only |
 | Similar photos and the search: the index is made once, visitors search only the samples, a visitor's photo is never sent, and only the search stops when Pinecone doesn't answer | `tests/test_similar.py` | by hand, passed in December 2026: 12 samples and 2 family photos in separate namespaces, searches the same as Pinecone's own, and private photos answered 404 to a visitor. Checked again December 29, 2026, in [`demo/pinecone-check.log`](demo/pinecone-check.log) |
-| Pinecone refuses Grandma's copy | `test_the_safety_proof_with_pinecone` | **not tested yet.** The main Sprite got 200 on December 29, 2026, but there was no copy then. `scripts/prove.sh --connectors-only` can record it |
+| Gemini, Box, Pinecone, Tigris and Deepgram each refuse Grandma's copy (403) | `test_the_safety_proof_with_pinecone`, without Deepgram | a real fork, made with **Ask Grandma** on December 29, 2026, and removed afterwards, in [`demo/fork-proof.log`](demo/fork-proof.log). The main Sprite got through to all five: 200 from Gemini, Box and Pinecone, 404 from Tigris for a file that isn't there, and 400 from Deepgram for an empty test |
 | After a failure that passes by itself (502, 503, 504, no connection, or a 500 from the gateway while it can't sign in to Box yet), the open page asks Box or Pinecone again for about 45 seconds, then stops with a **Try again** button. It never repeats a write, a Gemini run or an Undo | `tests/test_retry.py` | not run there yet |
 | Opening, reloading or coming back to a link starts no live run and no search, and one click is one run | `tests/test_page.py` | not run there yet |
 | Gemini picks its own steps | `test_the_agent_chooses_its_steps` | the saved answers above |
 
-Only the safety proof and the separate Pinecone check have a log in this repository. That check was written down from the owner's own look, not by `prove.sh`. The December 27 runs, and the others marked "by hand", left none here.
+The safety proof, the fork's own check, the later look at the connectors and the separate Pinecone check have a log in [demo/](demo). The Pinecone check was written down from the owner's own look, not by `prove.sh`. The December 27 runs, and the others marked "by hand", left none here.
 
 ## Known limits
 

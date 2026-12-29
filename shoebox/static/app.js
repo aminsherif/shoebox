@@ -65,14 +65,15 @@ function look(p) {
 // ---- photos that are alike, by Pinecone --------------------------------------------------------------------------
 
 const alikeButton = (p, close) => S.search && h('button', { onclick: () => { close(); alike(p); } }, 'Find photos like this');
-const TRY = ['A day at the beach', 'Children at school', 'A family with their horse', 'The city in the 70s'];
 function finder() {
-  $('#similar').hidden = S.owner && !S.search; const step = $('#step-similar'), off = !S.search, form = $('#similar-form'); step.dataset.on ??= step.dataset.say; step.classList.toggle('off', off);
-  step.dataset.say = off ? 'Pinecone isn’t answering right now, so the search is off. Everything else works.' : step.dataset.on; document.dispatchEvent(new Event('stops')); form.querySelectorAll('input, button').forEach(e => e.disabled = off);
+  $('#similar').hidden = S.owner && !S.search; const step = $('#step-similar'), off = !S.search; step.dataset.on ??= step.dataset.say; step.classList.toggle('off', off);
+  step.dataset.say = off ? 'Pinecone isn’t answering right now, so the search is off. Everything else works.' : step.dataset.on; document.dispatchEvent(new Event('stops')); $('#similar-text').disabled = off; canFind();
   $('#similar-note').textContent = S.owner ? 'This searches your own photos. Their captions, names, dates and clues are kept in your Pinecone index, apart from the public samples.' : 'Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.';
   if (off && !S.owner) fill($('#similar-note'), asking ? 'Pinecone isn’t answering yet. Trying again by itself.' : ['The search is off, because Pinecone isn’t answering or isn’t connected. Everything else works. ', h('button.quiet.small', { type: 'button', onclick: searchBack }, 'Try again')]);
-  fill($('#similar-chips'), !S.owner && TRY.map(t => h('button', { type: 'button', disabled: off, onclick: () => { $('#similar-text').value = t; find(t); } }, t)));
+  $('#similar-chips').hidden = !!S.owner; $('#similar-chips').querySelectorAll('button').forEach(b => b.disabled = off); const say = $('#similar-say'); say.hidden = off; say.textContent = S.owner ? 'Type what you remember.' : 'Type or tap a suggestion.';
 }
+const canFind = () => $('#similar-form button').disabled = $('#similar-text').disabled || !$('#similar-text').value.trim();
+$('#similar-text').addEventListener('input', canFind); canFind();      // also what the browser kept in the box after a reload
 let looking = 0, asking = false;
 async function searchBack() {                               // it only asks whether Pinecone is connected yet, and searches for nothing
   if (asking || S.search) return; asking = true; finder();
@@ -86,9 +87,10 @@ async function results(title, get) {
       r.hits.length ? h('div.shots', {}, r.hits.map(p => { const c = all.find(q => q.id === p.id); return h('button.hit', { disabled: !c, onclick: () => look(c) }, h('img', { src: p.thumb, alt: '', loading: 'lazy' }), h('b', {}, cap(p.date)), h('span', {}, p.caption || 'No caption yet'), h('span.soft', {}, p.reason)); })) : h('p', {}, 'Nothing yet. New photos take a few seconds to show up.'));
   } catch (e) { if (mine !== looking) return; if (passing(e)) return fill(el, h('p.say.warn', {}, 'Pinecone didn’t answer just now. Everything else works. ', h('button.quiet.small', { onclick: () => results(title, get) }, 'Try again'))); fill(el); toast(e.message); if (e.status === 503) { S.search = false; finder(); } }
 }
-const find = text => results(`“${text}”`, () => api('/api/search', { text }));
+const find = async text => { fill($('#similar-found'), h('p', {}, h('span.busy', { style: 'display:inline-flex' }), ' Waking up the search')); await loaded; if (!S.search) return fill($('#similar-found')); return results(`“${text}”`, () => api('/api/search', { text })); };
 function alike(p) { $('#similar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); return results(`Photos like “${p.caption || cap(p.date)}”`, () => api(`/api/similar/${p.id}`)); }
 $('#similar-form').addEventListener('submit', e => { e.preventDefault(); const t = $('#similar-text').value.trim(); if (t) find(t); });
+$('#similar-chips').addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') return; $('#similar-text').value = e.target.textContent; canFind(); find(e.target.textContent); });
 const showAlike = async () => { await loaded; if (S.search && !S.owner) alike(S.demo.find(p => p.id === LIVE)); };      // only a click on the step asks Pinecone, never opening the page
 $('#step-similar').addEventListener('click', showAlike);
 
@@ -222,7 +224,7 @@ function details(scan, pts, how) {
     const lead = onIt ? ['The print says ', h('b', {}, `“${guess.stamp_text}”`), '.'] : back_ ? ['The back says ', h('b', {}, `“${guess.back_text}”`), '.'] : guess.clues.length > 0 && ['One clue: ', guess.clues[0], '.'];
     fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note),
       h('div.result', {}, h('span', {}, guess.exact ? 'Shoebox found' : guess.from === guess.to ? 'Shoebox thinks' : 'Shoebox’s best answer'), h('div.found', {}, line), lead && h('p.lead', {}, lead), guess.how !== 'back' && clueUp(scan, guess, asked), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`)),
-      scan.demo && h('div.row', {}, h('a.btn.main', { href: '#undo' }, 'Next: date a whole Box folder'), S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one')), why,
+      scan.demo && h('div.row', {}, h('a.btn.main', { href: '#undo' }, 'Next: practice a Box batch'), S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one')), why,
       did.children.length > 0 && h('div.path', {}, h('b', {}, 'Where Gemini looked'), did), guess.stamp_text && !onIt && h('p', {}, 'The print says ', h('b', {}, `“${guess.stamp_text}”`)), guess.back_text && !back_ && h('p', { style: 'font-family:var(--hand)' }, `“${guess.back_text}”`), guess.clues.length > (onIt || back_ ? 0 : 1) && h('div', {}, h('b', {}, 'Other clues'), h('ul.clues', {}, guess.clues.slice(onIt || back_ ? 0 : 1).map(c => h('li', {}, c)))),
       h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`),
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),

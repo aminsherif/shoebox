@@ -11,14 +11,15 @@ Undo rewinds the entire Sprite to before the batch.
 
 ## Try in 60 seconds
 
-The strip at the top of the page has the same five steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
+The strip at the top of the page has the same six steps. Opening a link never starts anything: Gemini runs only when you press **Run it live**.
 
 1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Gemini finds the clue in a 1940 family photo while you watch. There are 12 live runs a day
    for everybody together; after that you get the saved answer, and the page says so.
-2. **[See the Box folders](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
-3. **[Edit the family timeline](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
-4. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use and her fork is refused, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
-5. **[Search with Pinecone](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. If Pinecone doesn't answer, the page tries again a few times, then says so.
+2. **[Try a Box batch](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo).** Date a folder of four samples, correct or approve them, and undo it all with one click. It is a practice copy in your browser with saved answers: no AI runs, and nothing in Box changes.
+3. **[Look in Box](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** To date, a folder for each decade, and the files anyone can read. Marked "Live from Box" or "Saved copy".
+4. **[Fix a family year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple).** Fix the planted wrong year in a practice copy, and fixed rules date the photo again with no AI.
+5. **[Ask Grandma safely](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof).** What the main Sprite may use and her fork is refused, recorded on the live Sprites. Then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
+6. **[Search](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar).** "A family with their horse" finds one. If Pinecone doesn't answer, the page tries again a few times, then says so.
 
 **Connectors:** Gemini (looks at the photo), Box (the family archive), Pinecone (the search) and Tigris (the fallback when Box isn't connected). No API key is on the Sprite.
 
@@ -45,8 +46,8 @@ of it would be hard to build anywhere else:
   whole machine, program and catalog together, goes back to that moment. The page waits and reconnects by itself.
 
 Both need the owner's passcode. Without it, you can still [try a sample of Grandma's page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma)
-and watch [an Undo clip](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) on the live site, beside what the live Sprite did on December 28, 2026. Her page there is only a sample and copies nothing: just the owner's
-**Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. **The Undo clip is a practice clip:**
+and [date and undo a practice folder](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) on the live site, above what the live Sprite did on December 28, 2026. Her page there is only a sample and copies nothing: just the owner's
+**Ask Grandma** button copies a real Sprite, and that copy is deleted when the owner ends the link. **The clip of the owner's screen there is a practice clip:**
 it was recorded on one computer with stand-ins, not on the live Sprite. There is no public Undo, because it goes back for everyone.
 <!-- UNDO CLIP: for a live recording, replace shoebox/static/undo.mp4 and undo.webp, change UNDO_CAPTION in shoebox/shell.py, and change the sentence above. -->
 
@@ -73,8 +74,8 @@ folders that anyone in the family can be shown without this program:
 - **Untouched originals, and finished photos** with a folder for each decade.
 - **A "To date" folder.** Drop photos in it from any device, then press **Date the whole folder**. After one yes to Gemini and one
   checkpoint, the agent works through up to ten photos and brings back one list: ready, needs your corners, or ask Grandma. Nothing is
-  filed before **Accept all**. It waits out Gemini's limit per minute, up to three
-  times. At the daily limit it stops, and the rest keep waiting. The originals stay as they are.
+  filed before **Accept all**. It waits out Gemini's limit per minute, up to six
+  times. You can change a date right in the list. At the daily limit it stops, and the rest keep waiting. The originals stay as they are.
 - **Family timeline.md,** agent memory you can edit. It is a plain file with birth and wedding years. Change it in Box, press **Sync from
   Box**, and Shoebox shows the difference for review. Only after a yes does it check every photo against the new years and suggest better dates,
   without asking Gemini.
@@ -104,10 +105,10 @@ Visitors' photos never go to Box. They download theirs, and Shoebox clears it af
 
 1. **Finds the print.** It cuts the print out of the picture and straightens it. If it isn't sure, you drag four corners.
 2. **Works out when.** If you agree, a small Gemini agent looks at the photo. It decides for itself whether to look closer at a
-   corner, check what the family has already dated, ask to see the back, or leave a question for Grandma. It gives a date or a
-   range of years and says what it saw. If the fixed rules reject that, it gets one more try. You confirm or correct it.
+   corner or at one detail, check what the family has already dated, ask to see the back, or leave a question for Grandma. It gives a date or a
+   range of years and says what it saw. A date read off the print counts as exact only when the writing it copied really says so. If the fixed rules reject that, it gets one more try. You confirm or correct it.
 3. **Writes it down.** The date, caption and names go into the photo file itself, so Windows and Google Photos put it under the
-   right year, not under today.
+   right year, not under today. They need one exact day to sort by, so a year alone is stored as 1 July, and Shoebox still shows only the year.
 4. **Checks and remembers.** Fixed rules, with no AI, compare each date with the type of print and with birth and wedding years the
    owner entered. The years stay here. If the rules reject Gemini's first answer, it hears only "too early" or "too late", with its own
    answer repeated. That is a tiny hint about a family year, and nothing more is sent: no year, no name and no reason. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests

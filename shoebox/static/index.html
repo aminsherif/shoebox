@@ -12,31 +12,31 @@
 <meta name="twitter:description" content="A personal AI agent on a Fly.io Sprite that dates old family prints and keeps them in Box."><meta name="twitter:image" content="{{site}}/static/share.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%231f4a3d' d='M2 8h28v6H2z'/><path fill='%23c9a26f' d='M4 14h24v13H4z'/><path fill='%23fff' d='M10 17h12v6H10z'/></svg>">
 <script src="/static/theme.js"></script><link rel="stylesheet" href="/static/style.css"><link rel="modulepreload" href="/static/common.js">
-<link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<noscript><style>#scan,#ripple,#similar,.tour,.theme,#try,#judge-off,#stops-more,#go{display:none}.tree button{pointer-events:none}</style></noscript>
-<script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script>
+<link rel="preload" href="/static/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<noscript><style>#scan,#ripple,#similar,.tour,.theme,#try,#judge-off,#stops-more,#go,.ask-bar{display:none}.tree button{pointer-events:none}</style></noscript>
+<script type="module" src="/static/app.js"></script><script type="module" src="/static/home.js"></script><script type="module" src="/static/batch.js"></script>
 </head>
 <body>
 <nav class="judge" aria-label="60-second tour"><div class="wrap">
   <div class="stops" id="stops"><b>60-second tour</b>
   <a href="#live" data-say="Press “Run it live”, and watch Gemini find the clue that gives the year away.">1. Date a photo live</a>
-  <a href="#inside" data-say="Open a folder or a file. The photos live in plain Box folders, so nothing is locked inside Shoebox.">2. See the Box folders</a>
-  <a href="#ripple" data-say="Press “Fix the wrong year”, then approve it. Fixed rules date the photos again, with no AI.">3. Edit the family timeline</a>
-  <a href="#proof" data-say="Read the table, then try a sample of her page. Her copy can’t open your things.">4. Ask Grandma safely</a>
-  <a href="#similar" id="step-similar" data-say="Type something you remember. Pinecone finds photos by meaning, not by file name.">5. Search with Pinecone</a>
-  <span class="more"><a href="#undo" id="tour-undo">Undo clip (practice)</a>{{box}}<span>{{here}}</span></span></div>
+  <a href="#undo" data-say="Date a whole Box folder, approve it, then take it all back. It’s a practice copy, so press anything.">2. Try a Box batch</a>
+  <a href="#inside" data-say="Open a folder or a file. The photos live in plain Box folders, so nothing is locked inside Shoebox.">3. Look in Box</a>
+  <a href="#ripple" data-say="Press “Fix the wrong year”, then approve it. Fixed rules date the photos again, with no AI.">4. Fix a family year</a>
+  <a href="#proof" data-say="Read the table, then try a sample of her page. Her copy can’t open your things.">5. Ask Grandma safely</a>
+  <a href="#similar" id="step-similar" data-say="Type something you remember. Pinecone finds photos by meaning, not by file name.">6. Search</a>
+  <span class="more">{{box}}<span>{{here}}</span></span></div>
   <button type="button" id="stops-more" aria-label="Show the next steps">›</button>
   <button type="button" id="judge-off" aria-label="Hide the tour">Hide</button></div></nav>
-<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><button type="button" id="tour-back" disabled>Previous</button><button type="button" id="tour-next">Next</button></div><p id="tour-say" aria-live="polite"><b>Step 1 of 5.</b> Press “Run it live”, and watch Gemini find the clue that gives the year away.</p></div></div>
+<div class="tour guest" id="tour" role="group" aria-label="This step of the tour"><div class="wrap"><div class="row"><button type="button" id="tour-back" disabled>Previous</button><button type="button" id="tour-next">Next</button></div><p id="tour-say" aria-live="polite"><b>Step 1 of 6.</b> Press “Run it live”, and watch Gemini find the clue that gives the year away.</p></div></div>
 <header class="lid"><div class="wrap">
   <div class="hello"><div class="sizelabel"><h1>Shoebox</h1><dl><div><dt>Years</dt><dd id="span">{{span}}</dd></div><div><dt>Photos</dt><dd id="many">{{many}}</dd></div></dl></div>
   <p class="pitch" id="pitch">When was this photo taken?</p>
   <p class="sub" id="sub">Shoebox dates old family photos: Gemini finds the clues, and Box keeps the original and files the dated copy by decade. Grandma answers questions on her own locked copy of the Sprite, and Undo rewinds the whole Sprite.</p>
-  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" id="try">See the saved answer</button><a class="btn" id="refused" href="#proof">See what Grandma’s copy is refused</a><a class="btn" href="#undo">See an Undo</a></p>
-  <p class="sub guest" id="begin-note">A live run sends this public photo to Gemini. There are {{runs}} a day for everybody together, and after that you get the saved answer. <b>Live:</b> Gemini, Pinecone, and Box wherever it says so. <b>Practice copies:</b> the timeline, Grandma’s page and the Undo clip.</p></div>
+  <p class="row guest" id="begin"><a class="btn" id="go" href="#live">Run it live</a><button type="button" id="try">See the saved answer</button><a class="btn" href="#undo">Try a Box batch</a><a class="btn" id="refused" href="#proof">What Grandma’s copy is refused</a></p>
+  <p class="sub guest" id="begin-note">A live run sends this public photo to Gemini. There are {{runs}} a day for everybody together, then you get the saved answer. <b>Live:</b> Gemini, Pinecone, and Box wherever it says so. <b>Practice copies:</b> the Box batch, the timeline and Grandma’s page.</p></div>
   <figure class="hero guest"><img src="/static/hero.webp" width="880" height="682" fetchpriority="high" alt="Jack Whinery, his wife and their youngest child in their cabin in Pie Town, New Mexico. A calendar hangs on the wall behind them.">
-    <img class="clue" src="/static/calendar.webp" width="780" height="198" alt="The calendar on the wall, up close. It says Greetings 1940.">
-    <figcaption><span><span class="badge">Saved answer</span> <b>1940.</b> Gemini looked closer at the calendar on the wall and read “Greetings 1940”.</span></figcaption></figure>
+    <figcaption><details><summary>Have a guess, then see the clue</summary><img class="clue" src="/static/calendar.webp" width="780" height="198" loading="lazy" alt="The calendar on the wall, up close. It says Greetings 1940."><p><span class="badge">Saved answer</span> <b>1940.</b> Gemini looked closer at the calendar on the wall and read “Greetings 1940”.</p></details></figcaption></figure>
   <button class="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode">Dark</button>
   <div class="peek" id="peek" hidden aria-hidden="true"></div>
   <ul class="made guest" aria-label="What it runs on"><li><b>Fly.io Sprites</b> the computer it lives on</li><li><b>Box</b> the family archive</li><li><b>Gemini</b> finds the clues</li><li><b>Pinecone</b> finds similar photos</li><li class="note">Every key stays outside the Sprite. Tigris is only the fallback when Box isn’t connected.</li></ul>
@@ -49,14 +49,20 @@
   <section id="scan" aria-live="polite">{{scan}}</section>
   <p class="soft" id="sprite" style="margin-top:14px;max-width:none"{{asleep}}>{{lives}}</p>
   <section id="folder" hidden></section>
+  <section id="undo" class="guest"><div class="table stack">
+    <div class="top"><h2>Date a Box folder, then undo it</h2><span class="badge">Practice copy</span></div>
+    <p>This is the owner’s best trick, for you to try. The four photos are public and the answers are Gemini’s, saved earlier. It all happens in your browser: no AI runs, and nothing in the real Box changes. The real Undo takes the whole Sprite back for everyone, so only the owner can press it. Even then, the originals stay in Box.</p>
+    {{batch}}
+    {{undo}}
+  </div></section>
   <section id="inside" class="guest"><div class="table">
     <div class="top"><h2>Inside Box</h2></div>
-    <p style="margin-bottom:18px">Box is where the family’s photos live, in plain folders anyone can read without Shoebox. This is the real flow, on a public shelf with the 12 samples only. The family’s own files are never shown here. <b>On 28 December 2026, Shoebox rebuilt its catalog from Box alone, with 0 AI calls.</b> That was a test with the family’s 2 photos, both found again.</p>
+    <p>Plain folders anyone can read without Shoebox. This public shelf has the 12 samples only, never the family’s own files.</p><p><b>On 28 December 2026, Shoebox rebuilt its catalog from Box alone, with 0 AI calls.</b></p><p style="margin-bottom:18px">That was a test with the family’s 2 photos, both found again.</p>
     <div id="inside-box">{{inside}}</div>
   </div></section>
   <section id="ripple" class="guest"><div class="table">
     <h2>Fix one year in a file, and a photo gets a better date</h2>
-    <p style="margin:10px 0 18px">This is a practice copy of Family timeline.md, the file in Box where the owner keeps birth and wedding years. <b>One year in it is wrong on purpose.</b> Fix it, look at the change and approve it. Fixed rules then check every photo again, with no AI. The people’s years are made up, and the photos and their real dates are real.</p>
+    <p style="margin:10px 0 18px">This is a practice copy of Family timeline.md, the file in Box with birth and wedding years. <b>One year is wrong on purpose.</b> Fix it and approve the change, and fixed rules check every photo again, with no AI. The people’s years are made up. The photos and their real dates are real.</p>
     <div id="ripple-try">{{ripple}}</div>
   </div></section>
   <section id="proof" class="guest"><div class="table stack">
@@ -65,21 +71,16 @@
     {{proof}}
     <p class="row"><a class="btn" href="/try/grandma">Try a sample of her page</a></p>
   </div></section>
-  <section id="undo" class="guest"><div class="table stack">
-    <h2>Undo rewinds the whole computer</h2>
-    <p>Shoebox saves its Sprite before each batch of photos, and Undo takes everything back to that moment. Your originals stay in Box, because Box isn’t rewound. Only the owner can press it on the live site, since it goes back for everyone.</p>
-    {{undo}}
-  </div></section>
   <section id="similar"><div class="table">
     <div class="top"><h2>Find photos like this one</h2></div>
-    <p id="similar-what">Type what you remember, or open any photo in the box and press “Find photos like this”. Pinecone gets short descriptions in words, never pictures, and compares what they mean.</p>
+    <p id="similar-what">Type what you remember. Pinecone compares what the descriptions mean, and never gets a picture.</p>
     <form class="row" id="similar-form" role="search"><input id="similar-text" maxlength="200" autocomplete="off" aria-label="What are you looking for?" placeholder="Wedding at the beach in the 70s"><button class="main" disabled>Search the box</button></form>
     <div class="chips" id="similar-chips"><button type="button" disabled>A day at the beach</button><button type="button" disabled>Children at school</button><button type="button" disabled>A family with their horse</button><button type="button" disabled>The city in the 70s</button></div>
     <div id="similar-found" class="stack" role="status"></div>
     <p class="soft" id="similar-note">Visitors search the 12 public samples only. What you type is sent to Pinecone, so please leave out anything private.</p>
   </div></section>
-  <section id="uses" class="guest"><div class="table">
-    <h2 style="margin-bottom:14px">What it uses, and for what</h2>
+  <section id="uses" class="guest"><details class="table">
+    <summary><h2>What it uses, and for what</h2></summary>
     <table class="uses">
       <tr><th scope="rowgroup" colspan="2">Fly.io Sprites</th></tr>
       <tr><th scope="row">Checkpoint and restore</th><td>Saves the whole computer before a batch. Undo puts it back.</td></tr>
@@ -94,7 +95,7 @@
       <tr><th scope="row">Pinecone records and search</th><td>Turns descriptions into vectors itself (integrated embedding) and finds the closest.</td></tr>
       <tr><th scope="row">Tigris, S3 files</th><td>The fallback archive when Box isn’t connected.</td></tr>
     </table>
-  </div></section>
+  </details></section>
   <section id="things" hidden></section>
   <section id="box"></section>
 </main>

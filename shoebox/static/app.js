@@ -29,10 +29,11 @@ function draw() {
   const names = Object.keys(by).sort();
   fill($('#box'), 
     h('h2', {}, S.owner ? 'In the box' : 'The sample box'),
-    !S.owner && h('p.soft', { style: 'margin-top:6px' }, 'Public domain photos to look through and try. Anything you scan joins them on this device only, and leaves Shoebox after a day.', ' ', h('a', { href: '/demo/album.pdf' }, 'See them as a printed album (PDF)'), '.'),
+    !S.owner && h('p.soft', { style: 'margin-top:6px' }, 'Public domain photos to open and try. Anything you scan joins them on this device only, for a day. ', h('a', { href: '/demo/album.pdf' }, 'See them as a printed album (PDF)'), '.'),
     !S.owner && shown && h('p.soft', { style: 'margin-top:6px' }, h('span.badge', { className: shown.from ? 'badge live' : 'badge' }, shown.badge), ' ', shown.from ? `Checked against a public shelf in Box on ${clock(shown.read_at)}. ${shown.ids.length < shown.of ? `${shown.of - shown.ids.length} of ${shown.of} didn’t match Shoebox’s own copy exactly, so ${shown.of - shown.ids.length === 1 ? 'it isn’t' : 'they aren’t'} shown.` : `All ${shown.of} match Shoebox’s own copies exactly.`}` : shown.answered ? `Box answered on ${clock(shown.read_at)}, but no sample on its public shelf matched, so these are Shoebox’s own copies.` : `The shelf in Box can’t be read right now, so ${shown.cached ? `this is what was there on ${clock(shown.read_at)}, shown from Shoebox’s own copies.` : 'these are Shoebox’s own copies.'}`, shown.retry && h('button.quiet.small', { onclick: () => { shown = null; fromBox(); } }, 'Try again')),
     !all.length && h('div.empty', { style: 'margin-top:20px' }, 'Nothing here yet. Scan your first print above, and its decade will appear here.'),
-    ...names.map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
+    !S.owner && h('div.prints.flat', {}, [...all.filter(p => p.scope !== 'demo'), ...all.filter(p => p.scope === 'demo')].map(print)),
+    ...(S.owner ? names : []).map((d, i) => h('section.divider', { style: `--at:${Math.min(i % 6 * 13, 78)}%`, ariaLabel: `The ${d}` }, h('h3', {}, d), h('div.prints', {}, by[d].map(print)))) ,
   );
   if (all.length) $('#box').querySelectorAll('.divider').forEach((e, i) => e.style.marginTop = i ? '62px' : '70px');
   const on = S.sprite, both = on.connected.join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -193,11 +194,11 @@ function details(scan, pts, how) {
   const years = h('div.years', { ariaHidden: 'true' }, h('div.rule'), [1840, 1880, 1920, 1960, 2000].map(y => h('div.tick', { style: `left:${at(y)}%` }, h('b', { style: y === 1840 ? 'left:0;transform:none' : '' }, y))), band);
   when.el.addEventListener('change', () => { const d = when.get(), a = parseInt(d.date_from), b = parseInt(d.date_to || d.date_from); if (a > 1800 && b >= a) { band.style.left = at(a) + '%'; band.style.width = at(b) - at(a) + '%'; } });
   when.el.addEventListener('change', recheck); words.addEventListener('change', recheck);
-  const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why), s.place && closer(s, scan.sent || `/photo/${scan.id}/${s.side === 'back' ? 'back-view' : 'plain'}.jpg?s=${asked}`));
+  const did = h('ol.steps', { ariaLabel: 'What Gemini did' }), step = s => h('li', {}, s.did, s.why && h('span.soft', {}, ': ' + s.why), (s.place || s.box) && closer(s, scan.sent || `/photo/${scan.id}/${s.side === 'back' ? 'back-view' : 'plain'}.jpg?s=${asked}`));
   const follow = l => { for (const s of l.slice(did.children.length)) did.append(step(s)); };          // each step shows up as Gemini takes it
   const zoomed = h('div', { hidden: true }), mark = () => {              // where Gemini chose to look closer, drawn on the photo itself
-    const s = turn === 0 && guess?.steps?.find(s => s.place && s.side !== 'back'); zoomed.hidden = !s; if (!s) return; const [x, y] = PLACES[s.place] || PLACES.middle;
-    zoomed.className = 'zoomed'; zoomed.style.cssText = `left:${x * 45}%;top:${y * 45}%`; fill(zoomed, h('b', {}, `Gemini zoomed in here${scan.sample ? guess.live ? S.stand_ins ? ' (a stand-in)' : ' (live)' : ' (saved answer)' : ''}`));
+    const s = turn === 0 && guess?.steps?.find(s => (s.place || s.box) && s.side !== 'back'); zoomed.hidden = !s; if (!s) return; const [x, y, w, t] = area(s);
+    zoomed.className = 'zoomed'; zoomed.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${t * 100}%`; fill(zoomed, h('b', {}, `Gemini zoomed in here${scan.sample ? guess.live ? S.stand_ins ? ' (a stand-in)' : ' (live)' : ' (saved answer)' : ''}`));
   };
   const ask = async (ai, live) => {
     asked++; zoomed.hidden = true;
@@ -211,7 +212,7 @@ function details(scan, pts, how) {
     if (guess.how !== 'rough') rough.hidden = true;                                  // a rough guess has nothing to add to a real answer
     const line = guess.exact ? (guess.how === 'stamp' ? 'There is a date on the print' : 'There is a date on the back') : guess.from === guess.to ? `I think ${guess.from}` : `Somewhere from ${guess.from} to ${guess.to}`;
     const why = less && h('p', {}, `Rule check: ${guess.check.lines.filter(l => l.kind === 'narrow').map(l => l.text).join(' ')} So I put in ${less[0] === less[1] ? less[0] : `${less[0]} to ${less[1]}`}.`);
-    fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), scan.demo && h('div.row', {}, S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one'), h('a.btn', { href: '#undo' }, 'See an Undo')), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
+    fill(answer, [scan.sample && h('p', {}, h('span.badge', { className: guess.live ? 'badge live' : 'badge' }, guess.live ? S.stand_ins ? 'Live run, with a stand-in for Gemini' : 'Live answer from Gemini, just now' : 'Saved answer, not live')), guess.note && h('p.say.warn', {}, guess.note), did.children.length > 0 && did, h('div', {}, h('div.found', {}, line), scan.sample && scan.known && h('p.good', {}, `The source says ${scan.known}.`), h('p.soft', {}, `From ${guess.by}.${guess.learned ? ` It took ${guess.learned} of your past corrections into account.` : ''}`)), scan.demo && h('div.row', {}, S.search && h('button', { type: 'button', onclick: () => alike(S.demo.find(p => p.id === scan.demo)) }, 'Find photos like this one'), h('a.btn', { href: '#undo' }, 'Now date a whole Box folder')), guess.stamp_text && h('p', {}, 'The print says ', h('span.stamp', { style: 'background:#22302b;padding:5px 9px;border-radius:3px' }, guess.stamp_text)), guess.back_text && h('p', { style: 'font-family:var(--hand)' }, '“' + guess.back_text + '”'), guess.clues.length > 0 && h('ul.clues', {}, guess.clues.map(c => h('li', {}, c))), why,
       (back || guess.question) && h('div.say.stack', { style: 'gap:6px' }, back && h('p', {}, 'Gemini would like to see the back. ', h('button.quiet', { style: 'min-height:0;padding-block:0', onclick: () => bf.click() }, 'Add it and ask again')),
         guess.question && h('p', {}, `Worth asking your family: ${guess.question}`), guess.question && S.owner && h('p.soft', {}, 'Save a range of years and Grandma will see this on her page.'))]);
     rest.hidden = false; (scan.sample ? answer : save).scrollIntoView({ block: scan.sample ? 'start' : 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
@@ -228,9 +229,10 @@ function details(scan, pts, how) {
 }
 
 const PLACES = { 'top left': [0, 0], 'top right': [1, 0], 'bottom left': [0, 1], 'bottom right': [1, 1], middle: [.5, .5] };
-function closer(s, src) {                                   // the same piece Gemini was sent (dating.enlarge): 55% of the print
-  const [x, y] = PLACES[s.place] || PLACES.middle, piece = () => { const box = h('span.piece', {}, h('img', { src, alt: '', style: `left:${-x * 81.82}%;top:${-y * 81.82}%`, onload: e => box.style.aspectRatio = `${e.target.naturalWidth}/${e.target.naturalHeight}` })); return box; };
-  return h('button.closer', { ariaLabel: `See the ${s.place} bigger`, onclick: () => { const d = $('#look'); d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'What Gemini looked at'), h('button', { onclick: () => d.close() }, 'Close')), piece())); d.showModal(); } }, piece());
+const area = s => { if (s.box) return s.box; const [x, y] = PLACES[s.place] || PLACES.middle; return [x * .45, y * .45, .55, .55]; };      // the same piece Gemini was sent (dating.enlarge), as left, top, width and height
+function closer(s, src) {
+  const [x, y, w, t] = area(s), piece = () => { const box = h('span.piece', {}, h('img', { src, alt: '', style: `width:${100 / w}%;height:${100 / t}%;left:${-x / w * 100}%;top:${-y / t * 100}%`, onload: e => box.style.aspectRatio = `${e.target.naturalWidth * w}/${e.target.naturalHeight * t}` })); return box; };
+  return h('button.closer', { ariaLabel: `${s.did}. See it bigger`, onclick: () => { const d = $('#look'); d.replaceChildren(h('div.in', {}, h('div.row', { style: 'justify-content:space-between' }, h('h2', {}, 'What Gemini looked at'), h('button', { onclick: () => d.close() }, 'Close')), piece())); d.showModal(); } }, piece());
 }
 
 function done(p) {
@@ -244,17 +246,12 @@ function done(p) {
 
 // ---- the owner's things ------------------------------------------------------------------------------------------
 
-function visitors(el) {
-  fill(el, h('h2', { style: 'margin-bottom:14px' }, 'When it isn’t sure, or gets it wrong'), h('div.owner.pair', {},
-    h('div', {}, h('h3', {}, 'Ask Grandma'), h('p', {}, 'Shoebox copies its whole computer and sends her the link. She fixes dates there, and nothing changes at home until the owner agrees.'), h('div.row', {}, h('a.btn', { href: '/try/grandma' }, 'Try a sample of her page'))),
-    h('div', {}, h('h3', {}, 'Undo'), h('p', {}, 'Shoebox saves its computer before each batch of photos. Undo rewinds all of it, and the page finds its way back.'), h('div.row', {}, h('a.btn', { href: '#undo' }, 'See the clip and the real result')))));
-}
 const undoButton = () => {
   const b = S.batch, undo = h('button.danger', { disabled: !b?.changes || !b.possible || S.folder?.running, onclick: () => { if (confirm(`Take back ${b.changes} photo${b.changes === 1 ? '' : 's'}? The whole computer goes back to how it was at ${clock(b.started_at)}. Visitors’ scans since then go too.`)) busy(undo, rewind); } }, 'Undo this batch');
   return undo;
 };
 function things() {
-  const el = $('#things'); el.hidden = false; if (!S.owner) return visitors(el);
+  const el = $('#things'); el.hidden = !S.owner; if (!S.owner) return el.replaceChildren();
   const b = S.batch, r = S.review, a = S.album;
   const undo = undoButton();
   const grandma = h('button.main', { onclick: () => { if (!r || confirm('This ends the old link and removes that copy. Fixes and recordings you haven’t fetched will be lost. Carry on?')) busy(grandma, async () => { await api('/api/review/create', {}); await load(); }, 'Copying the computer'); } }, r ? 'Make a new link' : 'Make a link to send');
@@ -290,11 +287,11 @@ function folder() {
   const el = $('#folder'), f = S.owner && inBox() ? S.folder : null, left = S.owner && inBox() && waiting?.waiting || 0, held = f?.held || 0, now = JSON.stringify([f, left, S.batch, S.owner]);
   el.hidden = !f && !left; if (el.hidden) { drawn = ''; return el.replaceChildren(); } if (now === drawn) return; drawn = now;      // redrawn only when something changed, so pictures don't flicker
   const go = async (what, b, body, words) => busy(b, async () => { S.folder = await api(`/api/folder/${what}`, body); if (S.folder?.running) { folder(); follow(); } else { waiting = null; await load(); fromBox(); } }, words);
-  const done = f?.items.filter(i => i.state === 'saved').length || 0, unfiled = f?.items.filter(i => i.state === 'saved' && !i.filed).length || 0, tried = f?.items.filter(i => !['waiting', 'working'].includes(i.state)).length || 0, rest = Math.max(0, left - held), fresh = !f || f.state !== 'working' && f.state !== 'filing';
+  const done = f?.items.filter(i => i.state === 'saved').length || 0, unfiled = f?.items.filter(i => i.state === 'saved' && !i.filed).length || 0, ranges = f?.items.filter(i => i.state === 'ask' && !i.clash).length || 0, tried = f?.items.filter(i => !['waiting', 'working'].includes(i.state)).length || 0, rest = Math.max(0, left - held), fresh = !f || f.state !== 'working' && f.state !== 'filing';
   const ok = h('input', { type: 'checkbox', onchange: () => run.disabled = !ok.checked }), run = h('button.main', { disabled: true, onclick: () => go('start', run, { ai: ok.checked }, 'Saving a checkpoint first') }, held ? 'Carry on with the rest' : 'Date the whole folder');
   const yes = h('button.main', { disabled: !f?.can_accept, onclick: () => go('accept', yes, {}, 'Filing them') }, `Accept all${f?.can_accept ? ` (${f.can_accept})` : ''}`), back = h('button.quiet', { onclick: () => { if (!held || confirm('Throw these results away? The photos stay in Box and wait again.')) go('put-back', back, {}); } }, held ? 'Put them back' : 'Close this list');
   const line = !f ? `${many(left)} waiting in Box. Shoebox saves one checkpoint, works through up to 10 of them, and shows you one list.` : f.running ? (f.state === 'filing' ? 'Writing the dates into the files and filing them in Box.' : `Photo ${Math.min(tried + 1, f.items.length)} of ${f.items.length}. Nothing is filed until you accept.`)
-    : held ? `Nothing here has been filed yet. ${f.can_accept ? `Accept all puts ${many(f.can_accept)} in Box${held > f.can_accept ? ', and leaves the ones that need you' : ''}.` : 'These need you first.'}` : unfiled ? `${many(unfiled)} saved here, but Box hasn’t taken ${unfiled === 1 ? 'it' : 'them'} yet. Press Try now below.` : done ? `${many(done)} filed in Box.` : 'Nothing is left to accept.';
+    : held ? `Nothing here has been filed yet. ${f.can_accept ? `Accept all puts ${many(f.can_accept)} in Box${held > f.can_accept ? ', and leaves the ones that need you' : ''}. ${ranges ? `${ranges} of them ${ranges === 1 ? 'goes' : 'go'} in as a range of years. ` : ''}If a date is wrong, change it here first.` : 'These need you first.'}` : unfiled ? `${many(unfiled)} saved here, but Box hasn’t taken ${unfiled === 1 ? 'it' : 'them'} yet. Press Try now below.` : done ? `${many(done)} filed in Box.` : 'Nothing is left to accept.';
   fill(el, h('div.table', {}, h('div.top', {}, h('h2', {}, 'Date the whole folder'), h('div.row', {}, f && !f.running && back, held > 0 && !f.running && yes)), h('p', { role: 'status', className: f?.running ? 'row busy' : '' }, line),
     f?.note && h('p.say.warn', { style: 'margin-top:12px' }, f.note),
     f && GROUPS.map(([k, name]) => { const l = f.items.filter(i => i.state === k); return l.length > 0 && h('div.group', {}, h('h3', {}, `${name} (${l.length})`), l.map(folderRow)); }),
@@ -302,11 +299,16 @@ function folder() {
     fresh && rest > 0 && held < 10 && h('div.stack', { style: 'margin-top:18px' }, h('label.row', { style: 'flex-wrap:nowrap;align-items:flex-start;font-weight:400' }, ok, h('span', {}, `Send ${held || rest > 10 ? `up to ${10 - held} of these photos` : rest === 1 ? 'this photo' : `these ${rest} photos`} to Google’s Gemini to date them, with the family names, captions and dates saved here. It uses the free tier, and Google may use what is sent to improve its products.`)), h('div.row', {}, run))));
 }
 function folderRow(i) {
-  const held = ['ready', 'corners', 'ask'].includes(i.state), open = () => corners({ id: i.id, corners: i.corners, sure: i.state !== 'corners', box: i.box_id });
-  return h('div.fix', {}, i.thumb ? h('img', { src: i.thumb, alt: i.caption || i.name }) : h('div.blank'), h('div', {}, i.when && i.state !== 'waiting' ? h('div.found', {}, cap(i.when)) : h('b', {}, i.name), i.when && i.state !== 'waiting' && h('p', { style: 'font-family:var(--hand)' }, i.caption),
+  const held = ['ready', 'corners', 'ask'].includes(i.state), open = () => corners({ id: i.id, corners: i.corners, sure: i.state !== 'corners', box: i.box_id }), about = h('div'), mend = h('button', { onclick: () => edit() }, 'Change the date');
+  const edit = () => {                                      // the photo bigger, with its date and caption beside it. It stays a draft
+    const when = dateFields(i), text = captionField({ value: i.caption }).el, use = h('button.main', { onclick: () => busy(use, async () => { S.folder = await api('/api/folder/edit', { box_id: i.box_id, ...when.get(), caption: text.value }); folder(); }, 'Checking it') }, 'Use this date');
+    row.classList.add('open'); fill(about, h('img.big', { src: i.thumb, alt: i.caption || i.name }), i.question && h('p.say', {}, i.question), when.el, h('label', {}, 'Caption', text), h('div.row', {}, use, h('button', { onclick: () => { row.classList.remove('open'); show(); mend.focus(); } }, 'Leave it'))); when.el.querySelector('input').focus();
+  };
+  const show = () => fill(about, i.when && i.state !== 'waiting' ? h('div.found', {}, cap(i.when)) : h('b', {}, i.name), i.when && i.state !== 'waiting' && h('p', { style: 'font-family:var(--hand)' }, i.caption),
     i.state === 'saved' && !i.filed && h('p.bad', {}, 'Safe here, and waiting to go to Box.'), i.state === 'working' && !i.why && h('p.soft', {}, i.steps?.length ? i.steps.at(-1) : i.thumb ? 'Looking at it' : 'Getting it from Box'), i.why && i.state !== 'saved' && h('p', { className: i.clash ? 'bad' : 'soft' }, i.why), i.did?.length > 0 && held && h('p.soft', {}, `${i.did.join('. ')}.`),
-    i.state === 'ask' && i.question && h('p', {}, `Worth asking her: ${i.question}`), i.state === 'ask' && !i.clash && h('p.soft', {}, 'Accept it as a range, and Grandma will see it on her page when you make her link.')),
-    h('div.row', {}, held && h('button', { onclick: open }, i.state === 'corners' ? 'Set the corners' : 'Open it')));
+    i.state === 'ask' && i.question && h('p', {}, `Worth asking her: ${i.question}`), i.state === 'ask' && h('p.soft', {}, i.clash ? 'It won’t be filed until you change the date.' : 'Accept it as a range, and Grandma will see it on her page when you make her link.')); show();
+  const row = h('div.fix', {}, i.thumb ? h('img', { src: i.thumb, alt: i.caption || i.name }) : h('div.blank'), about, h('div.row', {}, held && !S.folder.running && i.state !== 'corners' && mend, held && !S.folder.running && h(i.state === 'corners' ? 'button' : 'button.quiet', { onclick: open }, i.state === 'corners' ? 'Set the corners' : 'Open it')));
+  return row;
 }
 function toDate() {                                         // photos the owner dropped in Shoebox/To date. They stay there, and Shoebox remembers which are done
   if (!inBox()) return false;

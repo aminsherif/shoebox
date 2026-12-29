@@ -29,5 +29,5 @@ export function recorder({ about, load, onchange = () => { } }) {
     player.querySelector('audio')?.pause(); mine.start(); state.textContent = 'I’m listening. Press Stop when you are done.'; label(); tick(); ticking = setInterval(tick, 250);
   }
   label(); if (load) load().then(b => { if (!got && !rec) { got = 'kept'; show(b, 'This is the voice note you sent.'); } }, () => { if (!got) { got = 'kept'; state.textContent = 'You sent a voice note. I can’t play it right now.'; label(); } });
-  return { el: h('div.voice', {}, kind ? button : h('p.soft', {}, 'This browser can’t record, but typing works just as well.'), h('p.soft', {}, about), state, player), get: () => got, busy: () => !!rec, stop: () => rec?.stop(), sent: () => { if (got) { got = 'kept'; state.textContent = 'Sent, with your answer.'; } } };
+  return { el: h('div.voice', {}, kind ? button : h('p.soft', {}, 'This browser can’t record, but typing works just as well.'), h('p.soft', {}, about), state, player), get: () => got, busy: () => !!rec, stop: () => rec?.stop(), kept: () => got === 'kept', sent: () => { if (got) { got = 'kept'; state.textContent = 'Sent, with your answer.'; } } };
 }

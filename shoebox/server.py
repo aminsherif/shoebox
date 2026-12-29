@@ -343,6 +343,7 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
     def folder_do(what):
         if what == "start": return jsonify(folder.start(body().get("ai"))), 202
         if what == "accept": return jsonify(folder.accept()), 202
+        if what == "edit": b = body(); return jsonify(folder.edit(str(b.get("box_id")), b.get("date_from"), b.get("date_to"), b.get("caption")))
         if what == "put-back": folder.put_back(); return jsonify(None)
         raise Refused("I can't do that.", 404)
 

@@ -106,6 +106,21 @@ def test_grandma_is_asked_when_the_range_is_wide_or_breaks_a_rule(kit, monkeypat
     f = go(kit, "accept"); assert states(f) == ["saved", "ask", "saved"]                                   # a date that breaks a rule is never filed by the lot
 
 
+def test_the_owner_changes_a_date_in_the_list(kit, monkeypatch):
+    for n in (1, 2): drop(kit, f"{n}.jpg", jpeg(n))
+    answers(kit, monkeypatch, *[{**NARROW, "year_from": 1930, "year_to": 1936}] * 2, NARROW); f = go(kit); bad = next(i for i in f["items"] if i["clash"]); n = len(kit.ai.calls)
+    edit = lambda who=None, **b: kit.post(who or kit.owner, "/api/folder/edit", **{"box_id": bad["box_id"], "date_from": "1975-06", "date_to": "", "caption": "At the lake", **b})
+    assert edit(kit.guest).status_code == 403 and edit(date_from="soon").status_code == 400 and edit(box_id="9").status_code == 404 and filed(kit) == []
+    f = edit().json; i = next(i for i in f["items"] if i["box_id"] == bad["box_id"]); assert (i["state"], i["clash"], i["when"], i["caption"]) == ("ready", False, "June 1975", "At the lake") and "You set this date" in i["why"] and f["can_accept"] == 2 and filed(kit) == [] and len(kit.ai.calls) == n
+    go(kit, "accept"); s = kit.owner.get("/api/state").json["family"]; assert {p["date_from"] for p in s} == {"1975-06", "1976"}
+    assert edit().status_code == 404                                                                      # it is filed now
+
+
+def test_a_moment_without_an_answer_is_waited_out(kit, monkeypatch):
+    drop(kit, "a.jpg", jpeg(1)); slept, sleep = [], time.sleep; monkeypatch.setattr(folder.time, "sleep", lambda s: slept.append(s) if s >= 10 else sleep(s))
+    answers(kit, monkeypatch, ServiceError("Gemini did not answer", 503), NARROW); assert states(go(kit)) == ["ready"] and slept == [10]
+
+
 def test_a_restart_in_the_middle(kit):
     for n in (1, 2, 3): drop(kit, f"{n}.jpg", jpeg(n))
     f = go(kit); r = kit.db.get("folder"); lost = r["items"][1]["photo_id"]; r["state"] = "working"; r["items"][1]["state"] = "working"; kit.k["archive"].discard(r["items"][2]["photo_id"]); r["items"][2].update(state="waiting", photo_id=None)

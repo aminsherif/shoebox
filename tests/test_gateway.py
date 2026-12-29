@@ -137,7 +137,7 @@ def test_gemini(gemini):
 
 
 def calls(*c, sig=None): return 200, {"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": n, "args": a, "id": f"c{i}"}, **({"thoughtSignature": sig} if sig else {})} for i, (n, a) in enumerate(c)]}}]}
-END = ("give_answer", {"year_from": 1984, "year_to": 1984, "caption": "A picnic", "clues": ["date stamp"], "stamp_date": "1984-08", "why": "done"})
+END = ("give_answer", {"year_from": 1984, "year_to": 1984, "caption": "A picnic", "clues": ["date stamp"], "stamp_text": "AUG 84", "stamp_date": "1984-08", "why": "done"})
 
 
 def test_the_agent_chooses_its_steps(gemini):
@@ -151,6 +151,12 @@ def test_the_agent_chooses_its_steps(gemini):
     assert two["contents"][1]["parts"][0]["thoughtSignature"] == "S1"                                       # sent back exactly as it came
     r = two["contents"][2]["parts"][0]["functionResponse"]; assert r["id"] == "c0" and base64.b64decode(r["parts"][0]["inlineData"]["data"]) == b"BIG"
     assert three["contents"][4]["parts"][0]["functionResponse"]["response"]["photos"][0]["caption"] == "Picnic"
+
+
+def test_it_can_ask_for_one_detail(gemini):
+    f, g = gemini; steps, looks = [], []; look = lambda **a: calls(("look_closer", {"side": "front", "place": "middle", "why": "a sign", **a}))
+    f.queue = [look(box=[100, 100, 200, 200]), look(box=[101, 99, 200, 201]), look(box=["x"]), calls(END)]; g.ask(b"front", None, {}, closer=lambda *w: looks.append(w) or b"BIG", step=steps.append)
+    assert looks == [("front", (.05, .05, .2, .2)), ("front", "middle")] and steps[0]["did"] == "Looked closer at a detail at the top left" and steps[0]["box"] == [.05, .05, .2, .2] and "place" not in steps[0] and steps[1]["place"] == "middle"      # the same detail isn't sent twice
 
 
 def test_the_agent_has_to_stop(gemini):
@@ -175,7 +181,7 @@ def test_when_the_tools_fail(gemini):
 def test_it_only_asks_for_help_when_unsure():
     t = lambda back=False, **a: dating.tidy_answer({"year_from": 1970, "year_to": 1980, "need_back": True, "question": "Whose car\nis this?", **a}, back)
     assert t()["need_back"] and t()["question"] == "Whose car is this?" and not t(back=True)["need_back"]
-    assert not t(year_to=1970)["need_back"] and not t(stamp_date="1975")["question"]
+    assert not t(year_to=1970)["need_back"] and not t(stamp_date="1975", stamp_text="1975")["question"]
 
 
 def test_strange_answers_are_made_safe():

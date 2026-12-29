@@ -70,8 +70,8 @@ def test_every_sample_can_be_tried_and_uses_up_no_scans(kit):
 def test_the_front_page_says_what_shoebox_is(kit):
     page = kit.guest.get("/").get_data(as_text=True); assert "personal AI agent" in page.split("<main")[0] and 'id="try"' in page
     bare = page.split("<noscript><section>")[1].split("</noscript>")[0]; assert "personal AI agent" in bare and "/demo/safety-proof.log" in bare and "needs JavaScript" not in page and all(w in page for w in ("To date", "Family timeline.md", "public shelf"))
-    hero = page.split('<header class="lid">')[1].split("</header>")[0]; assert all(w in hero for w in ("Fly.io Sprites", "Box", "Gemini", "Pinecone", "Tigris is only the fallback", "/static/hero.webp", "Saved answer", "Greetings 1940", "12 a day", "See what Grandma’s copy is refused", 'id="go" href="#live"'))
-    sub = hero.split('id="sub">')[1].split("</p>")[0]; assert sub.count(". ") + sub.endswith(".") == 2 and "loading" not in hero and sum((config.HERE / "static" / f).stat().st_size for f in ("hero.webp", "calendar.webp")) < 80_000
+    hero = page.split('<header class="lid">')[1].split("</header>")[0]; assert all(w in hero for w in ("Fly.io Sprites", "Box", "Gemini", "Pinecone", "Tigris is only the fallback", "/static/hero.webp", "Saved answer", "Greetings 1940", "12 a day", "What Grandma’s copy is refused", 'id="go" href="#live"'))
+    sub = hero.split('id="sub">')[1].split("</p>")[0]; assert sub.count(". ") + sub.endswith(".") == 2 and "loading" not in hero.split("<details>")[0] and sum((config.HERE / "static" / f).stat().st_size for f in ("hero.webp", "calendar.webp")) < 80_000
 
 
 def test_the_proof_and_the_folders_are_in_the_page_from_the_start(kit, tmp_path):
@@ -92,7 +92,7 @@ def test_the_page_is_the_same_for_everybody(kit):
 
 def test_the_judges_strip_and_link_cards_need_no_script(kit):
     page = kit.guest.get("/").get_data(as_text=True); strip = page.split('<nav class="judge"')[1].split("</nav>")[0]
-    assert all(w in strip for w in ("60-second tour", ">1. Date a photo live<", ">2. See the Box folders<", ">3. Edit the family timeline<", ">4. Ask Grandma safely<", "Undo clip (practice)", "Practice run on one computer")) and "{{" not in page
+    assert all(w in strip for w in ("60-second tour", ">1. Date a photo live<", ">2. Try a Box batch<", ">3. Look in Box<", ">4. Fix a family year<", ">5. Ask Grandma safely<", "Practice run on one computer")) and "{{" not in page
     assert 'id="ripple"' in page and 'id="proof"' in page and "/demo/safety-proof.log" in page
     for tag in ("og:title", "og:description", "og:image", "twitter:card", "twitter:image"): assert page.count(f'="{tag}"') == 1
     assert 'content="http://main/static/share.jpg"' in page and Image.open(config.HERE / "static/share.jpg").size == (1200, 630)

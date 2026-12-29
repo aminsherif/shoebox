@@ -1,8 +1,9 @@
-import { $, h, api, toast, busy, captionField, dateFields, nameFields } from './common.js';
+import { $, h, fill, api, toast, busy, captionField, dateFields, nameFields } from './common.js';
 import { recorder } from './voice.js';
 const TRY = location.pathname === '/try/grandma', token = location.pathname.split('/')[2], headers = { 'X-Review-Token': token }, pic = u => TRY ? u : `${u}&k=${token}`;
 const LANGS = [['en', 'English'], ['am', 'አማርኛ']]; let lang = 'en'; try { if (localStorage.getItem('lang') === 'am') lang = 'am'; } catch { }
-const speak = () => h('fieldset.speak', {}, h('legend', {}, 'If you record your voice, which language will you speak?'), LANGS.map(([k, name]) => h('label', { lang: k }, h('input', { type: 'radio', name: 'lang', value: k, checked: lang === k, onchange: () => { lang = k; try { localStorage.setItem('lang', k); } catch { } } }), name)));
+const speak = () => h('fieldset.speak', {}, h('legend', {}, 'If you record your voice, which language will you speak?'), LANGS.map(([k, name]) => h('label', { lang: k }, h('input', { type: 'radio', name: 'lang', value: k, checked: lang === k, onchange: () => { lang = k; try { localStorage.setItem('lang', k); } catch { } if (tongues.some(t => t() && t() !== k)) toast('That is for new recordings. To change one you already made, use the choice under it.'); } }), name)));
+const tongues = [];                                       // for each photo, the language of its recording, if it has one
 const SAMPLE = 'We took that one in the summer. My uncle had the camera, and nobody could stand still.';
 const heard = async id => { const r = await fetch(`/api/review/voice/${id}`, { headers }); if (!r.ok) throw new Error(); return r.blob(); };
 const years = v => v.date_to ? `${v.date_from} to ${v.date_to}` : v.date_from || 'no year';
@@ -11,17 +12,20 @@ function ask(p, names, canFix) {
   const f = p.fix || p, img = h('img', { src: pic(p.view), alt: p.caption || 'An old family photo', loading: 'lazy' });
   if (!canFix) return h('article.ask', {}, img, h('div.stack', {}, h('h2', {}, p.date[0].toUpperCase() + p.date.slice(1)), h('p', { style: 'font-family:var(--hand)' }, p.caption || 'No caption yet'), h('p', {}, p.people.join(', ') || 'No names yet')));
   const when = dateFields(f), who = nameFields(f.people, names), words = captionField({ value: f.caption }).el, note = h('textarea', { rows: 2, maxLength: 500, value: p.fix?.note || '' }), state = h('p.soft', { role: 'status' }, p.fix ? 'You have told us about this one. Thank you.' : '');
-  const voice = recorder({ about: TRY ? 'On this sample page your recording stays in this browser. It isn’t sent to anybody.' : 'Up to a minute. The owner gets your recording, and a service called Deepgram turns it into text for them.', load: p.fix?.voice && (() => heard(p.id)), onchange: () => TRY || (state.textContent = 'Not sent yet. Press “Send this” when you are ready.') });
+  const voice = recorder({ about: TRY ? 'On this sample page your recording stays in this browser. It isn’t sent to anybody.' : 'Up to a minute. The owner gets your recording, and a service called Deepgram turns it into text for them.', load: p.fix?.voice && (() => heard(p.id)), onchange: () => { mine = voice.get() ? lang : ''; tongue(); TRY || (state.textContent = 'Not sent yet. Press “Send this” when you are ready.'); } });
+  let mine = p.fix?.voice ? p.fix.lang || 'en' : '';        // the language of this one recording. Only the choice under it changes it
+  const pickLang = h('fieldset.speak', { hidden: true }), tongue = () => { pickLang.hidden = TRY || !mine; if (!pickLang.hidden) fill(pickLang, h('legend', {}, 'This voice note is in'), LANGS.map(([k, name]) => h('label', { lang: k }, h('input', { type: 'radio', name: `lang-${p.id}`, value: k, checked: mine === k, onchange: () => { mine = k; state.textContent = 'Not sent yet. Press “Send this” when you are ready.'; } }), name))); };
+  tongues.push(() => mine); tongue();
   const spoken = async () => {                              // the recording goes first, and the answer then says which one belongs to it
-    const v = voice.get(); if (!v) return null; if (v === 'kept') return { sha: p.fix.voice, lang: p.fix.lang || lang };
-    return { sha: (await api(`/api/review/voice/${p.id}`, v, { headers })).sha, lang };
+    const v = voice.get(); if (!v) return null; if (v === 'kept') return { sha: p.fix.voice, lang: mine };
+    return { sha: (await api(`/api/review/voice/${p.id}`, v, { headers })).sha, lang: mine };
   };
   const send = h('button.main', { onclick: () => voice.busy() ? toast('Press Stop first, then send it.') : TRY ? show() : busy(send, async () => { const said = await spoken(), me = $('#me').value; try { localStorage.setItem('who', me); } catch { } await api('/api/review/fix', { photo_id: p.id, who: me, ...when.get(), caption: words.value, people: who.get(), note: note.value, voice: said }, { headers }); p.fix = { ...p.fix, voice: said?.sha, lang: said?.lang }; voice.sent(); state.textContent = 'Thank you. That’s saved.'; toast('Thank you. That’s saved.'); }) }, 'Send this');
   const show = () => {                                      // the sample page: nothing leaves this browser
     const now = when.get(), rows = [[years(p), years(now)], [p.caption, words.value.trim()], ['', who.get().join(', ')]].filter(([a, b]) => a !== b), said = note.value.trim(), spoke = voice.get();
     state.className = 'say'; state.replaceChildren(...rows.length || said || spoke ? [h('div', {}, 'This is what the owner would see, to accept or dismiss:'), ...rows.map(([a, b]) => h('div.change', {}, a && h('del', {}, a), a && ' ', h('ins', {}, b || 'nothing'))), said && h('div', { style: 'font-family:var(--hand)' }, `“${said}”`), spoke && h('div', {}, h('p', {}, 'Your voice note, to listen to, with its words written out. Yours stayed in this browser, so here is a saved sample instead:'), h('p', {}, h('span.badge', {}, 'Sample transcript, written by us'), ' ', h('span', { style: 'font-family:var(--hand)' }, `“${SAMPLE}”`)))].filter(Boolean) : ['Change something or record a voice note first, then send it.']);
   };
-  return h('article.ask', {}, img, h('div.stack', {}, p.question && h('p.say', {}, 'Shoebox wonders: ' + p.question), when.el, h('label', {}, 'What is happening?', words), who.el, h('label', {}, 'Anything else you remember', note), voice.el, send, state));
+  return h('article.ask', {}, img, h('div.stack', {}, p.question && h('p.say', {}, 'Shoebox wonders: ' + p.question), when.el, h('label', {}, 'What is happening?', words), who.el, h('label', {}, 'Anything else you remember', note), voice.el, pickLang, send, state));
 }
 try {
   const s = await api(TRY ? '/api/try/grandma' : '/api/review/photos', undefined, { headers }); let who = ''; try { who = localStorage.getItem('who') || ''; } catch { }

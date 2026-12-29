@@ -18,7 +18,7 @@ const { chromium } = require('playwright'); const base = process.argv[2];
   for (const h of ['live', 'similar']) { await p.goto(base + '/try/grandma'); await p.goto(base + '/#' + h); await rest(); await p.reload(); await rest(); await p.goto(base + '/try/grandma'); await p.goBack(); await rest(); }
   is('loading asked something', runs === 0 && finds === 0);
   await p.goto(base + '/try/grandma'); await p.goto(base + '/#live'); await rest(); is('no photo ready', await p.isVisible('#scan >> text=Nothing is sent until you press it.'));
-  await p.click('#tour-next'); is('next', /Step 2 of 5/.test(await p.innerText('#tour-say'))); await p.click('#tour-back'); await p.waitForTimeout(500); is('the tour ran it', runs === 0);
+  await p.click('#tour-next'); is('next', /Step 2 of 6/.test(await p.innerText('#tour-say'))); await p.click('#tour-back'); await p.waitForTimeout(500); is('the tour ran it', runs === 0);
   await p.click('#step-similar'); await p.waitForSelector('.hit'); is('the step did not search', finds === 1 && runs === 0);
   await p.evaluate(() => { const g = document.querySelector('#go'); g.click(); g.click(); }); await p.waitForSelector('#scan .badge.live'); is('one click is one run, not ' + runs, runs === 1);
   await b.close();

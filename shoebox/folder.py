@@ -7,7 +7,7 @@ import json
 import threading
 import time
 
-from . import dating
+from . import dating, gateway
 from .archive import Refused
 from .db import now
 from .gateway import ServiceError
@@ -15,7 +15,7 @@ from .imaging import BadImage
 from .metadata import in_words
 
 MOST = 10                          # photos in one run
-PAUSES = 3                         # short waits for Gemini's limit per minute in one run, before it stops
+PAUSES = 6                         # short waits in one run, for Gemini's limit per minute or a moment without an answer, before it stops
 WIDE = 10                          # a range of more years than this is a question for Grandma
 HELD = ("ready", "corners", "ask")      # the three groups with a draft behind them
 
@@ -102,9 +102,9 @@ class Folder:
                 while i["state"] == "working":
                     try: self._date(i)
                     except ServiceError as e:
-                        wait = dating.pause(e) if pauses else None
+                        short = str(e) == "Gemini did not answer" and gateway.passing(e); wait = (dating.pause(e) or (10 if short else None)) if pauses else None
                         if wait is None: raise
-                        pauses -= 1; i["why"] = f"Gemini takes only so many requests a minute, so I'm waiting {round(wait)} seconds."; self._put(r); time.sleep(wait); i["why"] = ""; self._put(r)
+                        pauses -= 1; i["why"] = f"{'Gemini takes only so many requests a minute' if e.status == 429 else 'Gemini is busy'}, so I'm waiting {round(wait)} seconds."; self._put(r); time.sleep(wait); i["why"] = ""; self._put(r)
             except (Refused, BadImage) as e: self._drop(i, "failed", str(e))
             except ServiceError as e:
                 print("folder:", e, flush=True); asked = i["photo_id"]
@@ -146,6 +146,17 @@ class Folder:
             except Refused as e: print("folder:", e, flush=True); continue
             i["state"] = "saved"; self._put(r)
         self._put({**r, "state": "done"}); self.papers.record()
+
+    def edit(self, box_id, date_from, date_to, caption):
+        """The owner's own date for one draft, right in the list. It is still a draft, so nothing is filed."""
+        self._take()
+        try:
+            r = self._get() or {"items": []}; i = next((i for i in r["items"] if i["box_id"] == box_id and i["state"] in ("ready", "ask") and self._draft(i)), None)
+            if not i or self.undo.busy: raise Refused("That photo isn't in the list any more.", 404)
+            a, b, _, words, _ = self.archive._checked(date_from, date_to, caption, []); clash = [x["text"] for x in self.archive.check(self._draft(i), a, b, [], words)["lines"] if x["kind"] == "clash"]
+            i.update(state="ready", date_from=a, date_to=b, caption=words, clash=False, why=" ".join(["You set this date.", *clash])); self._put(r)
+        finally: self.lock.release()
+        return self.state()
 
     def put_back(self):
         """Throw the drafts away and close the list. The photos never left Box, so they are simply waiting again."""

@@ -21,7 +21,8 @@ def test_it_is_in_the_page_from_the_start(kit):  # noqa: F811
     for p in data: g = real[p["raw"][:-4]]["guess"]; assert (p["from"], p["to"]) == (g["from"], g["to"]) and p["ask"] == (not g["exact"] and g["to"] - g["from"] > folder.WIDE)      # the saved answers, sorted as the real folder sorts them
     assert [p["ask"] for p in data] == [False, False, False, True] and data[3]["question"] and shell.WIDE == folder.WIDE
     assert ">Practice a Box batch, then undo it</h2>" in undo and "In your browser: nothing changes on the Sprite or in Box" in undo and "no AI runs" in undo and "nothing in the real Box changes" in html.unescape(undo) and undo.index("Recorded on the live Sprite") < undo.index("<video") and undo.index("<summary>Watch an Undo (practice, with stand-ins)") < undo.index("<b>Practice: recorded") < undo.index("See the real restore") < undo.index("<video") and undo.index("batch-go") < undo.index("Recorded on the live Sprite")
-    line = "The live folder batch and its Undo have not been recorded on the Sprite yet; this is the practice version."; assert line in undo.split("</h2>")[1].split("batch-go")[0] and line in page.split('<a href="#inside" data-say="')[1].split('">')[0]
+    line = "This is the practice version. On 29 December 2026, the live Sprite dated and filed three photos from a Box folder, and one Undo took the catalog back to how it was."; assert line in undo.split("</h2>")[1].split("batch-go")[0] and line in page.split('<a href="#inside" data-say="')[1].split('">')[0]
+    assert '<a href="/demo/live-batch-undo.log">' in undo.split("</h2>")[1].split("batch-go")[0]
     js = (ROOT / "shoebox/static/batch.js").read_text(encoding="utf-8"); assert not re.search(r"fetch|\bapi\(|/api|localStorage|sessionStorage|setInterval|XMLHttp|sendBeacon", js) and "prefers-reduced-motion" in js
 
 

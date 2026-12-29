@@ -104,7 +104,7 @@ def test_the_page_is_full_before_it_wakes(kit):  # noqa: F811
     page = kit.guest.get("/").text; assert json.loads((ROOT / "demo/ripple.json").read_text()) == Ripple(kit.k["demo"]).start()      # after a change: python scripts/dated.py
     assert "Opening the file" not in page and "Fix the wrong year (1938 → 1931)" in page and "1897–1973" in page and page.count("Scan this sample:") == 6
     undo = page.split('<section id="undo"')[1].split("</section>")[0]
-    assert all(w in undo for w in ("Practice: recorded on one computer", "28 December 2026, 12:41 UTC", "rewound itself and came back", "same fingerprint, same version, same time", "The batch was empty", "hasn’t been recorded yet", "originals stay in Box"))
+    assert all(w in undo for w in ("Practice: recorded on one computer", "28 December 2026, 12:41 UTC", "rewound itself and came back", "same fingerprint, same version, same time", "That earlier batch was empty", "/demo/live-batch-undo.log", "originals stay in Box"))
 
 
 WALK = r"""

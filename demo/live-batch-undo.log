@@ -1,0 +1,128 @@
+Shoebox, a live folder batch and its Undo
+Made on the live Sprite shoebox-main at commit 2c3856e, with its owner's approval. Live Gemini on the free tier. No video was recorded.
+The Sprite's catalog was read directly in read-only mode through fly sprites exec; Box was listed and read through the Sprite's Box connector.
+
+Timeline
+2026-12-29 09:45:22 EAT (2026-12-29T06:45:22Z)  Record before state: read-only catalog snapshot and Box listing through the Box connector
+    {"counts": [{"scope": "family", "status": "saved", "n": 2}, {"scope": "guest", "status": "draft", "n": 25}, {"scope": "guest", "status": "saved", "n": 2}], "box_files": 42, "code": "866980f04a04"}
+2026-12-29 09:45:28 EAT (2026-12-29T06:45:28Z)  POST /api/login as owner
+    {"status": 200, "ok": true}
+2026-12-29 09:45:50 EAT (2026-12-29T06:45:50Z)  Upload 3 public domain samples to Shoebox/To date through GatewayBox.upload (shoebox.box)
+2026-12-29 09:45:50 EAT (2026-12-29T06:45:50Z)  POST /api/to-date as owner
+    {"status": 200, "response": {"items": [{"id": "2685613859170", "name": "live-batch-test-crystal-radio.jpg", "why": null}, {"id": "2685616882867", "name": "live-batch-test-lee-county-wagon.jpg", "why": null}, {"id": "2685612623267", "name": "live-batch-test-whinery-family.jpg", "why": null}], "others": 0, "waiting": 3}}
+2026-12-29 09:45:51 EAT (2026-12-29T06:45:51Z)  POST /api/folder/start {"ai": true} as owner
+2026-12-29 09:45:52 EAT (2026-12-29T06:45:52Z)  Folder start response
+    {"status": 202, "state": "working", "session": "session-20261229-064551-45e6f6"}
+2026-12-29 09:46:16 EAT (2026-12-29T06:46:16Z)  GET /api/folder: dating finished
+2026-12-29 09:46:16 EAT (2026-12-29T06:46:16Z)  GET /api/state: batch before accepting
+    {"status": 200, "batch": {"changes": 0, "id": "session-20261229-064551-45e6f6", "open": true, "possible": true, "started_at": "2026-12-29T06:45:51.602+00:00"}, "family": 2, "ai": {"label": "Gemini", "left": 197, "live": 2}}
+2026-12-29 09:46:23 EAT (2026-12-29T06:46:23Z)  POST /api/folder/accept {} as owner
+    {"status": 202, "state": "filing", "session": "session-20261229-064551-45e6f6"}
+2026-12-29 09:46:38 EAT (2026-12-29T06:46:38Z)  GET /api/folder: filing finished
+    {"state": "done", "saved": 3, "note": "", "items": [{"name": "live-batch-test-crystal-radio.jpg", "state": "saved", "filed": true}, {"name": "live-batch-test-lee-county-wagon.jpg", "state": "saved", "filed": true}, {"name": "live-batch-test-whinery-family.jpg", "state": "saved", "filed": true}]}
+2026-12-29 09:46:50 EAT (2026-12-29T06:46:50Z)  Record state after filing
+    {"counts": [{"scope": "family", "status": "saved", "n": 5}, {"scope": "guest", "status": "draft", "n": 25}, {"scope": "guest", "status": "saved", "n": 2}], "checkpoint": "{\"id\": \"session-20261229-064551-45e6f6\", \"via\": \"socket\"}"}
+2026-12-29 09:46:51 EAT (2026-12-29T06:46:51Z)  Private batch photos during the run: visitor requests and owner comparison
+2026-12-29 09:47:00 EAT (2026-12-29T06:47:00Z)  GET /api/state and GET /api/health before Undo
+    {"batch": {"changes": 3, "id": "session-20261229-064551-45e6f6", "open": true, "possible": true, "started_at": "2026-12-29T06:45:51.602+00:00"}, "health": {"boot": "a762002f9d84", "code": "866980f04a04", "ok": true, "role": "main", "undo": null}}
+2026-12-29 09:47:01 EAT (2026-12-29T06:47:01Z)  POST /api/undo {} as owner
+    {"status": 202, "mode": "restore", "changes": 3}
+2026-12-29 09:47:09 EAT (2026-12-29T06:47:09Z)  Sprite restored and answering again
+    {"seconds": 9.7, "health": {"boot": "568ae4d975ca", "code": "866980f04a04", "ok": true, "role": "main", "undo": null}, "polls_without_answer": 1}
+2026-12-29 09:47:12 EAT (2026-12-29T06:47:12Z)  POST /api/undo/finish with the Undo ticket
+    {"status": 200, "response": {"again": false, "files": 3, "in_tigris": 0}}
+
+Before
+  29 catalog photos: 2 saved owner photos, 25 visitor drafts and 2 saved visitor photos
+  42 files in Box under Shoebox/:
+    Shoebox: 4
+    Shoebox/Earlier copies: 2
+    Shoebox/Finished: 0
+    Shoebox/Finished/1890s: 1
+    Shoebox/Finished/1900s: 3
+    Shoebox/Public samples: 14
+    Shoebox/Public samples/Finished: 0
+    Shoebox/Public samples/Finished/1890s: 1
+    Shoebox/Public samples/Finished/1900s: 2
+    Shoebox/Public samples/Finished/1910s: 1
+    Shoebox/Public samples/Finished/1920s: 2
+    Shoebox/Public samples/Finished/1930s: 1
+    Shoebox/Public samples/Finished/1940s: 3
+    Shoebox/Public samples/Finished/1960s: 1
+    Shoebox/Public samples/Finished/1970s: 1
+    Shoebox/Raw captures: 3
+    Shoebox/To date: 1
+    Shoebox/Undo history: 2
+    existing original Shoebox/Raw captures/<existing original 1> (Box existing-original-1), SHA-1 928e81d12fc47d83ea9b11c3c7fae212ae428730
+    existing original Shoebox/Raw captures/<existing original 2> (Box existing-original-2), SHA-1 2a4555d4c389d9bbb18f6e3e7de539a27e1e5325
+    existing original Shoebox/Raw captures/<existing original 3> (Box existing-original-3), SHA-1 6bda5050139a684cd766961a2057cd6e2ec3ebc4
+    existing original Shoebox/To date/<existing original 4> (Box existing-original-4), SHA-1 2a4555d4c389d9bbb18f6e3e7de539a27e1e5325
+
+The batch
+  ok    checkpoint session-20261229-064551-45e6f6 was saved before dating
+  ok    live Gemini dated all three photos; nothing was filed in Box before Accept all
+  ok    whinery-family: Gemini said between 1940 and 1942; known date 1940. Filed as Gemini said, with no edits
+          Shoebox/To date/live-batch-test-whinery-family.jpg (Box 2685612623267), SHA-1 814afd706f264fa784e2e94879bd1c2a049c57ba
+          Shoebox/Raw captures/2026-12-29_raw_6716b932a7ee463f.jpg (Box 2685619372535), SHA-1 814afd706f264fa784e2e94879bd1c2a049c57ba
+          Shoebox/Finished/1940s/1940_to_1942_A-man-woman-and-child-pose-together-insi_20261229-064631-00071d.jpg (Box 2685617131087), SHA-1 b0772d0d114efd0dc8250f997e93a5133f56ca1d
+  ok    crystal-radio: Gemini said between 1920 and 1925; known date 1922. Filed as Gemini said, with no edits
+          Shoebox/To date/live-batch-test-crystal-radio.jpg (Box 2685613859170), SHA-1 30e48349df941d23adfcb36719776a95da585ead
+          Shoebox/Raw captures/2026-12-29_raw_1803f17dc35eedfa.jpg (Box 2685613628635), SHA-1 30e48349df941d23adfcb36719776a95da585ead
+          Shoebox/Finished/1920s/1920_to_1925_An-elderly-man-wearing-headphones-uses-a_20261229-064623-6d99bd.jpg (Box 2685614593672), SHA-1 d34d3dc25c098dbf20afe03c1043204b7f751a50
+  ok    lee-county-wagon: Gemini said between 1930 and 1940; known date 1935-08. Filed as Gemini said, with no edits
+          Shoebox/To date/live-batch-test-lee-county-wagon.jpg (Box 2685616882867), SHA-1 6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a
+          Shoebox/Raw captures/2026-12-29_raw_6985300cfa8a930e.jpg (Box 2685616630806), SHA-1 6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a
+          Shoebox/Finished/1930s/1930_to_1940_A-family-poses-together-on-a-wooden-farm_20261229-064628-be076e.jpg (Box 2685614596630), SHA-1 9071bc98e5dd1c2c49150c67477fd8cbce378101
+  ok    5 saved owner photos after filing, up from 2
+  ok    a visitor got 404 for each of the three filed photos, while the owner got 200
+
+Undo
+  ok    Undo restored the same Sprite to its checkpoint; it answered again after about 10 seconds with the same code. Nothing was deployed between the batch and Undo
+  ok    saved owner photos went back from 5 to 2, and the catalog from 32 to 29 photos
+  ok    catalog tables are identical to before: photos, history, people, corrections, facts, picked, stored, fixes, voices
+  ok    all 130 photo files on the Sprite are identical to before
+  ok    the three photos are waiting in Shoebox/To date again
+  ok    original unchanged, downloaded from Box: Shoebox/To date/live-batch-test-whinery-family.jpg, SHA-1 814afd706f264fa784e2e94879bd1c2a049c57ba
+  ok    original unchanged, downloaded from Box: Shoebox/Raw captures/2026-12-29_raw_6716b932a7ee463f.jpg, SHA-1 814afd706f264fa784e2e94879bd1c2a049c57ba
+  ok    original unchanged, downloaded from Box: Shoebox/To date/live-batch-test-crystal-radio.jpg, SHA-1 30e48349df941d23adfcb36719776a95da585ead
+  ok    original unchanged, downloaded from Box: Shoebox/Raw captures/2026-12-29_raw_1803f17dc35eedfa.jpg, SHA-1 30e48349df941d23adfcb36719776a95da585ead
+  ok    original unchanged, downloaded from Box: Shoebox/To date/live-batch-test-lee-county-wagon.jpg, SHA-1 6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a
+  ok    original unchanged, downloaded from Box: Shoebox/Raw captures/2026-12-29_raw_6985300cfa8a930e.jpg, SHA-1 6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a
+  ok    all 4 originals that were already in Box are unchanged, with the same SHA-1
+        Shoebox/Archive Index.md was updated by Shoebox; its content is again the same as before
+        Shoebox/Family record.md was updated by Shoebox; its content is again the same as before
+        Shoebox/Needs Grandma.md was updated by Shoebox; its content is again the same as before
+
+The site after Undo
+  ok    GET /api/health: {"status": 200, "boot": "568ae4d975ca", "code": "866980f04a04", "ok": true, "role": "main", "undo": null}
+  ok    GET /: {"status": 200}
+  ok    GET /api/samples: {"status": 200, "badge": "Live from Box", "from": "Box", "ids": 12}
+  ok    GET /demo/photo/whinery-family.jpg: {"status": 200}
+  ok    GET /api/inside: {"status": 200, "live": {"finished": true, "grandma": true, "index": true, "to_date": true}, "read_at": "2026-12-29T06:47:42.602+00:00", "reading": false, "retry": false}
+  ok    POST /api/search {"text": "a family with their horse"} as visitor (Pinecone): {"status": 200, "keys": ["by", "first", "hits", "ms", "searched"], "results": ["proctor-family", "lee-county-wagon", "whinery-family", "gainesville-studio", "temple-yard", "brooklyn-street"], "private_ids_present": 0}
+  ok    GET /api/similar/whinery-family as visitor (Pinecone): {"status": 200, "keys": ["by", "hits", "ms", "searched"], "results": ["pie-town-singing", "lee-county-wagon", "proctor-family", "brooklyn-street"], "private_ids_present": 0}
+  ok    GET /try/grandma: {"status": 200}
+  ok    GET /api/try/grandma: {"status": 200, "keys": ["can_fix", "names", "photos", "proof", "sample"]}
+  ok    Visitor requests for private photos and owner endpoints are refused: {"refused_requests": 25, "statuses": {"403": 9, "404": 16}, "visitor_state": {"status": 200, "owner": false, "family_present": false}}
+  ok    fly sprites network-policy show shoebox-main, and example.com from inside the Sprite: {"policy": {"rules": [{"action": "deny", "domain": "*"}]}, "example_com_http_code": "000", "remote_exit": 0}
+  ok    Owner view: GET /api/state, POST /api/to-date, GET /api/folder: {"status": 200, "family": 2, "to_date_status": 200, "to_date_waiting": 3, "folder": null}
+        Earlier checks of Pinecone returned 200, but the checking script itself looked for the wrong field and repeated them. It was corrected and ran those two checks again.
+        Before the run, Box answered some first requests with HTTP 500 (oauth_unreachable) while it was waking up; reading again worked.
+
+Left in Box
+Undo does not delete anything from Box. The owner can delete these files and folders, all added by this run:
+  folder  Shoebox/Finished/1920s (Box 452217690096)
+  file    Shoebox/Finished/1920s/1920_to_1925_An-elderly-man-wearing-headphones-uses-a_20261229-064623-6d99bd.jpg (Box 2685614593672)
+  folder  Shoebox/Finished/1930s (Box 452217822792)
+  file    Shoebox/Finished/1930s/1930_to_1940_A-family-poses-together-on-a-wooden-farm_20261229-064628-be076e.jpg (Box 2685614596630)
+  folder  Shoebox/Finished/1940s (Box 452218823121)
+  file    Shoebox/Finished/1940s/1940_to_1942_A-man-woman-and-child-pose-together-insi_20261229-064631-00071d.jpg (Box 2685617131087)
+  file    Shoebox/Raw captures/2026-12-29_raw_1803f17dc35eedfa.jpg (Box 2685613628635)
+  file    Shoebox/Raw captures/2026-12-29_raw_6716b932a7ee463f.jpg (Box 2685619372535)
+  file    Shoebox/Raw captures/2026-12-29_raw_6985300cfa8a930e.jpg (Box 2685616630806)
+  file    Shoebox/To date/live-batch-test-crystal-radio.jpg (Box 2685613859170)
+  file    Shoebox/To date/live-batch-test-lee-county-wagon.jpg (Box 2685616882867)
+  file    Shoebox/To date/live-batch-test-whinery-family.jpg (Box 2685612623267)
+  file    Shoebox/Undo history/undo_20261229-064700-ba6190.json (Box 2685616110592)
+Nothing that was in Box before this run was deleted.
+Result: passed

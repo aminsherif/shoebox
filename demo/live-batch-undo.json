@@ -1,0 +1,1106 @@
+{
+  "at": "2026-12-29T06:47:24Z",
+  "passed": true,
+  "site": "https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app",
+  "sprite": "shoebox-main",
+  "commit": "2c3856e",
+  "code": "866980f04a04",
+  "description": "The owner approved a real run of Date the whole folder with three public domain samples, then Undo. No video or screen recording was made during this run.",
+  "before": {
+    "at": {
+      "eat": "2026-12-29 09:45:22 EAT",
+      "utc": "2026-12-29T06:45:22Z"
+    },
+    "catalog_photos": 29,
+    "saved_owner_photos": 2,
+    "photos_by_scope_and_status": {
+      "family_saved": 2,
+      "guest_draft": 25,
+      "guest_saved": 2
+    },
+    "box_files": 42,
+    "box_files_per_folder": {
+      "Shoebox": 4,
+      "Shoebox/Earlier copies": 2,
+      "Shoebox/Finished": 0,
+      "Shoebox/Finished/1890s": 1,
+      "Shoebox/Finished/1900s": 3,
+      "Shoebox/Public samples": 14,
+      "Shoebox/Public samples/Finished": 0,
+      "Shoebox/Public samples/Finished/1890s": 1,
+      "Shoebox/Public samples/Finished/1900s": 2,
+      "Shoebox/Public samples/Finished/1910s": 1,
+      "Shoebox/Public samples/Finished/1920s": 2,
+      "Shoebox/Public samples/Finished/1930s": 1,
+      "Shoebox/Public samples/Finished/1940s": 3,
+      "Shoebox/Public samples/Finished/1960s": 1,
+      "Shoebox/Public samples/Finished/1970s": 1,
+      "Shoebox/Raw captures": 3,
+      "Shoebox/To date": 1,
+      "Shoebox/Undo history": 2
+    },
+    "catalog_tables": {
+      "photos": {
+        "count": 29,
+        "sha256": "326abc01c96efc4ab1e24485e381f35a634f03dd970e8f38db6516f35bb8ba9a"
+      },
+      "history": {
+        "count": 6,
+        "sha256": "06d842c3909a1eda4bef0e5ad0da933837a71ee91d31dd1c4778592a46ce9082"
+      },
+      "people": {
+        "count": 1,
+        "sha256": "ae235464b68131a3800bf4b6fdab4947cd938f56d46ecd3675deee9bff0899a3"
+      },
+      "corrections": {
+        "count": 1,
+        "sha256": "233c04486f0535ec39108a5055d0e0f2adc65d83c07bd06f8e0d9eae54ac83c2"
+      },
+      "facts": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "picked": {
+        "count": 1,
+        "sha256": "9be3934ce48a0755798fc265877c90481e06a518742d8ddd236de07bb470b192"
+      },
+      "stored": {
+        "count": 14,
+        "sha256": "a31658748beda01086ddbcdb624603a2df9ef03e93cc011a1efce37dc6cb65f6"
+      },
+      "fixes": {
+        "count": 1,
+        "sha256": "c9cf95acd11ffcab6e30c9a717d1478180db8ddd1f5c4dd00333b430672b121e"
+      },
+      "voices": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    "local_photo_files": {
+      "count": 130,
+      "sha256": "7cc2b338ef599ef99fe8ebb8d00f8b1800f34f6d0aad5b0f50ff9472b7f668d0"
+    }
+  },
+  "box_before_existing_originals": [
+    {
+      "path": "Shoebox/Raw captures/<existing original 1>",
+      "id": "existing-original-1",
+      "before_downloaded_sha1": "928e81d12fc47d83ea9b11c3c7fae212ae428730",
+      "after_undo_downloaded_sha1": "928e81d12fc47d83ea9b11c3c7fae212ae428730",
+      "unchanged": true
+    },
+    {
+      "path": "Shoebox/Raw captures/<existing original 2>",
+      "id": "existing-original-2",
+      "before_downloaded_sha1": "2a4555d4c389d9bbb18f6e3e7de539a27e1e5325",
+      "after_undo_downloaded_sha1": "2a4555d4c389d9bbb18f6e3e7de539a27e1e5325",
+      "unchanged": true
+    },
+    {
+      "path": "Shoebox/Raw captures/<existing original 3>",
+      "id": "existing-original-3",
+      "before_downloaded_sha1": "6bda5050139a684cd766961a2057cd6e2ec3ebc4",
+      "after_undo_downloaded_sha1": "6bda5050139a684cd766961a2057cd6e2ec3ebc4",
+      "unchanged": true
+    },
+    {
+      "path": "Shoebox/To date/<existing original 4>",
+      "id": "existing-original-4",
+      "before_downloaded_sha1": "2a4555d4c389d9bbb18f6e3e7de539a27e1e5325",
+      "after_undo_downloaded_sha1": "2a4555d4c389d9bbb18f6e3e7de539a27e1e5325",
+      "unchanged": true
+    }
+  ],
+  "events": [
+    {
+      "eat": "2026-12-29 09:45:22 EAT",
+      "utc": "2026-12-29T06:45:22Z",
+      "action": "Record before state: read-only catalog snapshot and Box listing through the Box connector",
+      "result": {
+        "counts": [
+          {
+            "scope": "family",
+            "status": "saved",
+            "n": 2
+          },
+          {
+            "scope": "guest",
+            "status": "draft",
+            "n": 25
+          },
+          {
+            "scope": "guest",
+            "status": "saved",
+            "n": 2
+          }
+        ],
+        "box_files": 42,
+        "code": "866980f04a04"
+      }
+    },
+    {
+      "eat": "2026-12-29 09:45:28 EAT",
+      "utc": "2026-12-29T06:45:28Z",
+      "action": "POST /api/login as owner",
+      "result": {
+        "status": 200,
+        "ok": true
+      }
+    },
+    {
+      "eat": "2026-12-29 09:45:50 EAT",
+      "utc": "2026-12-29T06:45:50Z",
+      "action": "Upload 3 public domain samples to Shoebox/To date through GatewayBox.upload (shoebox.box)",
+      "result": [
+        {
+          "id": "2685612623267",
+          "path": "Shoebox/To date/live-batch-test-whinery-family.jpg",
+          "sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba"
+        },
+        {
+          "id": "2685613859170",
+          "path": "Shoebox/To date/live-batch-test-crystal-radio.jpg",
+          "sha1": "30e48349df941d23adfcb36719776a95da585ead"
+        },
+        {
+          "id": "2685616882867",
+          "path": "Shoebox/To date/live-batch-test-lee-county-wagon.jpg",
+          "sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a"
+        }
+      ]
+    },
+    {
+      "eat": "2026-12-29 09:45:50 EAT",
+      "utc": "2026-12-29T06:45:50Z",
+      "action": "POST /api/to-date as owner",
+      "result": {
+        "status": 200,
+        "response": {
+          "items": [
+            {
+              "id": "2685613859170",
+              "name": "live-batch-test-crystal-radio.jpg",
+              "why": null
+            },
+            {
+              "id": "2685616882867",
+              "name": "live-batch-test-lee-county-wagon.jpg",
+              "why": null
+            },
+            {
+              "id": "2685612623267",
+              "name": "live-batch-test-whinery-family.jpg",
+              "why": null
+            }
+          ],
+          "others": 0,
+          "waiting": 3
+        }
+      }
+    },
+    {
+      "eat": "2026-12-29 09:45:51 EAT",
+      "utc": "2026-12-29T06:45:51Z",
+      "action": "POST /api/folder/start {\"ai\": true} as owner"
+    },
+    {
+      "eat": "2026-12-29 09:45:52 EAT",
+      "utc": "2026-12-29T06:45:52Z",
+      "action": "Folder start response",
+      "result": {
+        "status": 202,
+        "state": "working",
+        "session": "session-20261229-064551-45e6f6"
+      }
+    },
+    {
+      "eat": "2026-12-29 09:46:16 EAT",
+      "utc": "2026-12-29T06:46:16Z",
+      "action": "GET /api/folder: dating finished",
+      "result": {
+        "state": "done",
+        "note": "",
+        "items": [
+          {
+            "name": "live-batch-test-crystal-radio.jpg",
+            "state": "ready",
+            "when": "between 1920 and 1925"
+          },
+          {
+            "name": "live-batch-test-lee-county-wagon.jpg",
+            "state": "ready",
+            "when": "between 1930 and 1940"
+          },
+          {
+            "name": "live-batch-test-whinery-family.jpg",
+            "state": "ready",
+            "when": "between 1940 and 1942"
+          }
+        ]
+      }
+    },
+    {
+      "eat": "2026-12-29 09:46:16 EAT",
+      "utc": "2026-12-29T06:46:16Z",
+      "action": "GET /api/state: batch before accepting",
+      "result": {
+        "status": 200,
+        "batch": {
+          "changes": 0,
+          "id": "session-20261229-064551-45e6f6",
+          "open": true,
+          "possible": true,
+          "started_at": "2026-12-29T06:45:51.602+00:00"
+        },
+        "family": 2,
+        "ai": {
+          "label": "Gemini",
+          "left": 197,
+          "live": 2
+        }
+      }
+    },
+    {
+      "eat": "2026-12-29 09:46:23 EAT",
+      "utc": "2026-12-29T06:46:23Z",
+      "action": "POST /api/folder/accept {} as owner",
+      "result": {
+        "status": 202,
+        "state": "filing",
+        "session": "session-20261229-064551-45e6f6"
+      }
+    },
+    {
+      "eat": "2026-12-29 09:46:38 EAT",
+      "utc": "2026-12-29T06:46:38Z",
+      "action": "GET /api/folder: filing finished",
+      "result": {
+        "state": "done",
+        "saved": 3,
+        "note": "",
+        "items": [
+          {
+            "name": "live-batch-test-crystal-radio.jpg",
+            "state": "saved",
+            "filed": true
+          },
+          {
+            "name": "live-batch-test-lee-county-wagon.jpg",
+            "state": "saved",
+            "filed": true
+          },
+          {
+            "name": "live-batch-test-whinery-family.jpg",
+            "state": "saved",
+            "filed": true
+          }
+        ]
+      }
+    },
+    {
+      "eat": "2026-12-29 09:46:50 EAT",
+      "utc": "2026-12-29T06:46:50Z",
+      "action": "Record state after filing",
+      "result": {
+        "counts": [
+          {
+            "scope": "family",
+            "status": "saved",
+            "n": 5
+          },
+          {
+            "scope": "guest",
+            "status": "draft",
+            "n": 25
+          },
+          {
+            "scope": "guest",
+            "status": "saved",
+            "n": 2
+          }
+        ],
+        "checkpoint": "{\"id\": \"session-20261229-064551-45e6f6\", \"via\": \"socket\"}"
+      }
+    },
+    {
+      "eat": "2026-12-29 09:46:51 EAT",
+      "utc": "2026-12-29T06:46:51Z",
+      "action": "Private batch photos during the run: visitor requests and owner comparison",
+      "result": {
+        "/photo/1803f17dc35eedfa/view.jpg": 404,
+        "/photo/1803f17dc35eedfa/thumb.jpg": 404,
+        "/api/photo/1803f17dc35eedfa/history": 404,
+        "owner /photo/1803f17dc35eedfa/view.jpg": 200,
+        "/photo/6985300cfa8a930e/view.jpg": 404,
+        "/photo/6985300cfa8a930e/thumb.jpg": 404,
+        "/api/photo/6985300cfa8a930e/history": 404,
+        "owner /photo/6985300cfa8a930e/view.jpg": 200,
+        "/photo/6716b932a7ee463f/view.jpg": 404,
+        "/photo/6716b932a7ee463f/thumb.jpg": 404,
+        "/api/photo/6716b932a7ee463f/history": 404,
+        "owner /photo/6716b932a7ee463f/view.jpg": 200
+      }
+    },
+    {
+      "eat": "2026-12-29 09:47:00 EAT",
+      "utc": "2026-12-29T06:47:00Z",
+      "action": "GET /api/state and GET /api/health before Undo",
+      "result": {
+        "batch": {
+          "changes": 3,
+          "id": "session-20261229-064551-45e6f6",
+          "open": true,
+          "possible": true,
+          "started_at": "2026-12-29T06:45:51.602+00:00"
+        },
+        "health": {
+          "boot": "a762002f9d84",
+          "code": "866980f04a04",
+          "ok": true,
+          "role": "main",
+          "undo": null
+        }
+      }
+    },
+    {
+      "eat": "2026-12-29 09:47:01 EAT",
+      "utc": "2026-12-29T06:47:01Z",
+      "action": "POST /api/undo {} as owner",
+      "result": {
+        "status": 202,
+        "mode": "restore",
+        "changes": 3
+      }
+    },
+    {
+      "eat": "2026-12-29 09:47:09 EAT",
+      "utc": "2026-12-29T06:47:09Z",
+      "action": "Sprite restored and answering again",
+      "result": {
+        "seconds": 9.7,
+        "health": {
+          "boot": "568ae4d975ca",
+          "code": "866980f04a04",
+          "ok": true,
+          "role": "main",
+          "undo": null
+        },
+        "polls_without_answer": 1
+      }
+    },
+    {
+      "eat": "2026-12-29 09:47:12 EAT",
+      "utc": "2026-12-29T06:47:12Z",
+      "action": "POST /api/undo/finish with the Undo ticket",
+      "result": {
+        "status": 200,
+        "response": {
+          "again": false,
+          "files": 3,
+          "in_tigris": 0
+        }
+      }
+    }
+  ],
+  "checkpoint": {
+    "id": "session-20261229-064551-45e6f6",
+    "via": "socket",
+    "started_at": "2026-12-29T06:45:51.602+00:00"
+  },
+  "photos": [
+    {
+      "sample": "whinery-family",
+      "source": "demo/photo/whinery-family.jpg",
+      "known_date": "1940",
+      "date_from": "1940",
+      "date_to": "1942",
+      "gemini_answer": "between 1940 and 1942",
+      "dated_by": "Gemini",
+      "caption": "A man, woman, and child pose together inside a rustic dwelling with a Coca-Cola poster.",
+      "clue": "Coca-Cola 1940 calendar poster",
+      "steps": [
+        "Looked closer at a detail at the left side"
+      ],
+      "accepted_without_edits": true,
+      "shoebox_photo_id": "6716b932a7ee463f",
+      "to_date": {
+        "type": "file",
+        "id": "2685612623267",
+        "path": "Shoebox/To date/live-batch-test-whinery-family.jpg",
+        "sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+        "size": 142644
+      },
+      "raw_capture": {
+        "type": "file",
+        "id": "2685619372535",
+        "path": "Shoebox/Raw captures/2026-12-29_raw_6716b932a7ee463f.jpg",
+        "sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+        "size": 142644
+      },
+      "finished": {
+        "type": "file",
+        "id": "2685617131087",
+        "path": "Shoebox/Finished/1940s/1940_to_1942_A-man-woman-and-child-pose-together-insi_20261229-064631-00071d.jpg",
+        "sha1": "b0772d0d114efd0dc8250f997e93a5133f56ca1d",
+        "size": 231699
+      }
+    },
+    {
+      "sample": "crystal-radio",
+      "source": "demo/photo/crystal-radio.jpg",
+      "known_date": "1922",
+      "date_from": "1920",
+      "date_to": "1925",
+      "gemini_answer": "between 1920 and 1925",
+      "dated_by": "Gemini",
+      "caption": "An elderly man wearing headphones uses a crystal radio receiver in a room.",
+      "clue": "Crystal radio receiver in a box",
+      "steps": [
+        "Looked closer at a detail at the middle"
+      ],
+      "accepted_without_edits": true,
+      "shoebox_photo_id": "1803f17dc35eedfa",
+      "to_date": {
+        "type": "file",
+        "id": "2685613859170",
+        "path": "Shoebox/To date/live-batch-test-crystal-radio.jpg",
+        "sha1": "30e48349df941d23adfcb36719776a95da585ead",
+        "size": 158481
+      },
+      "raw_capture": {
+        "type": "file",
+        "id": "2685613628635",
+        "path": "Shoebox/Raw captures/2026-12-29_raw_1803f17dc35eedfa.jpg",
+        "sha1": "30e48349df941d23adfcb36719776a95da585ead",
+        "size": 158481
+      },
+      "finished": {
+        "type": "file",
+        "id": "2685614593672",
+        "path": "Shoebox/Finished/1920s/1920_to_1925_An-elderly-man-wearing-headphones-uses-a_20261229-064623-6d99bd.jpg",
+        "sha1": "d34d3dc25c098dbf20afe03c1043204b7f751a50",
+        "size": 266642
+      }
+    },
+    {
+      "sample": "lee-county-wagon",
+      "source": "demo/photo/lee-county-wagon.jpg",
+      "known_date": "1935-08",
+      "date_from": "1930",
+      "date_to": "1940",
+      "gemini_answer": "between 1930 and 1940",
+      "dated_by": "Gemini",
+      "caption": "A family poses together on a wooden farm wagon in a rural area.",
+      "clue": "Bib overalls and work shirts",
+      "steps": [
+        "Looked closer at the bottom left"
+      ],
+      "accepted_without_edits": true,
+      "shoebox_photo_id": "6985300cfa8a930e",
+      "to_date": {
+        "type": "file",
+        "id": "2685616882867",
+        "path": "Shoebox/To date/live-batch-test-lee-county-wagon.jpg",
+        "sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+        "size": 343517
+      },
+      "raw_capture": {
+        "type": "file",
+        "id": "2685616630806",
+        "path": "Shoebox/Raw captures/2026-12-29_raw_6985300cfa8a930e.jpg",
+        "sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+        "size": 343517
+      },
+      "finished": {
+        "type": "file",
+        "id": "2685614596630",
+        "path": "Shoebox/Finished/1930s/1930_to_1940_A-family-poses-together-on-a-wooden-farm_20261229-064628-be076e.jpg",
+        "sha1": "9071bc98e5dd1c2c49150c67477fd8cbce378101",
+        "size": 548341
+      }
+    }
+  ],
+  "after_filing": {
+    "at": {
+      "eat": "2026-12-29 09:46:50 EAT",
+      "utc": "2026-12-29T06:46:50Z"
+    },
+    "catalog_photos": 32,
+    "saved_owner_photos": 5,
+    "photos_by_scope_and_status": {
+      "family_saved": 5,
+      "guest_draft": 25,
+      "guest_saved": 2
+    },
+    "box_files": 51,
+    "box_files_per_folder": {
+      "Shoebox": 4,
+      "Shoebox/Earlier copies": 2,
+      "Shoebox/Finished": 0,
+      "Shoebox/Finished/1890s": 1,
+      "Shoebox/Finished/1900s": 3,
+      "Shoebox/Finished/1920s": 1,
+      "Shoebox/Finished/1930s": 1,
+      "Shoebox/Finished/1940s": 1,
+      "Shoebox/Public samples": 14,
+      "Shoebox/Public samples/Finished": 0,
+      "Shoebox/Public samples/Finished/1890s": 1,
+      "Shoebox/Public samples/Finished/1900s": 2,
+      "Shoebox/Public samples/Finished/1910s": 1,
+      "Shoebox/Public samples/Finished/1920s": 2,
+      "Shoebox/Public samples/Finished/1930s": 1,
+      "Shoebox/Public samples/Finished/1940s": 3,
+      "Shoebox/Public samples/Finished/1960s": 1,
+      "Shoebox/Public samples/Finished/1970s": 1,
+      "Shoebox/Raw captures": 6,
+      "Shoebox/To date": 4,
+      "Shoebox/Undo history": 2
+    },
+    "catalog_tables": {
+      "photos": {
+        "count": 32,
+        "sha256": "12f9a4ee72d9dbe31d4b20d0f1d7de4b7b7db546ee5be2c45052aedca917b259"
+      },
+      "history": {
+        "count": 9,
+        "sha256": "e6269253d6c762149090d8a8dddf4722ea32d5fc27ee4d6ea959f7e1f3f0d3b3"
+      },
+      "people": {
+        "count": 1,
+        "sha256": "ae235464b68131a3800bf4b6fdab4947cd938f56d46ecd3675deee9bff0899a3"
+      },
+      "corrections": {
+        "count": 1,
+        "sha256": "233c04486f0535ec39108a5055d0e0f2adc65d83c07bd06f8e0d9eae54ac83c2"
+      },
+      "facts": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "picked": {
+        "count": 4,
+        "sha256": "2582bdc46b30f6b929b6159d7cb9afa6cd3d66cd26c8a2a31c76049982b82e7b"
+      },
+      "stored": {
+        "count": 20,
+        "sha256": "4013e48811da9ffd350f046d598cb4313fc6cf222422e3a685f7ccb5eafc14d6"
+      },
+      "fixes": {
+        "count": 1,
+        "sha256": "c9cf95acd11ffcab6e30c9a717d1478180db8ddd1f5c4dd00333b430672b121e"
+      },
+      "voices": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    "local_photo_files": {
+      "count": 151,
+      "sha256": "53ff919f2b40c73116629ca97d989d161fa559ac9dd55361d00640170e994b03"
+    }
+  },
+  "private_content_during_run": {
+    "/photo/1803f17dc35eedfa/view.jpg": 404,
+    "/photo/1803f17dc35eedfa/thumb.jpg": 404,
+    "/api/photo/1803f17dc35eedfa/history": 404,
+    "owner /photo/1803f17dc35eedfa/view.jpg": 200,
+    "/photo/6985300cfa8a930e/view.jpg": 404,
+    "/photo/6985300cfa8a930e/thumb.jpg": 404,
+    "/api/photo/6985300cfa8a930e/history": 404,
+    "owner /photo/6985300cfa8a930e/view.jpg": 200,
+    "/photo/6716b932a7ee463f/view.jpg": 404,
+    "/photo/6716b932a7ee463f/thumb.jpg": 404,
+    "/api/photo/6716b932a7ee463f/history": 404,
+    "owner /photo/6716b932a7ee463f/view.jpg": 200
+  },
+  "undo": {
+    "before": {
+      "boot": "a762002f9d84",
+      "code": "866980f04a04",
+      "ok": true,
+      "role": "main",
+      "undo": null
+    },
+    "after": {
+      "boot": "568ae4d975ca",
+      "code": "866980f04a04",
+      "ok": true,
+      "role": "main",
+      "undo": null
+    },
+    "seconds": 9.7,
+    "finish": {
+      "again": false,
+      "files": 3,
+      "in_tigris": 0
+    },
+    "session_status_after": "undone"
+  },
+  "after_undo": {
+    "at": {
+      "eat": "2026-12-29 09:47:24 EAT",
+      "utc": "2026-12-29T06:47:24Z"
+    },
+    "catalog_photos": 29,
+    "saved_owner_photos": 2,
+    "photos_by_scope_and_status": {
+      "family_saved": 2,
+      "guest_draft": 25,
+      "guest_saved": 2
+    },
+    "box_files": 52,
+    "box_files_per_folder": {
+      "Shoebox": 4,
+      "Shoebox/Earlier copies": 2,
+      "Shoebox/Finished": 0,
+      "Shoebox/Finished/1890s": 1,
+      "Shoebox/Finished/1900s": 3,
+      "Shoebox/Finished/1920s": 1,
+      "Shoebox/Finished/1930s": 1,
+      "Shoebox/Finished/1940s": 1,
+      "Shoebox/Public samples": 14,
+      "Shoebox/Public samples/Finished": 0,
+      "Shoebox/Public samples/Finished/1890s": 1,
+      "Shoebox/Public samples/Finished/1900s": 2,
+      "Shoebox/Public samples/Finished/1910s": 1,
+      "Shoebox/Public samples/Finished/1920s": 2,
+      "Shoebox/Public samples/Finished/1930s": 1,
+      "Shoebox/Public samples/Finished/1940s": 3,
+      "Shoebox/Public samples/Finished/1960s": 1,
+      "Shoebox/Public samples/Finished/1970s": 1,
+      "Shoebox/Raw captures": 6,
+      "Shoebox/To date": 4,
+      "Shoebox/Undo history": 3
+    },
+    "catalog_tables": {
+      "photos": {
+        "count": 29,
+        "sha256": "326abc01c96efc4ab1e24485e381f35a634f03dd970e8f38db6516f35bb8ba9a"
+      },
+      "history": {
+        "count": 6,
+        "sha256": "06d842c3909a1eda4bef0e5ad0da933837a71ee91d31dd1c4778592a46ce9082"
+      },
+      "people": {
+        "count": 1,
+        "sha256": "ae235464b68131a3800bf4b6fdab4947cd938f56d46ecd3675deee9bff0899a3"
+      },
+      "corrections": {
+        "count": 1,
+        "sha256": "233c04486f0535ec39108a5055d0e0f2adc65d83c07bd06f8e0d9eae54ac83c2"
+      },
+      "facts": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "picked": {
+        "count": 1,
+        "sha256": "9be3934ce48a0755798fc265877c90481e06a518742d8ddd236de07bb470b192"
+      },
+      "stored": {
+        "count": 14,
+        "sha256": "a31658748beda01086ddbcdb624603a2df9ef03e93cc011a1efce37dc6cb65f6"
+      },
+      "fixes": {
+        "count": 1,
+        "sha256": "c9cf95acd11ffcab6e30c9a717d1478180db8ddd1f5c4dd00333b430672b121e"
+      },
+      "voices": {
+        "count": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    "local_photo_files": {
+      "count": 130,
+      "sha256": "7cc2b338ef599ef99fe8ebb8d00f8b1800f34f6d0aad5b0f50ff9472b7f668d0"
+    }
+  },
+  "verification": {
+    "catalog_tables_identical": {
+      "photos": true,
+      "history": true,
+      "people": true,
+      "corrections": true,
+      "facts": true,
+      "picked": true,
+      "stored": true,
+      "fixes": true,
+      "voices": true
+    },
+    "local_photo_files_identical": true,
+    "batch_originals": [
+      {
+        "path": "Shoebox/To date/live-batch-test-whinery-family.jpg",
+        "id": "2685612623267",
+        "original_sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+        "after_undo_downloaded_sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+        "unchanged": true
+      },
+      {
+        "path": "Shoebox/Raw captures/2026-12-29_raw_6716b932a7ee463f.jpg",
+        "id": "2685619372535",
+        "original_sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+        "after_undo_downloaded_sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+        "unchanged": true
+      },
+      {
+        "path": "Shoebox/To date/live-batch-test-crystal-radio.jpg",
+        "id": "2685613859170",
+        "original_sha1": "30e48349df941d23adfcb36719776a95da585ead",
+        "after_undo_downloaded_sha1": "30e48349df941d23adfcb36719776a95da585ead",
+        "unchanged": true
+      },
+      {
+        "path": "Shoebox/Raw captures/2026-12-29_raw_1803f17dc35eedfa.jpg",
+        "id": "2685613628635",
+        "original_sha1": "30e48349df941d23adfcb36719776a95da585ead",
+        "after_undo_downloaded_sha1": "30e48349df941d23adfcb36719776a95da585ead",
+        "unchanged": true
+      },
+      {
+        "path": "Shoebox/To date/live-batch-test-lee-county-wagon.jpg",
+        "id": "2685616882867",
+        "original_sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+        "after_undo_downloaded_sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+        "unchanged": true
+      },
+      {
+        "path": "Shoebox/Raw captures/2026-12-29_raw_6985300cfa8a930e.jpg",
+        "id": "2685616630806",
+        "original_sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+        "after_undo_downloaded_sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+        "unchanged": true
+      }
+    ],
+    "preexisting_originals_unchanged": true,
+    "preexisting_box_items_missing": [],
+    "preexisting_box_items_rewritten": [
+      {
+        "id": "2684874342251",
+        "path": "Shoebox/Archive Index.md",
+        "sha1_before": "1f4e1d61c890ef5725f95397526c8134018cc63c",
+        "sha1_after": "1f4e1d61c890ef5725f95397526c8134018cc63c",
+        "same_content": true
+      },
+      {
+        "id": "2684219488369",
+        "path": "Shoebox/Family record.md",
+        "sha1_before": "705429ef2738e70614b8bac3e57cdc7bff3c4e03",
+        "sha1_after": "705429ef2738e70614b8bac3e57cdc7bff3c4e03",
+        "same_content": true
+      },
+      {
+        "id": "2684873828420",
+        "path": "Shoebox/Needs Grandma.md",
+        "sha1_before": "b6cf3dbe98205af9fd15fadf3a4ab2a10ba41730",
+        "sha1_after": "b6cf3dbe98205af9fd15fadf3a4ab2a10ba41730",
+        "same_content": true
+      }
+    ],
+    "deployed_between_batch_and_undo": false
+  },
+  "site_checks_after_undo": {
+    "at": {
+      "eat": "2026-12-29 09:48:42 EAT",
+      "utc": "2026-12-29T06:48:42Z"
+    },
+    "checks": [
+      {
+        "check": "GET /api/health",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "boot": "568ae4d975ca",
+          "code": "866980f04a04",
+          "ok": true,
+          "role": "main",
+          "undo": null
+        },
+        "attempts": 1
+      },
+      {
+        "check": "GET /",
+        "ok": true,
+        "detail": {
+          "status": 200
+        },
+        "attempts": 1
+      },
+      {
+        "check": "GET /api/samples",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "answered": true,
+          "badge": "Live from Box",
+          "cached": false,
+          "from": "Box",
+          "ids": 12,
+          "of": 12,
+          "read_at": "2026-12-29T06:47:42.381+00:00",
+          "retry": false
+        },
+        "attempts": 1
+      },
+      {
+        "check": "GET /demo/photo/whinery-family.jpg",
+        "ok": true,
+        "detail": {
+          "status": 200
+        },
+        "attempts": 1
+      },
+      {
+        "check": "GET /api/inside",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "live": {
+            "finished": true,
+            "grandma": true,
+            "index": true,
+            "to_date": true
+          },
+          "read_at": "2026-12-29T06:47:42.602+00:00",
+          "reading": false,
+          "retry": false
+        },
+        "attempts": 1
+      },
+      {
+        "check": "POST /api/search {\"text\": \"a family with their horse\"} as visitor (Pinecone)",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "keys": [
+            "by",
+            "first",
+            "hits",
+            "ms",
+            "searched"
+          ],
+          "results": [
+            "proctor-family",
+            "lee-county-wagon",
+            "whinery-family",
+            "gainesville-studio",
+            "temple-yard",
+            "brooklyn-street"
+          ],
+          "private_ids_present": 0
+        },
+        "attempts": 1,
+        "at": {
+          "eat": "2026-12-29 09:49:51 EAT",
+          "utc": "2026-12-29T06:49:51Z"
+        }
+      },
+      {
+        "check": "GET /api/similar/whinery-family as visitor (Pinecone)",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "keys": [
+            "by",
+            "hits",
+            "ms",
+            "searched"
+          ],
+          "results": [
+            "pie-town-singing",
+            "lee-county-wagon",
+            "proctor-family",
+            "brooklyn-street"
+          ],
+          "private_ids_present": 0
+        },
+        "attempts": 1,
+        "at": {
+          "eat": "2026-12-29 09:49:51 EAT",
+          "utc": "2026-12-29T06:49:51Z"
+        }
+      },
+      {
+        "check": "GET /try/grandma",
+        "ok": true,
+        "detail": {
+          "status": 200
+        },
+        "attempts": 1
+      },
+      {
+        "check": "GET /api/try/grandma",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "keys": [
+            "can_fix",
+            "names",
+            "photos",
+            "proof",
+            "sample"
+          ]
+        },
+        "attempts": 1
+      },
+      {
+        "check": "Visitor requests for private photos and owner endpoints are refused",
+        "ok": true,
+        "detail": {
+          "requests": {
+            "GET /photo/<existing-private-photo-1>/view.jpg": 404,
+            "GET /photo/<existing-private-photo-1>/download": 404,
+            "GET /api/similar/<existing-private-photo-1>": 404,
+            "GET /photo/<existing-private-photo-2>/view.jpg": 404,
+            "GET /photo/<existing-private-photo-2>/download": 404,
+            "GET /api/similar/<existing-private-photo-2>": 404,
+            "GET /photo/1803f17dc35eedfa/view.jpg": 404,
+            "GET /photo/1803f17dc35eedfa/download": 404,
+            "GET /api/similar/1803f17dc35eedfa": 404,
+            "GET /photo/6985300cfa8a930e/view.jpg": 404,
+            "GET /photo/6985300cfa8a930e/download": 404,
+            "GET /api/similar/6985300cfa8a930e": 404,
+            "GET /photo/6716b932a7ee463f/view.jpg": 404,
+            "GET /photo/6716b932a7ee463f/download": 404,
+            "GET /api/similar/6716b932a7ee463f": 404,
+            "GET /api/archive": 403,
+            "GET /api/folder": 403,
+            "GET /api/undo/status": 403,
+            "GET /api/review/photos": 403,
+            "GET /api/album": 403,
+            "GET /demo/Family%20timeline.md": 404,
+            "POST /api/to-date": 403,
+            "POST /api/folder/start": 403,
+            "POST /api/folder/accept": 403,
+            "POST /api/undo": 403
+          },
+          "GET /api/state": {
+            "status": 200,
+            "owner": false,
+            "family_present": false
+          }
+        },
+        "attempts": 1
+      },
+      {
+        "check": "fly sprites network-policy show shoebox-main, and example.com from inside the Sprite",
+        "ok": true,
+        "detail": {
+          "policy": {
+            "rules": [
+              {
+                "action": "deny",
+                "domain": "*"
+              }
+            ]
+          },
+          "example_com_http_code": "000",
+          "remote_exit": 0
+        },
+        "attempts": 1
+      },
+      {
+        "check": "Owner view: GET /api/state, POST /api/to-date, GET /api/folder",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "family": 2,
+          "to_date_status": 200,
+          "to_date_waiting": 3,
+          "folder": null
+        },
+        "attempts": 1
+      }
+    ],
+    "passed": true,
+    "note": "The first Pinecone checks returned HTTP 200, but the checking script read the wrong response field and repeated them; the corrected script reran these two checks."
+  },
+  "left_in_box_for_owner_to_delete": [
+    {
+      "type": "folder",
+      "id": "452217690096",
+      "path": "Shoebox/Finished/1920s"
+    },
+    {
+      "type": "file",
+      "id": "2685614593672",
+      "path": "Shoebox/Finished/1920s/1920_to_1925_An-elderly-man-wearing-headphones-uses-a_20261229-064623-6d99bd.jpg",
+      "sha1": "d34d3dc25c098dbf20afe03c1043204b7f751a50",
+      "size": 266642
+    },
+    {
+      "type": "folder",
+      "id": "452217822792",
+      "path": "Shoebox/Finished/1930s"
+    },
+    {
+      "type": "file",
+      "id": "2685614596630",
+      "path": "Shoebox/Finished/1930s/1930_to_1940_A-family-poses-together-on-a-wooden-farm_20261229-064628-be076e.jpg",
+      "sha1": "9071bc98e5dd1c2c49150c67477fd8cbce378101",
+      "size": 548341
+    },
+    {
+      "type": "folder",
+      "id": "452218823121",
+      "path": "Shoebox/Finished/1940s"
+    },
+    {
+      "type": "file",
+      "id": "2685617131087",
+      "path": "Shoebox/Finished/1940s/1940_to_1942_A-man-woman-and-child-pose-together-insi_20261229-064631-00071d.jpg",
+      "sha1": "b0772d0d114efd0dc8250f997e93a5133f56ca1d",
+      "size": 231699
+    },
+    {
+      "type": "file",
+      "id": "2685613628635",
+      "path": "Shoebox/Raw captures/2026-12-29_raw_1803f17dc35eedfa.jpg",
+      "sha1": "30e48349df941d23adfcb36719776a95da585ead",
+      "size": 158481
+    },
+    {
+      "type": "file",
+      "id": "2685619372535",
+      "path": "Shoebox/Raw captures/2026-12-29_raw_6716b932a7ee463f.jpg",
+      "sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+      "size": 142644
+    },
+    {
+      "type": "file",
+      "id": "2685616630806",
+      "path": "Shoebox/Raw captures/2026-12-29_raw_6985300cfa8a930e.jpg",
+      "sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+      "size": 343517
+    },
+    {
+      "type": "file",
+      "id": "2685613859170",
+      "path": "Shoebox/To date/live-batch-test-crystal-radio.jpg",
+      "sha1": "30e48349df941d23adfcb36719776a95da585ead",
+      "size": 158481
+    },
+    {
+      "type": "file",
+      "id": "2685616882867",
+      "path": "Shoebox/To date/live-batch-test-lee-county-wagon.jpg",
+      "sha1": "6b08741f67b9d19c6c5cb8026aa30c2056fe1a4a",
+      "size": 343517
+    },
+    {
+      "type": "file",
+      "id": "2685612623267",
+      "path": "Shoebox/To date/live-batch-test-whinery-family.jpg",
+      "sha1": "814afd706f264fa784e2e94879bd1c2a049c57ba",
+      "size": 142644
+    },
+    {
+      "type": "file",
+      "id": "2685616110592",
+      "path": "Shoebox/Undo history/undo_20261229-064700-ba6190.json",
+      "sha1": "a50882b9770dc47311967edff499a53ba5abcb4b",
+      "size": 590
+    }
+  ]
+}

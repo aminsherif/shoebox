@@ -77,5 +77,12 @@ def public(app, cfg, site, here, demo=None):
         if name not in shell.records(cfg.demo): raise Refused("There is no such record.", 404)
         return send_file(cfg.demo / f"{name}.log", mimetype="text/plain")
 
+    @app.get("/demo/live-batch-undo.log")
+    @app.get("/demo/live-batch-undo.json")
+    def demo_live_batch():
+        name = request.path.rsplit("/", 1)[1]
+        if not (cfg.demo / name).is_file(): raise Refused("There is no such record.", 404)
+        return send_file(cfg.demo / name, mimetype="application/json" if name.endswith(".json") else "text/plain")
+
     @app.get("/demo/album.pdf")
     def demo_album(): return send_file(cfg.demo / "album.pdf", max_age=3600)

@@ -236,7 +236,7 @@ class Archive:
         found = []
         for p in self.db.all("select * from photos where scope='family' and status='saved' and date_to is not null and id not in (select photo_id from fixes where status='new' and review_id not in ('again', 'timeline'))"):
             if p["id"] in {o["id"] for o, _ in fixed}: continue
-            near = [(3 * len(who(p) & who(n)) + (k2 if (k2 := len(words(p) & words(n))) > 1 else 0) + bool(p["session_id"] and p["session_id"] == n["session_id"]) + 2 * (p["id"] in close[k]), k) for k, (_, n) in enumerate(fixed) if p["look"] and json.loads(p["look"]) == json.loads(n["look"] or "{}")]
+            near = [(3 * len(who(p) & who(n)) + (k2 if (k2 := len(words(p) & words(n))) > 1 else 0) + bool(p["session_id"] and p["session_id"] == n["session_id"]) + 2 * (p["id"] in close[k]), k) for k, (_, n) in enumerate(fixed) if p["id"] in close[k] or p["look"] and json.loads(p["look"]) == json.loads(n["look"] or "{}")]
             if near and max(near)[0]: found.append((*max(near), p))
         found = sorted(found, key=lambda f: -f[0])[:3]
         if not found: return {"suggested": 0, "note": " ".join(notes) or None}
@@ -251,8 +251,8 @@ class Archive:
         if got_plain:
             got = []
             for n, (score, k, p) in enumerate(found):
-                new = fixed[k][1]; share = who(p) & who(new); by = close[k].get(p["id"]); a, b = rules.beside(self._years(p), self._years(new), 5 if by and score == 2 else 3)      # only alike in words: a wider guess
-                got.append({"n": n, "from": a, "to": b, "why": f"The same kind of print{', with ' + next(x for x in json.loads(p['people']) if x.casefold() in share) + ' in it too' if share else ''}, turned out to be {metadata.in_words(new['date_from'], new['date_to'])}" + (f". Pinecone found their descriptions close. {by}" if by else "")})
+                new = fixed[k][1]; share = who(p) & who(new); by = close[k].get(p["id"]); same = bool(p["look"]) and json.loads(p["look"]) == json.loads(new["look"] or "{}"); a, b = rules.beside(self._years(p), self._years(new), 5 if by and score == 2 else 3)      # only alike in words: a wider guess
+                got.append({"n": n, "from": a, "to": b, "why": f"{'The same kind of print' if same else 'A similar photo'}{', with ' + next(x for x in json.loads(p['people']) if x.casefold() in share) + ' in it too' if share else ''}, turned out to be {metadata.in_words(new['date_from'], new['date_to'])}" + (f". Pinecone found their descriptions close. {by}" if by else "")})
         done = 0
         for g in got:
             p = found[g["n"]][2]; r = rules.learn(self.facts(), json.loads(p["look"] or "{}"), self._years(p), (g["from"], g["to"]), json.loads(p["people"]), p["caption"])

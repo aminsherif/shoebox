@@ -43,9 +43,10 @@ class Ripple:
         text = (self.demo.root / "Family timeline.md").read_text(encoding="utf-8"); facts = list(papers.read(text).values())
         return {"text": text, "presets": PRESETS, "photos": [self._photo(id, self._now(id, facts)) for id in IN], "of": len(self.demo.items)}
 
-    def learn(self, id, said):
-        """Practice for one correction of Grandma's: the samples like it, and the years the same rules as for the family would suggest. Similar
-        here means words the descriptions share. Pinecone isn't asked, nothing is kept, and Gemini's saved ranges are where it starts."""
+    def learn(self, id, said, find=None):
+        """Practice for one correction of Grandma's: the samples like it, and the years the same rules as for the family would suggest.
+        find asks Pinecone about the public samples only. Without it, similar means words the descriptions share. Nothing is kept, and
+        Gemini's saved ranges are where it starts."""
         if not isinstance(id, str) or id not in self.demo.items or not isinstance(said, str): raise Refused("I didn't understand that.", 400)
         real = rules.spoken(clean(said, 300))
         if not real: raise Refused("I can’t read one clear year in that. Try “It was 1935”.", 400)
@@ -53,11 +54,22 @@ class Ripple:
         out = {"photo": {"id": id, "caption": me["caption"]}, "date": words(real), "pinecone": False}
         bad = [x["text"] for x in rules.check(facts, self._looks[id], *real, IN.get(id, ()), me["caption"])["lines"] if x["kind"] == "clash"]
         if bad: return {**out, "clash": " ".join(bad), "photos": []}
+        hits = find(id) if find else None
+        ranks = {i: n for n, i in enumerate(hits) if i in all_ and i != id} if hits is not None else None
+        out["pinecone"] = ranks is not None
         for q in all_.values():
             g = self.demo.items[q["id"]]["guess"]; now = g["from"], g["to"]; both = sorted(mine & similar.words(similar.describe(q, dated=False)))
-            if q["id"] == id or now[0] == now[1] or self._looks[q["id"]] != self._looks[id] or not both or not (c := similar.common(me, q)): continue
+            if q["id"] == id or now[0] == now[1]: continue
+            same = self._looks[q["id"]] == self._looks[id]
+            if ranks is not None:
+                if q["id"] not in ranks: continue
+            elif not same or not both: continue
+            if not (c := similar.common(me, q)): continue
             r = rules.learn(facts, self._looks[q["id"]], now, rules.beside(now, real, 5), IN.get(q["id"], ()), q["caption"])
-            if r: photos.append((len(both), self._photo(q["id"], now, after=r[:2], why=f"The same kind of print. {c}" + (f" {r[2]}" if r[2] else ""), decades=[f"{taken_at(str(a), str(b))[:3]}0s" for a, b in (now, r[:2])])))
+            if r:
+                why = f"Pinecone found their descriptions close. {c}" if ranks is not None else f"The same kind of print. {c}"
+                rank = -ranks[q["id"]] if ranks is not None else len(both)
+                photos.append((rank, self._photo(q["id"], now, after=r[:2], why=why + (f" {r[2]}" if r[2] else ""), decades=[f"{taken_at(str(a), str(b))[:3]}0s" for a, b in (now, r[:2])])))
         return {**out, "photos": [p for _, p in sorted(photos, key=lambda x: -x[0])[:3]]}
 
     def run(self, was, text, approve):

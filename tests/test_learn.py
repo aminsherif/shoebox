@@ -108,15 +108,77 @@ def test_only_a_clear_year_is_read():
 # ---- the practice for everybody ----------------------------------------------------------------------------------
 
 def test_the_practice_uses_only_the_samples_and_keeps_nothing(kit):  # noqa: F811
-    kit.add(kit.owner, 1, "1930", "1945", caption="Secret family with their horse", people=["Almaz"]); s = ready(kit); s.client.log.clear(); rows = lambda: [kit.db.all(f"select * from {t}") for t in ("photos", "fixes", "history", "corrections", "usage")]; was, log, files = rows(), len(kit.box.log), kit.files()
-    r = kit.post(kit.guest, "/api/learn", id="proctor-family", said="It was 1940.").json; assert [(p["id"], p["before"], p["after"]) for p in r["photos"]] == [("lee-county-wagon", "1930 to 1940", "1935 to 1940"), ("logging-camp", "1920 to 1939", "1935 to 1939")]
-    assert r["pinecone"] is False and "Secret" not in json.dumps(r) and "score" not in json.dumps(r) and [p["holds"] for p in r["photos"]] == [True, False]      # one of them is wrong, which is why there is a No
-    w = kit.post(kit.guest, "/api/learn", id="lee-county-wagon", said="That was the summer of 1935.").json["photos"]; assert w[0]["after"] == "1939 to 1940" and "born in 1939" in w[0]["why"]
-    assert "born in 1939" in kit.post(kit.guest, "/api/learn", id="proctor-family", said="1930").json["clash"]
+
+    kit.add(kit.owner, 1, "1930", "1945", caption="Secret family with their horse", people=["Almaz"]); s = ready(kit); s.client.log.clear()
+
     mine = kit.db.one("select id from photos")["id"]
+
+    def search(space, text, n):
+
+        s.client.log.append(("search", space, text))
+
+        return [(i, .9) for i in (mine, "proctor-family", "lee-county-wagon", "logging-camp")]
+
+    s.client.search = search
+
+    rows = lambda: [kit.db.all(f"select * from {t}") for t in ("photos", "fixes", "history", "corrections")]; was, log, files = rows(), len(kit.box.log), kit.files()
+
+    r = kit.post(kit.guest, "/api/learn", id="proctor-family", said="It was 1940.").json
+
+    assert [(p["id"], p["before"], p["after"]) for p in r["photos"]] == [("lee-county-wagon", "1930 to 1940", "1935 to 1940"), ("logging-camp", "1920 to 1939", "1935 to 1939")]
+
+    assert r["pinecone"] is True and "Secret" not in json.dumps(r) and mine not in json.dumps(r) and "score" not in json.dumps(r) and [p["holds"] for p in r["photos"]] == [True, False]
+
+    assert len(s.client.log) == 1 and s.client.log[0][1] == "samples" and "It was 1940" not in s.client.log[0][2]
+
+    kit.post(kit.owner, "/api/learn", id="proctor-family", said="1940"); assert s.client.log[-1][1] == "samples"
+
+    assert "born in 1939" in kit.post(kit.guest, "/api/learn", id="proctor-family", said="1930").json["clash"]
+
+    before = len(s.client.log)
+
     for b in ({"id": mine, "said": "1940"}, {"id": "proctor-family", "said": "long ago"}, {"id": "proctor-family"}, {"said": "1940"}, {"id": ["x"], "said": "1940"}): assert kit.post(kit.guest, "/api/learn", **b).status_code == 400
-    assert kit.guest.post("/api/learn", json={"id": "proctor-family", "said": "1940"}).status_code == 403 and rows() == was and len(kit.box.log) == log and kit.files() == files and s.client.log == [] and kit.ai.calls == []
-    page = kit.guest.get("/").text; part = page.split('id="learn"')[1].split("</section>")[0]; assert "Practice: nothing is saved" in part and "not by Pinecone" in part and "No recording is made" in part
+
+    assert len(s.client.log) == before
+
+    assert kit.guest.post("/api/learn", json={"id": "proctor-family", "said": "1940"}).status_code == 403
+
+    from shoebox.gateway import ServiceError
+
+    def down(*a): raise ServiceError("no answer", 503)
+
+    s.client.search = down
+
+    f = kit.post(kit.guest, "/api/learn", id="lee-county-wagon", said="That was the summer of 1935.").json
+
+    assert f["pinecone"] is False and f["photos"][0]["after"] == "1939 to 1940" and "born in 1939" in f["photos"][0]["why"]
+
+    assert rows() == was and len(kit.box.log) == log and kit.files() == files and kit.ai.calls == []
+
+    page = kit.guest.get("/").text; part = page.split('id="learn"')[1].split("</section>")[0]; assert "Practice: nothing is saved" in part and "Pinecone searches only the public samples" in part and "No recording is made" in part
+
+
+
+
+
+def test_pinecone_can_suggest_a_photo_of_another_kind_of_print(two, kit):  # noqa: F811
+
+    kit.db.update("photos", two.other, look=json.dumps({"tone": "black and white", "shape": "square"}))
+
+    p = kit.db.one("select look from photos where id=?", two.photo["id"])
+
+    kit.db.update("photos", two.photo["id"], look=json.dumps({"tone": "black and white", "shape": "standard"}))
+
+    two.answer(date_from="1960", date_to=None); r = decide(kit, [f for f in two.pull()["fixes"] if f["review_id"] != "again"][0]).json
+
+    assert r["suggested"] == 1
+
+    s, = fixes(kit); assert s["photo_id"] == two.other and s["note"].startswith("A similar photo") and "Pinecone" in s["note"]
+
+    assert years(kit, two.other) == ("1950", "1975")
+
+
+
 
 
 WALK = """const { chromium } = require('playwright'); (async () => { const [, , base] = process.argv, b = await chromium.launch(), is = (n, ok) => { if (!ok) throw new Error(n); };

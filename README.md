@@ -14,14 +14,14 @@ asks Grandma when it isn't sure, writes the date into the file and files it in t
 2. **[See Grandma's copy refused](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#proof),** then [try a sample of her page](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/try/grandma).
 3. **[Look in Box, then Undo](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#inside).** Just below it, [date a practice folder and undo it](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#undo) in your browser. The real thing ran on the live Sprite on December 29, 2026: [read the log](demo/live-batch-undo.log).
 
-With more time, as practice: [one answer helps similar photos](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#learn), and [fix a planted wrong year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple). Or [search the samples](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar) with Pinecone.
+With more time: [correct a sample photo's date and approve or dismiss suggestions for similar photos](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#learn). Pinecone searches the public samples there, and nothing is saved. Or [fix a planted wrong year](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#ripple), or [search the samples](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#similar) with Pinecone.
 
 | Connector | What it does here |
 |---|---|
 | Gemini | looks at the photo, chooses where to look closer, and gives a date with its clues |
 | Box | the family archive: untouched originals, dated copies by decade, and files the family can read |
-| Pinecone | finds similar photos from descriptions in words. It never gets a picture, and never a visitor's photo |
-| Deepgram | writes out Grandma's voice notes |
+| Pinecone | finds similar photos from descriptions in words, also to suggest dates after Grandma's correction. It never gets a picture, and never a visitor's photo |
+| Deepgram | writes out Grandma's voice notes on the main Sprite, so the owner can check the date she says |
 | Tigris | the fallback archive, only when Box isn't connected |
 
 **The fork proof:** Grandma gets a forked copy of the whole computer. On December 29, 2026, a real one was refused by Gemini, Box, Pinecone, Tigris and Deepgram (403 from all five), while the main Sprite was allowed through to each.
@@ -116,7 +116,7 @@ Visitors' photos never go to Box. They download theirs, and Shoebox clears it af
 4. **Checks and remembers.** Fixed rules, with no AI, compare each date with the type of print and with birth and wedding years the
    owner entered. The years stay here. If the rules reject Gemini's first answer, it hears only "too early" or "too late", with its own
    answer repeated. That is a tiny hint about a family year, and nothing more is sent: no year, no name and no reason. When the owner accepts one of Grandma's fixes, Shoebox looks again at up to three similar photos and suggests
-   better years. They must be the same kind of print and share a name, a scan session or words, or be close in Pinecone and have something in common in the catalog. The family years always win. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
+   better years. Pinecone finds photos with close descriptions that also have something in common in the catalog, whatever the kind of print, and the rules for each photo still apply. Shoebox also suggests the same kind of print that shares a name, a scan session or words. The family years always win. Once a week it can pick three questions for her. Names and corrections help with the next guess. Names are typed. There is no face recognition, and the
    clean-up only changes colour and contrast, so no face is ever redrawn.
 5. **Keeps it safe.** The untouched capture and the finished copy go to the owner's Box, in a folder for each decade. A private
    Tigris bucket is the fallback, used only when Box isn't connected. It is not a second copy.

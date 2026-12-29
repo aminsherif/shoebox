@@ -106,7 +106,7 @@ async function ripple() {
 }
 // ---- one correction, and what it suggests. Yes and no stay in this page --------------------------------------------
 
-const SAID = { 'lee-county-wagon': 'That was the summer of 1935.', 'proctor-family': 'It was 1940.', 'logging-camp': 'It was 1926.' };
+const SAID = { 'lee-county-wagon': 'That was the summer of 1935.', 'proctor-family': 'It was 1940.', 'gainesville-studio': 'It was 1902.' };
 $('#learn-photo').addEventListener('change', e => { $('#learn-said').value = SAID[e.target.value]; fill($('#learn-out')); });
 $('#learn-form').addEventListener('submit', e => { e.preventDefault(); busy($('#learn-go'), learn, 'Working it out'); });
 async function learn() {
@@ -123,7 +123,8 @@ async function learn() {
         h('div.row', {}, yes === undefined ? [h('button.main', { onclick: pick(true) }, 'Approve'), h('button', { onclick: pick(false) }, 'Dismiss')] : h('button', { onclick: pick(undefined) }, 'Undo'))));
     }; draw(); return box;
   };
-  count_(); fill(el, h('p', {}, h('b', {}, `Shoebox read ${r.date} in that.`), ' ', r.clash ? `${r.clash} So it suggests nothing from it.` : r.photos.length ? 'These are only suggestions, and one can be wrong.' : 'No similar sample gets better years from it.'), r.photos.map(one), r.photos.length > 0 && tally);
+  const source = r.clash ? null : h('p.soft', {}, r.pinecone ? (r.stand_in ? 'A local stand-in for Pinecone searched the public samples.' : 'Live: Pinecone searched the public samples.') : 'Pinecone wasn’t used this time, so Shoebox compared words the public descriptions share.');
+  count_(); fill(el, source, h('p', {}, h('b', {}, `Shoebox read ${r.date} in that.`), ' ', r.clash ? `${r.clash} So it suggests nothing from it.` : r.photos.length ? 'These are only suggestions, and one can be wrong.' : 'No similar sample gets better years from it.'), r.photos.map(one), r.photos.length > 0 && tally);
 }
 
 const drawn = ripple().catch(e => fill($('#ripple-try'), h('p.say.warn', {}, e.message)));

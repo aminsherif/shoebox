@@ -28,6 +28,7 @@ from .papers import Papers
 from .review import Review
 from .samples import Samples
 from .similar import FAMILY, PUBLIC, Similar
+from .similar import describe as describe_sample
 from .similar import make as make_pinecone
 from .todate import ToDate
 from .undo import Undo
@@ -154,7 +155,20 @@ def create(cfg=None, box=None, ai=None, machine=None, tigris=None, pinecone=None
 
     # ---- pages. The ones that need no catalog are in pages.py -----------------------------------------------------
 
-    pages.public(app, cfg, lambda: cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name), shell.here(cfg), demo)
+    def practice_similar(id):
+        """Public samples only, for anybody, the owner too. None means the practice compares shared words and says so."""
+        if review.mark(): return None
+        try: searching()
+        except Refused: return None
+        try:
+            p = similar.samples()[id]
+            hits, _ = similar._find(PUBLIC, describe_sample(p, dated=False), 13)
+            return [q["id"] for q in hits if q["id"] != id]
+        except ServiceError:
+            db.give_back(g.counted)
+            return None
+
+    pages.public(app, cfg, lambda: cfg.public_url(machine.me if cfg.backend == "sprite" else cfg.main_name), shell.here(cfg), demo, practice_similar)
 
     @app.get("/r/<token>")
     def review_page(token):

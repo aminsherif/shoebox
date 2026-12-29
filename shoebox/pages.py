@@ -25,7 +25,7 @@ def body():
     return b
 
 
-def public(app, cfg, site, here, demo=None):
+def public(app, cfg, site, here, demo=None, find=None):
     """`site` gives the page's own address, and `here` is the line about where it runs."""
     demo = demo or Demo(cfg.demo); ripple = Ripple(demo); inside = Inside(demo)
 
@@ -55,7 +55,7 @@ def public(app, cfg, site, here, demo=None):
         b = body(); return jsonify(ripple.run(b.get("was"), b.get("text"), b.get("approve") is True))
 
     @app.post("/api/learn")
-    def learn(): b = body(); return jsonify(ripple.learn(b.get("id"), b.get("said")))      # practice with the samples. It has no way to the catalog, Box or Pinecone
+    def learn(): b = body(); return jsonify(**ripple.learn(b.get("id"), b.get("said"), find), stand_in=cfg.backend == "local")      # practice with the public samples. It never reads the family's catalog or writes anything
 
     @app.get("/static/<path:name>")
     def static_file(name):

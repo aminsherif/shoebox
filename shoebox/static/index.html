@@ -75,8 +75,8 @@
   <section id="learn" class="guest"><div class="table stack">
     <div class="top"><h2>One answer helps similar photos</h2><span class="badge practice">Practice: nothing is saved</span></div>
     <p>For the family, Grandma types a date or says it in a voice note, which Deepgram writes out. Once the owner accepts it, Pinecone finds photos with similar descriptions (it never gets a picture), and fixed rules suggest years for them. Each one waits for the owner’s yes.</p>
-    <p><b>Here you play both.</b> It uses the public samples, Gemini’s saved ranges and made-up birth years. No recording is made, and similar photos are picked by words their descriptions share, not by Pinecone.</p>
-    <form class="stack" id="learn-form"><label>Which photo does she correct?<select id="learn-photo"><option value="proctor-family">The Proctors and the horse</option><option value="lee-county-wagon">Everybody in the wagon</option><option value="logging-camp">Sunday best on a very big log</option></select></label>
+    <p><b>Here you play both.</b> It uses the public samples, Gemini’s saved ranges and made-up birth years. No recording is made. When you press the button, Pinecone searches only the public samples and gets only that sample’s description. Your typed sentence is read here by fixed rules and isn’t sent to Pinecone.</p>
+    <form class="stack" id="learn-form"><label>Which photo does she correct?<select id="learn-photo"><option value="proctor-family">The Proctors and the horse</option><option value="lee-county-wagon">Everybody in the wagon</option><option value="gainesville-studio">The Williams family in Gainesville</option></select></label>
       <label>What does she say or type?<input id="learn-said" maxlength="300" autocomplete="off" value="It was 1940."></label>
       <p class="row"><button class="main" id="learn-go">Suggest dates for similar photos</button></p></form>
     <div id="learn-out" class="stack" role="status"></div>

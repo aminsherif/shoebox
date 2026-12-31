@@ -7,7 +7,7 @@ asks Grandma when it isn't sure, writes the date into the file and files it in t
 
 **[Try it live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app)**, no sign-in. If the Sprite is asleep, the first page takes a few seconds.
 
-**Demo video:** _link coming soon_ <!-- replace "_link coming soon_" with [Watch the demo](THE-LINK) -->
+**Demo video:** [Watch the demo](https://x.com/Neuer_2/status/2138579024385307029)
 
 1. **[Date a photo live](https://http--shoebox-main--default--amin-mohammed-sherif.sprites.app/#live).** Press **Run it live** and Gemini finds the clue in a 1940 family photo. There are 40 live runs a day for everybody, 2 for each visitor.
    After that you get the saved answer, marked as one. Opening a link never starts a run.
